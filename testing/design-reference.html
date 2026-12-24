@@ -1,0 +1,1085 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Одна заявка — референс дизайна (Obsidian)</title>
+  <style>
+    :root {
+      color-scheme: dark;
+
+      /* Палитра: глубокий матовый обсидиан (темнее vigodnoli.ru, без терракоты и коричневого) */
+      --obsidian: #0a0a0b;
+      --folio: #111114;
+      --ledge: #18181c;
+      --hairline: #232329;
+      --hairline-strong: #383842;
+
+      --paper: #f0efea;
+      --ash: #90919a;
+      --dim: #5e5f68;
+
+      /* Два архивных цвета документов — только для тонких граней и подсветки строк в документе */
+      --ink-a: #d8a648;
+      --ink-a-wash: rgba(216, 166, 72, 0.12);
+      --ink-b: #5eb892;
+      --ink-b-wash: rgba(94, 184, 146, 0.12);
+      --ink-diff: #d67668;
+
+      /* Единственный светлый предмет на экране — готовый лист A4 */
+      --sheet-bg: #f8f7f3;
+      --sheet-ink: #161619;
+      --sheet-muted: #5c5b57;
+      --sheet-line: #dedcd5;
+
+      --serif: "Iowan Old Style", "New York", Georgia, "Times New Roman", serif;
+      --sans: "Golos Text", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--obsidian);
+      color: var(--paper);
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      min-height: 100vh;
+      background-image: radial-gradient(60% 30% at 50% 0%, rgba(255, 255, 255, 0.025), transparent 100%);
+      background-repeat: no-repeat;
+    }
+
+    p, h1, h2, h3, ul, ol, dl, dd { margin: 0; padding: 0; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+
+    :focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
+
+    /* ===== ШАПКА: липкая, плоская, с тонкой нижней линией ===== */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(10, 10, 11, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .topbar-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 28px;
+      min-height: 60px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 32px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 36px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: none;
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+      color: var(--paper);
+    }
+
+    .brand-mark {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      background: var(--paper);
+      color: var(--obsidian);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand-name {
+      font-family: var(--serif);
+      font-size: 18px;
+      letter-spacing: -0.01em;
+    }
+
+    .steps {
+      display: flex;
+      list-style: none;
+      gap: 24px;
+    }
+
+    .steps button {
+      background: none;
+      border: 0;
+      border-bottom: 1.5px solid transparent;
+      padding: 19px 0 17px;
+      font-size: 14px;
+      color: var(--ash);
+      cursor: pointer;
+      transition: color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .steps button:hover { color: var(--paper); }
+    .steps button[aria-current="step"] { color: var(--paper); border-bottom-color: var(--paper); }
+
+    .privacy-note { font-size: 13px; color: var(--dim); }
+
+    /* ===== ОСНОВНОЙ КОНТЕЙНЕР ===== */
+    main {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 64px 28px 96px;
+    }
+
+    h1 {
+      font-family: var(--serif);
+      font-weight: 400;
+      font-size: clamp(34px, 4.6vw, 54px);
+      line-height: 1.07;
+      letter-spacing: -0.022em;
+      color: var(--paper);
+      max-width: 15ch;
+      text-wrap: balance;
+    }
+
+    .lead {
+      margin-top: 20px;
+      max-width: 48ch;
+      color: var(--ash);
+      font-size: 16px;
+      line-height: 1.6;
+    }
+
+    /* Кнопки: светлая главная + тонкая контурная второстепенная (без голых ссылок на главных действиях) */
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-top: 32px;
+    }
+
+    .btn-primary {
+      background: var(--paper);
+      color: var(--obsidian);
+      border: 1px solid var(--paper);
+      border-radius: 8px;
+      padding: 11px 22px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+    .btn-primary:hover { background: #ffffff; }
+
+    .btn-secondary {
+      background: var(--folio);
+      color: var(--paper);
+      border: 1px solid var(--hairline-strong);
+      border-radius: 8px;
+      padding: 11px 20px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+    .btn-secondary:hover { border-color: var(--ash); background: var(--ledge); }
+
+    .btn-compact {
+      background: var(--folio);
+      color: var(--paper);
+      border: 1px solid var(--hairline-strong);
+      border-radius: 6px;
+      padding: 7px 13px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+    .btn-compact:hover { border-color: var(--ash); background: var(--ledge); }
+
+    .text-btn {
+      background: none;
+      border: 0;
+      padding: 0;
+      color: var(--ash);
+      font-size: 13px;
+      cursor: pointer;
+      text-decoration: underline;
+      text-decoration-color: var(--hairline-strong);
+      text-underline-offset: 4px;
+    }
+    .text-btn:hover { color: var(--paper); text-decoration-color: var(--paper); }
+
+    /* ===== ЭКРАН 1: ДВУХКОЛОНОЧНЫЙ HERO + ДВА ТЁМНЫХ ЛИСТА ДОКУМЕНТОВ ===== */
+    .home-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+      gap: 60px;
+      align-items: start;
+    }
+
+    .home-footnote {
+      margin-top: 28px;
+      font-size: 13.5px;
+      color: var(--dim);
+      max-width: 46ch;
+    }
+
+    .desk-sheets {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .folio-card {
+      background: var(--folio);
+      border: 1px solid var(--hairline);
+      border-top-width: 2px;
+      border-radius: 6px;
+      padding: 22px 20px 18px;
+      min-height: 300px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .folio-card.slot-a { border-top-color: var(--ink-a); }
+    .folio-card.slot-b { border-top-color: var(--ink-b); }
+
+    .folio-role { font-size: 13px; color: var(--ash); }
+    .folio-title { margin-top: 10px; font-size: 16px; font-weight: 500; color: var(--paper); overflow-wrap: anywhere; }
+    .folio-pages { margin-top: 2px; font-size: 13px; color: var(--dim); }
+
+    .folio-excerpt {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--hairline);
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--ash);
+      white-space: pre-line;
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .folio-empty-hint { margin-top: 16px; font-size: 14px; color: var(--dim); line-height: 1.55; }
+
+    .folio-meta {
+      margin-top: auto;
+      padding-top: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .date-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--ash);
+    }
+
+    input[type="date"], select {
+      background: var(--obsidian);
+      border: 1px solid var(--hairline-strong);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 13.5px;
+      font-variant-numeric: tabular-nums;
+      color: var(--paper);
+    }
+
+    .folio-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 12px;
+      border-top: 1px solid var(--hairline);
+    }
+
+    /* ===== ЭКРАН 2: ВЕДОМОСТЬ СВЕРКИ + ИНСПЕКТОР ДОКУМЕНТА С ТАБАМИ ===== */
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      padding-bottom: 28px;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .section-head h1 { font-size: clamp(28px, 3.4vw, 40px); max-width: none; }
+    .section-sub { margin-top: 8px; font-size: 14.5px; color: var(--ash); }
+
+    .head-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+    .progress-text { font-size: 13.5px; color: var(--ash); font-variant-numeric: tabular-nums; }
+
+    .workbench {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.95fr);
+      gap: 48px;
+      align-items: start;
+      margin-top: 8px;
+    }
+
+    .ledger-field { padding: 28px 0; border-bottom: 1px solid var(--hairline); }
+    .ledger-field:last-child { border-bottom: 0; }
+
+    .field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+    .field-title { font-size: 16px; font-weight: 500; color: var(--paper); }
+    .field-status { font-size: 13px; color: var(--dim); flex-shrink: 0; }
+    .field-status.is-conflict { color: var(--ink-diff); }
+    .field-hint { margin-top: 4px; font-size: 13.5px; color: var(--ash); }
+
+    /* Варианты: БЕЗ грязно-коричневой заливки за текстом — чистый текст + 2px левая черта */
+    .options-list { margin-top: 16px; display: flex; flex-direction: column; gap: 4px; }
+
+    .opt-row {
+      display: grid;
+      grid-template-columns: 18px minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+      padding: 12px 14px;
+      border-left: 2px solid transparent;
+      border-radius: 0 6px 6px 0;
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    .opt-row:hover { background: var(--folio); }
+    .opt-row.src-a { border-left-color: var(--ink-a); }
+    .opt-row.src-b { border-left-color: var(--ink-b); }
+    .opt-row.src-both { border-left-color: var(--paper); }
+    .opt-row.src-own { border-left-color: var(--hairline-strong); }
+    .opt-row.is-selected { background: var(--ledge); }
+
+    .radio-dot {
+      width: 16px;
+      height: 16px;
+      margin-top: 3px;
+      border-radius: 50%;
+      border: 1.5px solid var(--hairline-strong);
+      display: grid;
+      place-items: center;
+    }
+
+    .opt-row.is-selected .radio-dot { border-color: var(--paper); background: var(--paper); }
+    .radio-dot::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--obsidian); opacity: 0; }
+    .opt-row.is-selected .radio-dot::after { opacity: 1; }
+
+    .opt-value { font-size: 14.5px; line-height: 1.5; color: var(--paper); white-space: pre-line; }
+    .opt-combined-note { font-size: 12.5px; color: var(--ink-b); margin-bottom: 4px; }
+
+    .source-links { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+    .source-link {
+      background: none;
+      border: 0;
+      padding: 0;
+      font-size: 12.5px;
+      color: var(--dim);
+      cursor: pointer;
+      text-align: left;
+    }
+    .source-link:hover { color: var(--paper); text-decoration: underline; text-underline-offset: 3px; }
+
+    .own-textarea {
+      width: 100%;
+      background: transparent;
+      border: 0;
+      border-bottom: 1px solid var(--hairline);
+      padding: 2px 0 6px;
+      resize: none;
+      color: var(--paper);
+      font-size: 14.5px;
+      line-height: 1.5;
+      outline: none;
+    }
+    .own-textarea:focus { border-bottom-color: var(--paper); }
+    .own-textarea::placeholder { color: var(--dim); }
+
+    .field-footer {
+      margin-top: 12px;
+      padding-left: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+
+    /* Открытый документ справа: табы сверху, номера строк, чистая подсветка */
+    .reader {
+      position: sticky;
+      top: 84px;
+      background: var(--folio);
+      border: 1px solid var(--hairline);
+      border-radius: 6px;
+      overflow: hidden;
+      margin-top: 24px;
+    }
+
+    .reader-tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--hairline); }
+
+    .reader-tab {
+      background: var(--obsidian);
+      border: 0;
+      border-bottom: 2px solid transparent;
+      padding: 13px 16px;
+      font-size: 13px;
+      color: var(--dim);
+      text-align: left;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .reader-tab:first-child { border-right: 1px solid var(--hairline); }
+    .reader-tab:hover { color: var(--ash); }
+    .reader-tab.active-a { background: var(--folio); color: var(--paper); border-bottom-color: var(--ink-a); }
+    .reader-tab.active-b { background: var(--folio); color: var(--paper); border-bottom-color: var(--ink-b); }
+
+    .reader-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--hairline);
+      font-size: 12.5px;
+      color: var(--ash);
+    }
+
+    .pager { display: flex; align-items: center; gap: 12px; font-variant-numeric: tabular-nums; }
+    .pager button { background: none; border: 0; padding: 2px 4px; color: var(--ash); cursor: pointer; }
+    .pager button:hover:not(:disabled) { color: var(--paper); }
+    .pager button:disabled { opacity: 0.3; cursor: default; }
+
+    .reader-body { max-height: 54vh; overflow-y: auto; padding: 14px 0; }
+
+    .doc-line {
+      display: grid;
+      grid-template-columns: 36px minmax(0, 1fr);
+      gap: 12px;
+      width: 100%;
+      background: none;
+      border: 0;
+      border-left: 2px solid transparent;
+      padding: 5px 18px 5px 12px;
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--ash);
+      text-align: left;
+    }
+    .doc-line.pickable { cursor: pointer; }
+    .doc-line.pickable:hover { background: var(--ledge); color: var(--paper); }
+    .doc-line-num { text-align: right; color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; user-select: none; }
+    .doc-line.hl-a { background: var(--ink-a-wash); border-left-color: var(--ink-a); color: var(--paper); }
+    .doc-line.hl-b { background: var(--ink-b-wash); border-left-color: var(--ink-b); color: var(--paper); }
+
+    /* ===== ЭКРАН 3: РЕЗУЛЬТАТ (СЕГМЕНТНЫЕ ВКЛАДКИ + СВЕТЛЫЙ ЛИСТ + СТРОКА ОФИСА) ===== */
+    .result-wrap { max-width: 820px; }
+
+    .seg-tabs {
+      display: inline-flex;
+      flex-wrap: wrap;
+      margin-top: 28px;
+      padding: 3px;
+      gap: 2px;
+      background: var(--folio);
+      border: 1px solid var(--hairline);
+      border-radius: 8px;
+    }
+
+    .seg-tabs button {
+      background: transparent;
+      border: 0;
+      border-radius: 6px;
+      padding: 8px 16px;
+      font-size: 14px;
+      color: var(--ash);
+      cursor: pointer;
+    }
+    .seg-tabs button:hover { color: var(--paper); }
+    .seg-tabs button[aria-pressed="true"] { background: var(--ledge); color: var(--paper); }
+
+    .view-panel { margin-top: 28px; }
+
+    /* Единственный светлый объект: готовый лист A4 */
+    .paper-sheet {
+      background: var(--sheet-bg);
+      color: var(--sheet-ink);
+      border-radius: 4px;
+      padding: clamp(28px, 5vw, 52px);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+    }
+
+    .paper-sheet h2 {
+      font-family: var(--serif);
+      font-weight: 400;
+      font-size: clamp(26px, 3.6vw, 38px);
+      line-height: 1.15;
+      letter-spacing: -0.015em;
+      margin-bottom: 28px;
+    }
+
+    .paper-sheet section + section { margin-top: 20px; }
+    .paper-sheet h3 { font-size: 13px; font-weight: 600; color: var(--sheet-muted); margin-bottom: 4px; }
+    .paper-sheet section p { font-size: 15px; line-height: 1.55; white-space: pre-line; max-width: 60ch; }
+    .paper-sheet .part-problem p { font-size: 17px; line-height: 1.5; }
+    .paper-sheet footer {
+      margin-top: 36px;
+      padding-top: 16px;
+      border-top: 1px solid var(--sheet-line);
+      font-size: 13px;
+      color: var(--sheet-muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Вкладка Сообщение */
+    .letter-box {
+      width: 100%;
+      margin-top: 16px;
+      background: var(--folio);
+      border: 1px solid var(--hairline);
+      border-radius: 6px;
+      padding: 18px 20px;
+      font-size: 15px;
+      line-height: 1.6;
+      color: var(--paper);
+      resize: vertical;
+      outline: none;
+    }
+    .letter-box:focus { border-color: var(--hairline-strong); }
+
+    /* Вкладка Заявка */
+    .dossier-row {
+      display: grid;
+      grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+      gap: 8px 28px;
+      padding: 18px 0;
+      border-bottom: 1px solid var(--hairline);
+    }
+    .dossier-label { font-size: 14px; color: var(--ash); }
+    .dossier-value { font-size: 15px; color: var(--paper); white-space: pre-line; }
+    .dossier-empty { font-size: 14px; color: var(--dim); }
+
+    /* Блок Офиса МФТИ */
+    .office-card {
+      margin-top: 56px;
+      padding: 24px;
+      background: var(--folio);
+      border: 1px solid var(--hairline);
+      border-radius: 6px;
+    }
+
+    .office-card h2 { font-size: 16px; font-weight: 500; color: var(--paper); }
+    .office-card > p { margin-top: 6px; font-size: 14px; color: var(--ash); max-width: 58ch; }
+
+    .office-grid {
+      margin-top: 20px;
+      display: grid;
+      grid-template-columns: 1.1fr 1.6fr 1.4fr 0.9fr;
+      border-block: 1px solid var(--hairline);
+    }
+
+    .office-grid > div { padding: 14px 16px 14px 0; min-width: 0; }
+    .office-grid dt { font-size: 12.5px; color: var(--dim); margin-bottom: 4px; }
+    .office-grid dd { font-size: 14px; color: var(--paper); overflow-wrap: anywhere; }
+
+    .consent-row {
+      margin-top: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .consent-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .consent-label input[type="checkbox"] {
+      accent-color: var(--paper);
+      width: 17px;
+      height: 17px;
+    }
+
+    .counts { margin-top: 28px; font-size: 13.5px; color: var(--dim); }
+
+    @media (max-width: 900px) {
+      .home-grid, .workbench { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+      .reader { position: static; margin-top: 0; }
+      .office-grid { grid-template-columns: minmax(0, 1fr); }
+      .office-grid > div { padding: 10px 0; display: grid; grid-template-columns: 100px 1fr; gap: 12px; }
+    }
+
+    @media (max-width: 600px) {
+      .topbar-inner { padding: 12px 16px; }
+      .brand-group { gap: 16px; width: 100%; justify-content: space-between; }
+      .steps { gap: 16px; }
+      .steps button { padding: 8px 0; }
+      .privacy-note { display: none; }
+      main { padding: 36px 16px 72px; }
+      .desk-sheets { grid-template-columns: minmax(0, 1fr); }
+      .folio-card { min-height: auto; }
+      .dossier-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <button type="button" class="brand" onclick="setStep('documents')">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+              <rect x="2" y="4" width="8" height="10" rx="1.5" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M5.5 4V2.8C5.5 2.36 5.86 2 6.3 2H12.7C13.14 2 13.5 2.36 13.5 2.8V10.7C13.5 11.14 13.14 11.5 12.7 11.5H10" stroke="currentColor" stroke-width="1.5"/>
+            </svg>
+          </span>
+          <span class="brand-name">Одна заявка</span>
+        </button>
+
+        <nav aria-label="Шаги">
+          <ol class="steps">
+            <li><button type="button" id="step-documents" onclick="setStep('documents')">1. Документы</button></li>
+            <li><button type="button" id="step-review" onclick="setStep('review')">2. Сверка</button></li>
+            <li><button type="button" id="step-draft" onclick="setStep('draft')">3. Результат</button></li>
+          </ol>
+        </nav>
+      </div>
+      <p class="privacy-note">Файлы не покидают браузер</p>
+    </div>
+  </header>
+
+  <main>
+    <!-- ЭКРАН 1: ДОКУМЕНТЫ -->
+    <section id="screen-documents">
+      <div class="home-grid">
+        <div>
+          <h1>Проверьте факты проекта перед отправкой</h1>
+          <p class="lead">
+            Загрузите презентацию или старую заявку. Сервис покажет, что могло устареть, и соберёт свежий лист о проекте для клиента или инвестора.
+          </p>
+          <div class="btn-row">
+            <button type="button" class="btn-primary" onclick="setStep('review')">Сверить документы</button>
+            <button type="button" class="btn-secondary" id="toggle-empty-btn" onclick="toggleSlots()">Открыть вымышленный пример</button>
+          </div>
+          <p class="home-footnote">
+            Файлы обрабатываются локально в браузере и никуда не отправляются. Для теста берите документы без личных данных.
+          </p>
+        </div>
+
+        <div class="desk-sheets" id="slots-container"></div>
+      </div>
+    </section>
+
+    <!-- ЭКРАН 2: СВЕРКА -->
+    <section id="screen-review" hidden>
+      <div class="section-head">
+        <div>
+          <h1>Проверьте, что верно сейчас</h1>
+          <p class="section-sub">Три ответа расходятся, один не нашёлся. Ничего не выбрано заранее.</p>
+        </div>
+        <div class="head-controls">
+          <span class="progress-text" id="progress-text">Заполнено 0 из 6</span>
+          <button type="button" class="btn-primary" onclick="setStep('draft')">Собрать лист</button>
+        </div>
+      </div>
+
+      <div class="workbench">
+        <div id="ledger"></div>
+
+        <aside class="reader" aria-label="Открытый документ">
+          <div class="reader-tabs">
+            <button type="button" class="reader-tab" id="tab-doc-0" onclick="openDoc(0, 1, [])">Заявка_весна.pdf</button>
+            <button type="button" class="reader-tab" id="tab-doc-1" onclick="openDoc(1, 1, [])">Презентация_демо.pdf</button>
+          </div>
+          <div class="reader-bar">
+            <span id="reader-date">10 декабря 2026</span>
+            <div class="pager">
+              <button type="button" id="page-prev" onclick="shiftPage(-1)">Назад</button>
+              <span id="page-count">2 из 3</span>
+              <button type="button" id="page-next" onclick="shiftPage(1)">Дальше</button>
+            </div>
+          </div>
+          <div class="reader-body" id="reader-lines"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ЭКРАН 3: РЕЗУЛЬТАТ -->
+    <section id="screen-draft" hidden>
+      <div class="result-wrap">
+        <div class="section-head">
+          <div>
+            <h1>Готово к отправке</h1>
+            <p class="section-sub">Проверьте лист и сохраните его в PDF или отправьте сообщением.</p>
+          </div>
+          <button type="button" class="btn-secondary" onclick="setStep('review')">Исправить факты</button>
+        </div>
+
+        <div class="seg-tabs" role="group" aria-label="Вид результата">
+          <button type="button" data-view="sheet" aria-pressed="true" onclick="showView('sheet')">Лист</button>
+          <button type="button" data-view="message" aria-pressed="false" onclick="showView('message')">Сообщение</button>
+          <button type="button" data-view="form" aria-pressed="false" onclick="showView('form')">Заявка</button>
+        </div>
+
+        <div class="view-panel" id="view-sheet">
+          <article class="paper-sheet" id="sheet-preview"></article>
+          <div class="btn-row">
+            <button type="button" class="btn-primary" onclick="window.print()">Сохранить PDF</button>
+            <button type="button" class="btn-secondary" onclick="flashCopy(this, 'Скопировано')">Скопировать текст</button>
+          </div>
+          <p class="home-footnote">
+            Откроется окно печати — выберите «Сохранить как PDF». В следующий раз загрузите этот файл первым: сервис прочитает его сам.
+          </p>
+        </div>
+
+        <div class="view-panel" id="view-message" hidden>
+          <div class="seg-tabs" style="margin-top: 0;">
+            <button type="button" data-rcpt="client" aria-pressed="true" onclick="setRecipient('client')">Клиенту</button>
+            <button type="button" data-rcpt="investor" aria-pressed="false" onclick="setRecipient('investor')">Инвестору</button>
+          </div>
+          <textarea class="letter-box" id="letter-box" rows="8"></textarea>
+          <div class="btn-row">
+            <button type="button" class="btn-primary" onclick="flashCopy(this, 'Скопировано')">Скопировать сообщение</button>
+          </div>
+        </div>
+
+        <div class="view-panel" id="view-form" hidden>
+          <select id="form-select" style="max-width: 340px;">
+            <option>Физтех.Идея, ОСП МФТИ</option>
+            <option>Студенческий стартап, ФСИ</option>
+          </select>
+          <dl id="form-dossier" style="margin-top: 16px;"></dl>
+          <div class="btn-row">
+            <button type="button" class="btn-primary" onclick="flashCopy(this, 'Скопировано')">Скопировать поля</button>
+          </div>
+        </div>
+
+        <section class="office-card">
+          <h2>Обновить статус в Офисе МФТИ</h2>
+          <p>Офис студенческого предпринимательства увидит только эту строку. Лист и сообщение доступны вам при любом ответе.</p>
+          <dl class="office-grid">
+            <div><dt>Проект</dt><dd id="off-name">Тестовый стенд «Сфера»</dd></div>
+            <div><dt>Стадия</dt><dd id="off-stage">Пилот на 2 производствах, 1 платящий клиент</dd></div>
+            <div><dt>Запрос</dt><dd id="off-ask">Не указан</dd></div>
+            <div><dt>Проверено</dt><dd>25 декабря 2026</dd></div>
+          </dl>
+          <div class="consent-row">
+            <label class="consent-label">
+              <input type="checkbox" id="office-check" onchange="toggleOffice()">
+              <span>Разрешаю передать эту строку Офису</span>
+            </label>
+            <button type="button" class="btn-compact" id="copy-office" hidden onclick="flashCopy(this, 'Строка скопирована')">Скопировать строку в Excel</button>
+          </div>
+        </section>
+
+        <p class="counts" id="counts">Нашлось само: 0, взято строками: 0, вписано: 0, пусто: 6.</p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const docs = [
+      {
+        name: "Заявка_весна.pdf",
+        role: "Старая заявка или презентация",
+        dateIso: "2026-04-12",
+        dateLabel: "12 апреля 2026",
+        pages: [[
+          "1. Название проекта: Тестовый стенд «Сфера»",
+          "2. Стадия проекта: Прототип (MVP без продаж)",
+          "Проблема и решение:",
+          "Инженеры вручную сверяют логи датчиков перед испытаниями.",
+          "Наш сервис находит аномалии за 2 минуты до запуска стенда.",
+          "• Платящие клиенты — 0, проведено 4 интервью",
+          "Команда: 2 студента МФТИ (разработка и алгоритмы)"
+        ]]
+      },
+      {
+        name: "Презентация_демо.pdf",
+        role: "Документ посвежее, если есть",
+        dateIso: "2026-12-10",
+        dateLabel: "10 декабря 2026",
+        pages: [
+          ["Название проекта", "Тестовый стенд «Сфера»"],
+          ["Текущая стадия", "Пилот на 2 производствах, 1 платящий клиент", "", "Клиенты", "2 пилотных завода, 1 оплаченный контракт (80 тыс. ₽/мес)"],
+          ["Состав команды", "3 человека: 2 разработчика МФТИ + менеджер по продажам", "", "Выручка за месяц — 80 тыс. ₽"]
+        ]
+      }
+    ];
+
+    const fields = [
+      {
+        key: "name", label: "Название проекта", state: "confirm", status: "В обоих документах",
+        hint: "Формулировка совпадает в обоих файлах. Всё ещё верно?",
+        options: [{ value: "Тестовый стенд «Сфера»", cls: "src-both", sources: [{ doc: 0, page: 1, lines: [1] }, { doc: 1, page: 1, lines: [2] }] }]
+      },
+      {
+        key: "stage", label: "Стадия и результат", state: "conflict", status: "Расходятся",
+        hint: "В документах разные версии. Выберите актуальную.",
+        options: [
+          { value: "Прототип (MVP без продаж)", cls: "src-a", sources: [{ doc: 0, page: 1, lines: [2] }] },
+          { value: "Пилот на 2 производствах, 1 платящий клиент", cls: "src-b", sources: [{ doc: 1, page: 2, lines: [2] }] },
+          { value: "Пилот на 2 производствах, 1 платящий клиент\nВыручка за месяц: 80 тыс. ₽", combined: "Всё вместе из «Презентация_демо.pdf»", cls: "src-b", sources: [{ doc: 1, page: 2, lines: [2] }, { doc: 1, page: 3, lines: [4] }] }
+        ]
+      },
+      {
+        key: "problem", label: "Проблема и решение", state: "confirm", status: "Один документ",
+        hint: "Нашлось в документе от 12 апреля 2026. Всё ещё актуально?",
+        options: [{ value: "Инженеры вручную сверяют логи датчиков перед испытаниями.\nНаш сервис находит аномалии за 2 минуты до запуска стенда.", cls: "src-a", sources: [{ doc: 0, page: 1, lines: [4, 5] }] }]
+      },
+      {
+        key: "audience", label: "Для кого", state: "conflict", status: "Расходятся",
+        hint: "В документах разные цифры по клиентам.",
+        options: [
+          { value: "0, проведено 4 интервью", cls: "src-a", sources: [{ doc: 0, page: 1, lines: [6] }] },
+          { value: "2 пилотных завода, 1 оплаченный контракт (80 тыс. ₽/мес)", cls: "src-b", sources: [{ doc: 1, page: 2, lines: [5] }] }
+        ]
+      },
+      {
+        key: "team", label: "Команда", state: "conflict", status: "Расходятся",
+        hint: "Состав команды изменился между файлами.",
+        options: [
+          { value: "2 студента МФТИ (разработка и алгоритмы)", cls: "src-a", sources: [{ doc: 0, page: 1, lines: [7] }] },
+          { value: "3 человека: 2 разработчика МФТИ + менеджер по продажам", cls: "src-b", sources: [{ doc: 1, page: 3, lines: [2] }] }
+        ]
+      },
+      {
+        key: "ask", label: "Запрос и следующий шаг", state: "missing", status: "Не нашлось",
+        hint: "В документах не нашлось. Впишите или выберите строки из документа справа.",
+        options: []
+      }
+    ];
+
+    let loaded = true;
+    let answers = {
+      name: { kind: "opt", idx: 0, value: "Тестовый стенд «Сфера»" },
+      stage: { kind: "opt", idx: 2, value: "Пилот на 2 производствах, 1 платящий клиент\nВыручка за месяц: 80 тыс. ₽" },
+      problem: { kind: "opt", idx: 0, value: "Инженеры вручную сверяют логи датчиков перед испытаниями.\nНаш сервис находит аномалии за 2 минуты до запуска стенда." },
+      audience: { kind: "opt", idx: 1, value: "2 пилотных завода, 1 оплаченный контракт (80 тыс. ₽/мес)" },
+      team: { kind: "opt", idx: 1, value: "3 человека: 2 разработчика МФТИ + менеджер по продажам" }
+    };
+    let ownValues = {};
+    let reader = { doc: 1, page: 2, lines: [2] };
+    let rcpt = "client";
+
+    const esc = s => String(s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+
+    function toggleSlots() {
+      loaded = !loaded;
+      document.getElementById("toggle-empty-btn").textContent = loaded ? "Показать пустые слоты" : "Открыть вымышленный пример";
+      renderSlots();
+    }
+
+    function renderSlots() {
+      document.getElementById("slots-container").innerHTML = docs.map((d, i) => {
+        const cls = i === 0 ? "slot-a" : "slot-b";
+        if (!loaded) {
+          return `<div class="folio-card ${cls}">
+            <p class="folio-role">${d.role}</p>
+            <p class="folio-empty-hint">${i === 0 ? "Перетащите PDF или TXT сюда. Подойдёт презентация или заявка, которую вы уже отправляли." : "Добавьте более свежий файл, чтобы увидеть расхождения и устаревшие цифры."}</p>
+            <div class="folio-meta"><div class="folio-actions"><button type="button" class="btn-compact" onclick="toggleSlots()">Выбрать PDF или TXT</button></div></div>
+          </div>`;
+        }
+        return `<div class="folio-card ${cls}">
+          <p class="folio-role">${d.role}</p>
+          <p class="folio-title">${esc(d.name)}</p>
+          <p class="folio-pages">${d.pages.length === 1 ? "1 страница" : d.pages.length + " страницы"}</p>
+          <p class="folio-excerpt">${esc(d.pages[0].slice(0, 4).join("\n"))}</p>
+          <div class="folio-meta">
+            <label class="date-row"><span>Дата</span><input type="date" value="${d.dateIso}"></label>
+            <div class="folio-actions">
+              <button type="button" class="text-btn">Заменить файл</button>
+              <button type="button" class="text-btn" onclick="toggleSlots()">Убрать</button>
+            </div>
+          </div>
+        </div>`;
+      }).join("");
+    }
+
+    function setStep(step) {
+      ["documents", "review", "draft"].forEach(s => {
+        document.getElementById("screen-" + s).hidden = s !== step;
+        const btn = document.getElementById("step-" + s);
+        if (s === step) btn.setAttribute("aria-current", "step");
+        else btn.removeAttribute("aria-current");
+      });
+      if (step === "review") { renderLedger(); renderReader(); }
+      if (step === "draft") renderResult();
+      window.scrollTo(0, 0);
+    }
+
+    function pick(key, idx) {
+      const opt = fields.find(f => f.key === key).options[idx];
+      answers[key] = { kind: "opt", idx, value: opt.value };
+      const s = opt.sources[0];
+      openDoc(s.doc, s.page, s.lines);
+      renderLedger();
+    }
+
+    function onOwn(key, val) {
+      ownValues[key] = val;
+      if (val.trim()) answers[key] = { kind: "own", value: val };
+      else delete answers[key];
+      updateProgress();
+    }
+
+    function clearField(key) { delete answers[key]; delete ownValues[key]; renderLedger(); }
+
+    function updateProgress() {
+      const done = fields.filter(f => answers[f.key]?.value?.trim()).length;
+      document.getElementById("progress-text").textContent = done === 6 ? "Все 6 полей заполнены" : `Заполнено ${done} из 6`;
+    }
+
+    function renderLedger() {
+      document.getElementById("ledger").innerHTML = fields.map(f => {
+        const cur = answers[f.key];
+        const opts = f.options.map((o, idx) => {
+          const sel = cur?.kind === "opt" && cur.idx === idx;
+          const links = o.sources.map(s => `<button type="button" class="source-link" onclick="event.stopPropagation(); openDoc(${s.doc}, ${s.page}, [${s.lines.join(",")}])">${esc(docs[s.doc].name)}, ${docs[s.doc].dateLabel}, стр. ${s.page}</button>`).join("");
+          return `<div class="opt-row ${o.cls} ${sel ? "is-selected" : ""}" onclick="pick('${f.key}', ${idx})">
+            <span class="radio-dot"></span>
+            <div>
+              ${o.combined ? `<div class="opt-combined-note">${esc(o.combined)}</div>` : ""}
+              <div class="opt-value">${esc(o.value)}</div>
+              <div class="source-links">${links}</div>
+            </div>
+          </div>`;
+        }).join("");
+        const ownVal = ownValues[f.key] || "";
+        return `<section class="ledger-field">
+          <div class="field-head">
+            <h2 class="field-title">${f.label}</h2>
+            <span class="field-status ${f.state === "conflict" ? "is-conflict" : ""}">${f.status}</span>
+          </div>
+          <p class="field-hint">${f.hint}</p>
+          <div class="options-list">
+            ${opts}
+            <div class="opt-row src-own ${cur?.kind === "own" ? "is-selected" : ""}">
+              <span class="radio-dot"></span>
+              <textarea rows="2" class="own-textarea" placeholder="Вписать свой ответ" oninput="onOwn('${f.key}', this.value)">${esc(ownVal)}</textarea>
+            </div>
+          </div>
+          <div class="field-footer">
+            <button type="button" class="btn-compact" onclick="openDoc(1, 2, [])">Взять строки из документа</button>
+            ${cur ? `<button type="button" class="text-btn" onclick="clearField('${f.key}')">Оставить пустым</button>` : ""}
+          </div>
+        </section>`;
+      }).join("");
+      updateProgress();
+    }
+
+    function openDoc(doc, page, lines) { reader = { doc, page, lines }; renderReader(); }
+    function shiftPage(d) { reader.page = Math.max(1, Math.min(docs[reader.doc].pages.length, reader.page + d)); reader.lines = []; renderReader(); }
+
+    function renderReader() {
+      const d = docs[reader.doc];
+      document.getElementById("tab-doc-0").className = "reader-tab" + (reader.doc === 0 ? " active-a" : "");
+      document.getElementById("tab-doc-1").className = "reader-tab" + (reader.doc === 1 ? " active-b" : "");
+      document.getElementById("reader-date").textContent = d.dateLabel;
+      document.getElementById("page-count").textContent = `${reader.page} из ${d.pages.length}`;
+      document.getElementById("page-prev").disabled = reader.page <= 1;
+      document.getElementById("page-next").disabled = reader.page >= d.pages.length;
+      const hl = reader.doc === 0 ? "hl-a" : "hl-b";
+      document.getElementById("reader-lines").innerHTML = (d.pages[reader.page - 1] || []).map((t, i) =>
+        `<div class="doc-line ${reader.lines.includes(i + 1) ? hl : ""}"><span class="doc-line-num">${i + 1}</span><span>${t ? esc(t) : "&nbsp;"}</span></div>`
+      ).join("");
+    }
+
+    function showView(v) {
+      ["sheet", "message", "form"].forEach(id => {
+        document.getElementById("view-" + id).hidden = id !== v;
+        document.querySelector(`[data-view="${id}"]`).setAttribute("aria-pressed", String(id === v));
+      });
+    }
+
+    function setRecipient(r) {
+      rcpt = r;
+      document.querySelectorAll("[data-rcpt]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.rcpt === r)));
+      renderMessage();
+    }
+
+    function renderMessage() {
+      const val = k => answers[k]?.value?.trim() || "";
+      const lines = [`Здравствуйте! Пишу о проекте ${val("name") || "—"}.`];
+      if (val("problem")) lines.push(val("problem"));
+      if (rcpt === "investor" && val("audience")) lines.push("Для кого: " + val("audience"));
+      if (val("stage")) lines.push("Что уже есть:\n" + val("stage"));
+      if (rcpt === "investor" && val("team")) lines.push("Команда: " + val("team"));
+      if (val("ask")) lines.push((rcpt === "client" ? "Следующий шаг: " : "Запрос: ") + val("ask"));
+      lines.push("Данные на 25 декабря 2026.");
+      document.getElementById("letter-box").value = lines.join("\n\n");
+    }
+
+    function renderResult() {
+      const val = k => answers[k]?.value?.trim() || "";
+      const sec = [
+        ["problem", "Проблема и решение"],
+        ["audience", "Для кого"],
+        ["stage", "Стадия и результат"],
+        ["team", "Команда"],
+        ["ask", "Запрос и следующий шаг"]
+      ].filter(([k]) => val(k));
+
+      document.getElementById("sheet-preview").innerHTML =
+        (val("name") ? `<h2>${esc(val("name"))}</h2>` : "") +
+        sec.map(([k, title]) => `<section class="part-${k}"><h3>${title}</h3><p>${esc(val(k))}</p></section>`).join("") +
+        `<footer><span>Название проекта: ${esc(val("name") || "Не указано")}</span><span>Факты проверены автором 25 декабря 2026</span></footer>`;
+
+      renderMessage();
+      document.getElementById("form-dossier").innerHTML = fields.map(f =>
+        `<div class="dossier-row"><dt class="dossier-label">${f.label}</dt><dd class="${val(f.key) ? "dossier-value" : "dossier-empty"}">${val(f.key) ? esc(val(f.key)) : "Допишите в самой заявке"}</dd></div>`
+      ).join("");
+
+      document.getElementById("off-name").textContent = val("name") || "Не указан";
+      document.getElementById("off-stage").textContent = val("stage").replace(/\n/g, "; ") || "Не указана";
+      document.getElementById("off-ask").textContent = val("ask") || "Не указан";
+
+      const auto = fields.filter(f => answers[f.key]?.kind === "opt").length;
+      const own = fields.filter(f => answers[f.key]?.kind === "own").length;
+      document.getElementById("counts").textContent = `Нашлось само: ${auto}, взято строками: 0, вписано: ${own}, пусто: ${6 - auto - own}.`;
+    }
+
+    function toggleOffice() {
+      document.getElementById("copy-office").hidden = !document.getElementById("office-check").checked;
+    }
+
+    function flashCopy(btn, msg) {
+      const orig = btn.textContent;
+      btn.textContent = msg;
+      setTimeout(() => { btn.textContent = orig; }, 1600);
+    }
+
+    renderSlots();
+    document.getElementById("toggle-empty-btn").textContent = "Показать пустые слоты";
+    setStep("documents");
+  </script>
+</body>
+</html>
