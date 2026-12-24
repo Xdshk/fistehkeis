@@ -7,6 +7,8 @@
 | [Итог дебатов](final.md) | Выбор по обоим кейсам, оценки, экономика, прототип и план проверок |
 | [Бриф команды](brief.md) | Условия кейсов 1 и 3, критерии, дедлайн и факты об ОСП |
 | [Вебинар и консультация](sources/consultations.md) | Конспект с таймкодами и ранней гипотезой команды |
+| Полные расшифровки и слайды | [Вебинар 21.12](sources/webinar_21_dec_transcript.txt), [консультация 22.12](sources/consultation_22_dec_transcript.txt), [текст слайдов](sources/webinar_21_dec_slides.txt) |
+| Официальные PDF | [Кейс 1](sources/pdfs/case_01_programs.pdf), [Кейс 2](sources/pdfs/case_02_marketing.pdf), [Кейс 3](sources/pdfs/case_03_digital.pdf), [презентация вебинара 21.12](sources/pdfs/webinar_21_dec_slides.pdf) |
 | [Кейс 2. Маркетинг и PR](sources/case-02.md) | Пересказ задания и требований к сдаче |
 | Дебаты | Семь раундов каждого участника - [Claude](debates/claude.txt), [Gemini](debates/gemini.txt) и [Astra](debates/astra.txt) |
 
