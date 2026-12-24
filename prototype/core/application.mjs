@@ -7,16 +7,17 @@ function clean(text) {
 const MAX_LINES = 8;
 
 // Снимает маркеры списков, нумерацию, markdown-выделение, пояснение в скобках и знаки в конце.
-function labelKey(text) {
+function labelText(text) {
   return clean(text)
     .replace(/^(?:[\s•●▪◦‣–—\-*#]+|\d+[.)]\s+)+/u, "")
     .replace(/[*_`]+/gu, "")
     .replace(/[:：?]+$/u, "")
     .replace(/\s*\([^()]*\)$/u, "")
     .replace(/[:：?]+$/u, "")
-    .trim()
-    .toLowerCase();
+    .trim();
 }
+
+const labelKey = text => labelText(text).toLowerCase().replace(/ё/gu, "е");
 
 function indexForm(form) {
   if (!Array.isArray(form) || form.length === 0) {
@@ -24,22 +25,36 @@ function indexForm(form) {
   }
 
   const labels = new Map();
+  // Слова вроде «Проект» слишком общие: считаем их вопросом только перед двоеточием или в таблице.
+  labels.strict = new Set();
+  // «80 тыс. ₽» без слова «Выручка» теряет смысл, для таких подписей храним и вариант с подписью.
+  labels.kept = new Set();
   const keys = new Set();
-  for (const { key, label, aliases = [] } of form) {
+  for (const { key, label, aliases = [], inlineOnly = [], keepLabel = [] } of form) {
     if (typeof key !== "string" || !key.trim() || keys.has(key)) {
       throw new TypeError("Каждому полю нужен уникальный ключ");
     }
     keys.add(key);
-    if (!Array.isArray(aliases)) throw new TypeError("Укажите варианты названия списком");
-    for (const title of [label, ...aliases]) {
+    if (!Array.isArray(aliases) || !Array.isArray(inlineOnly)) throw new TypeError("Укажите варианты названия списком");
+    for (const title of [label, ...aliases, ...inlineOnly]) {
       const normalized = labelKey(title);
       if (!normalized || (labels.has(normalized) && labels.get(normalized) !== key)) {
         throw new TypeError("Проверьте название поля: " + title);
       }
       labels.set(normalized, key);
     }
+    for (const title of keepLabel) labels.kept.add(labelKey(title));
+    for (const title of inlineOnly) labels.strict.add(labelKey(title));
   }
   return labels;
+}
+
+// Отдельная строка считается заголовком, только если начинается не со строчной буквы:
+// «продукт» под именем на слайде команды означает роль, а не вопрос.
+function bareHeader(line, labels) {
+  const text = line.trim().replace(/^[\s•●▪◦‣–—\-*#]+/u, "");
+  const title = labelKey(line);
+  return /^\p{Ll}/u.test(text) || labels.strict.has(title) ? undefined : labels.get(title);
 }
 
 function matchInlineHeader(line, labels) {
@@ -49,17 +64,18 @@ function matchInlineHeader(line, labels) {
   if (tab >= 0) {
     const [left, right] = [line.trim().slice(0, tab), line.trim().slice(tab + 1).trim()];
     const key = labels.get(labelKey(left));
-    if (key) return labels.has(labelKey(right)) ? null : { key, title: labelKey(left), value: right };
+    if (key) return labels.has(labelKey(right)) ? null : { key, title: labelText(left), value: right };
   }
   const colon = line.search(/[:：]/u);
   if (colon >= 0) {
     const key = labels.get(labelKey(line.slice(0, colon)));
-    if (key) return { key, title: labelKey(line.slice(0, colon)), value: line.slice(colon + 1).trim() };
+    if (key) return { key, title: labelText(line.slice(0, colon)), value: line.slice(colon + 1).trim() };
   }
   const dash = /\s+[—–-]\s+/u.exec(line);
   if (dash) {
-    const key = labels.get(labelKey(line.slice(0, dash.index)));
-    if (key) return { key, title: labelKey(line.slice(0, dash.index)), value: line.slice(dash.index + dash[0].length).trim() };
+    const title = labelText(line.slice(0, dash.index));
+    const key = labels.get(labelKey(title));
+    if (key && !labels.strict.has(labelKey(title))) return { key, title, value: line.slice(dash.index + dash[0].length).trim() };
   }
   return null;
 }
@@ -68,17 +84,17 @@ function isKnownHeader(line, labels) {
   const trimmed = line.trim();
   if (!trimmed) return false;
   if (matchInlineHeader(trimmed, labels)) return true;
-  return labels.has(labelKey(trimmed));
+  return bareHeader(trimmed, labels) !== undefined;
 }
 
 // Строка со строчной буквы продолжает предыдущую, остальные оставляем отдельными строками.
 const continues = line => /^\p{Ll}/u.test(line.trim());
 
-function joinLines(parts) {
+export function joinLines(parts) {
   return parts.reduce((text, part) => text + (continues(part) ? " " : "\n") + part);
 }
 
-function recordMatch(byField, key, title, value, source, lineNumber, endLine = lineNumber, truncated = false) {
+function recordMatch(byField, labels, key, title, value, source, lineNumber, endLine = lineNumber, truncated = false) {
   const trimmed = value.replace(/[^\S\n]+/gu, " ").trim();
   const normalized = clean(trimmed);
   if (!normalized) return;
@@ -90,7 +106,8 @@ function recordMatch(byField, key, title, value, source, lineNumber, endLine = l
   const option = options.get(normalized);
   option.sources.push(place);
   option.titles ??= new Set();
-  option.titles.add(title);
+  option.titles.add(labelKey(title));
+  if (labels.kept.has(labelKey(title))) option.labelled ??= title + ":" + (trimmed.includes("\n") ? "\n" : " ") + trimmed;
   if (truncated) option.truncated = true;
 }
 
@@ -110,13 +127,13 @@ function collectPage(text, labels, byField, source) {
         end += 1;
         parts.push(lines[end].trim());
       }
-      recordMatch(byField, inline.key, inline.title, joinLines(parts), source, i + 1, end + 1);
+      recordMatch(byField, labels, inline.key, inline.title, joinLines(parts), source, i + 1, end + 1);
       i = end;
       continue;
     }
 
     // 2. Заголовок поля на отдельной строке («Поле», «Поле:», «1. Поле?»), значение на следующей.
-    const headerKey = inline ? inline.key : labels.get(labelKey(line));
+    const headerKey = inline ? inline.key : bareHeader(line, labels);
     if (!headerKey) continue;
 
     let start = i + 1;
@@ -143,7 +160,7 @@ function collectPage(text, labels, byField, source) {
       end += 1;
     }
 
-    recordMatch(byField, headerKey, labelKey(line), joinLines(parts), source, start + 1, end + 1, truncated);
+    recordMatch(byField, labels, headerKey, labelText(line), joinLines(parts), source, start + 1, end + 1, truncated);
     i = end;
   }
 }
@@ -160,6 +177,7 @@ function withCombined(options, documentCount) {
       value: own.map(option => option.value).join("\n"),
       sources: own.flatMap(option => option.sources.filter(source => source.documentIndex === index)),
       combined: true,
+      ...(own.some(option => option.labelled) && { labelled: own.map(option => option.labelled ?? option.value).join("\n") }),
       ...(own.some(option => option.truncated) && { truncated: true })
     });
   }
@@ -167,7 +185,7 @@ function withCombined(options, documentCount) {
 }
 
 /**
- * form: [{ key, label, aliases?: string[], combine?: boolean }]
+ * form: [{ key, label, aliases?, inlineOnly?, keepLabel?: string[], combine?: boolean }]
  * documents: [{ name, date?: string, pages: string[] }]
  * Каждый вариант ответа хранит все места, где он встретился.
  */

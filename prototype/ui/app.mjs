@@ -1,17 +1,23 @@
-import { reviewDocuments, buildDraft } from "../core/application.mjs";
-import { forms, demoDocuments as exampleDocuments } from "../core/forms.mjs";
-import { readDocument, FileProblem } from "./extract.mjs";
+// Одна версия на все файлы: GitHub Pages кэширует их по отдельности. Меняем вместе с index.html.
+import { reviewDocuments, buildDraft, joinLines } from "../core/application.mjs?v=20261225b";
+import { forms, demoDocuments as exampleDocuments } from "../core/forms.mjs?v=20261225b";
+import { buildSheet, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261225b";
+import { readDocument, FileProblem } from "./extract.mjs?v=20261225b";
 
 const $ = id => document.getElementById(id);
 const slotTitles = ["Старая заявка или презентация", "Документ посвежее, если есть"];
 const slotHints = ["Любой документ, который вы уже отправляли.", "Покажет, что изменилось с тех пор."];
 const slots = [{}, {}];      // { doc } | { problem } | { loading: true } | {}
-let activeForm = forms[0];
+const factFields = forms.find(form => form.id === "one-pager").fields;
+const applications = forms.filter(form => form.id !== "one-pager");
 let used = [];               // [{ doc, slot }] в том порядке, в котором их видит модуль сверки
 let review = [];
 let answers = {};            // только то, что выбрал или ввёл автор
 let choices = {};            // ключ поля: номер варианта или "own"
 let ownText = {};
+let picked = {};             // ключ поля: откуда автор взял строки
+let picking = null;          // { key, label, lines: Map } пока автор выбирает строки в документе
+let messages = {};           // правки автора в сообщении, отдельно для клиента и инвестора
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -35,6 +41,7 @@ function plural(count, one, few, many) {
 }
 
 function show(step) {
+  document.title = "Одна заявка";
   for (const screen of document.querySelectorAll(".screen")) screen.hidden = screen.id !== step;
   updateSteps();
   window.scrollTo(0, 0);
@@ -56,9 +63,17 @@ function resetReview() {
   answers = {};
   choices = {};
   ownText = {};
-  $("share").checked = false;
+  picked = {};
+  picking = null;
+  factsChanged();
   $("start-message").textContent = "";
   updateSteps();
+}
+
+// Согласие и правки сообщения относятся к тем фактам, которые автор видел.
+function factsChanged() {
+  messages = {};
+  $("share").checked = false;
 }
 
 /* Документы */
@@ -132,7 +147,7 @@ function startReview() {
     return;
   }
   if (review.length === 0) {
-    review = reviewDocuments(activeForm.fields, used.map(({ doc: { name, date, pages } }) => ({ name, date, pages })));
+    review = reviewDocuments(factFields, used.map(({ doc: { name, date, pages } }) => ({ name, date, pages })));
     renderReview();
   }
   show("review");
@@ -141,6 +156,9 @@ function startReview() {
 /* Сверка */
 
 const slotOf = source => used[source.documentIndex].slot;
+
+// Показываем и переносим одно и то же: с подписью, если без неё число непонятно.
+const answerOf = option => option.labelled ?? option.value;
 
 function markClass(option) {
   const marks = new Set(option.sources.map(slotOf));
@@ -158,7 +176,7 @@ function describe(field) {
     return "В документе несколько подходящих мест. Возьмите одно или всё вместе.";
   }
   if (field.state === "conflict") return "Ответы расходятся. Какой верен сейчас?";
-  if (field.state === "missing") return "В документах не нашлось. Впишите ответ или оставьте пустым.";
+  if (field.state === "missing") return "Сами не нашли. Возьмите строки из документа или впишите ответ.";
   const { sources } = field.options[0];
   if (new Set(sources.map(slotOf)).size > 1) return "В обоих документах одинаково. Всё ещё верно?";
   return "Нашлось в одном документе от " + (sources[0].date ? readableDate(sources[0].date) : "неизвестной даты") + ". Всё ещё верно?";
@@ -167,6 +185,7 @@ function describe(field) {
 function choose(key, choice, value) {
   choices[key] = choice;
   answers[key] = value;
+  factsChanged();
   updateProgress();
 }
 
@@ -176,17 +195,24 @@ function grow(area) {
   area.style.height = area.scrollHeight + 2 + "px";
 }
 
+function pickButton(key, label) {
+  const button = el("button", { type: "button", className: "link", id: "pick-" + key }, "Взять из документа");
+  button.addEventListener("click", () => startPicking(key, label, button));
+  return button;
+}
+
 function renderField(field) {
   const { key, label, options, state } = field;
   const own = el("textarea", { id: "own-" + key, className: "own-input", rows: 1, value: ownText[key] ?? "", autocomplete: "off" });
   own.addEventListener("input", () => grow(own));
 
   if (state === "missing") {
-    own.addEventListener("input", () => { ownText[key] = own.value; choose(key, "own", own.value); });
+    own.addEventListener("input", () => { ownText[key] = own.value; delete picked[key]; choose(key, "own", own.value); });
     own.setAttribute("aria-describedby", "about-" + key);
     return el("div", { className: "field" },
       el("h2", {}, el("label", { htmlFor: own.id }, label)),
-      el("p", { id: "about-" + key, className: "about" }, describe(field)), own);
+      el("p", { id: "about-" + key, className: "about" }, describe(field)), own,
+      el("div", { className: "field-actions" }, pickButton(key, label)));
   }
 
   const group = el("fieldset", { className: "field" },
@@ -195,15 +221,15 @@ function renderField(field) {
 
   options.forEach((option, index) => {
     const radio = el("input", { type: "radio", name: key, id: key + "-" + index });
-    radio.addEventListener("change", () => { choose(key, index, option.value); renderSource(option.sources[0]); });
+    radio.addEventListener("change", () => { choose(key, index, answerOf(option)); picking = null; renderSource(option.sources[0]); });
     const places = el("ul", { className: "places" }, ...option.sources.map(source => {
       const open = el("button", { type: "button", className: "link" },
         source.name + ", " + readableDate(source.date) + ", стр. " + source.page);
-      open.addEventListener("click", () => renderSource(source, open));
+      open.addEventListener("click", () => { picking = null; renderSource(source, open); });
       return el("li", {}, open);
     }));
     group.append(el("div", { className: "option" }, radio,
-      el("div", {}, el("label", { htmlFor: radio.id }, el("span", { className: markClass(option) }, option.combined ? "Всё вместе, без изменений" : option.value)),
+      el("div", {}, el("label", { htmlFor: radio.id }, el("span", { className: markClass(option) }, option.combined ? "Всё вместе из «" + option.sources[0].name + "»" : answerOf(option))),
         ...(option.truncated ? [el("p", { className: "small" }, "Это начало. В документе текст длиннее, откройте источник.")] : []),
         ...(option.combined ? [] : [places]))));
   });
@@ -215,19 +241,23 @@ function renderField(field) {
   own.addEventListener("input", () => {
     ownRadio.checked = true;
     ownText[key] = own.value;
+    delete picked[key];
     choose(key, "own", own.value);
   });
-  const clear = el("button", { type: "button", className: "link clear-field" }, "Оставить пустым");
+  const clear = el("button", { type: "button", className: "link" }, "Оставить пустым");
   clear.addEventListener("click", () => {
     for (const input of group.querySelectorAll('input[type="radio"]')) input.checked = false;
     own.value = "";
     grow(own);
     delete ownText[key];
+    delete picked[key];
     delete choices[key];
     delete answers[key];
+    factsChanged();
     updateProgress();
   });
-  group.append(el("div", { className: "option option-own" }, ownRadio, own), clear);
+  group.append(el("div", { className: "option option-own" }, ownRadio, own),
+    el("div", { className: "field-actions" }, pickButton(key, label), clear));
   return group;
 }
 
@@ -236,7 +266,7 @@ function renderReview() {
   const missing = review.filter(field => field.state === "missing").length;
   const parts = [];
   if (conflicts) parts.push(plural(conflicts, "ответ расходится", "ответа расходятся", "ответов расходятся"));
-  if (missing) parts.push(plural(missing, "ответ не нашёлся", "ответа не нашлись", "ответов не нашлись"));
+  if (missing) parts.push(plural(missing, "ответ нужно найти вам", "ответа нужно найти вам", "ответов нужно найти вам"));
   $("review-summary").textContent = (parts.length ? parts.join(", ") + ". " : "") +
     "Ничего не выбрано заранее: старый ответ мог устареть.";
   $("fields").replaceChildren(...review.map(renderField));
@@ -247,13 +277,14 @@ function renderReview() {
 
 function updateProgress() {
   const done = review.filter(({ key }) => answers[key]?.trim()).length;
-  $("progress").textContent = "Заполнено " + done + " из " + review.length + ". Остальное останется пустым.";
-  if (done === review.length) $("progress").textContent = "Все поля заполнены.";
+  $("progress").textContent = "Готово " + done + " из " + review.length + ". Пустое в лист не попадёт.";
+  if (done === review.length) $("progress").textContent = "Все факты проверены.";
 }
 
 // На узком экране документ открывается поверх полей, на широком стоит рядом.
 const narrow = window.matchMedia("(max-width: 820px)");
 let sourceOpener = null;
+let shownPlace = null;
 
 function setSourceOpen(open) {
   $("source").classList.toggle("open", open);
@@ -264,14 +295,18 @@ function setSourceOpen(open) {
 }
 
 function closeSource() {
+  const opened = sourceOpener;
+  if (picking) stopPicking(shownPlace);
   setSourceOpen(false);
-  sourceOpener?.focus();
+  opened?.focus();
 }
 
 // opener передаём только при нажатии на источник: на телефоне документ открывается поверх полей.
 function renderSource({ documentIndex, page, line, endLine = null }, opener = null) {
   const { doc, slot } = used[documentIndex];
   const panel = $("source");
+  const pickingNow = picking !== null;
+  shownPlace = { documentIndex, page, line: null };
   const move = number => renderSource({ documentIndex, page: number, line: null }, opener);
   const lines = doc.pages[page - 1].split(/\r\n|[\r\n]/u);
   const lastLine = endLine ?? line;
@@ -279,17 +314,19 @@ function renderSource({ documentIndex, page, line, endLine = null }, opener = nu
   const next = el("button", { type: "button", className: "link", disabled: page === doc.pages.length }, "Следующая");
   previous.addEventListener("click", () => move(page - 1));
   next.addEventListener("click", () => move(page + 1));
-  const close = el("button", { type: "button", className: "link close" }, "Закрыть документ");
+  const close = el("button", { type: "button", className: "link close" + (pickingNow ? " always" : "") }, pickingNow ? "Отменить выбор" : "Закрыть документ");
   close.addEventListener("click", closeSource);
 
-  panel.className = "source mark-" + slot;
+  panel.className = "source mark-" + slot + (pickingNow ? " picking" : "");
   sourceOpener = opener;
   setSourceOpen(Boolean(opener) && narrow.matches);
   panel.replaceChildren(
+    ...(pickingNow ? [el("p", { className: "pick-title" }, "Нажмите на строки для поля «" + picking.label + "»")] : []),
     el("div", { className: "source-head" }, el("p", { className: "file-name" }, doc.name), el("p", {}, readableDate(doc.date)), close),
     el("div", { className: "page" }, ...(lines.some(text => text.trim())
       ? lines.map((text, index) => {
           const isMarked = line != null && index + 1 >= line && index + 1 <= lastLine;
+          if (pickingNow && text.trim()) return lineButton(text, { documentIndex, page, line: index + 1 });
           return el("p", {}, isMarked ? el("mark", {}, text) : text);
         })
       : [el("p", {}, "На этой странице нет текста.")])),
@@ -301,57 +338,164 @@ function renderSource({ documentIndex, page, line, endLine = null }, opener = nu
     swap.addEventListener("click", () => renderSource({ documentIndex: other, page: 1, line: null }, opener));
     panel.append(swap);
   }
+  if (pickingNow) {
+    const take = el("button", { type: "button", className: "primary", id: "take-lines" });
+    take.addEventListener("click", takeLines);
+    panel.append(el("div", { className: "take" }, take));
+    updatePicking();
+  }
   const mark = panel.querySelector("mark");
   const pageBox = panel.querySelector(".page");
   if (mark) pageBox.scrollTop = mark.offsetTop - pageBox.offsetTop - 60;
   if (opener) panel.focus({ preventScroll: true });
 }
 
-/* Черновик */
+/* Строки из документа */
 
-const currentDraft = () => buildDraft(review, answers, { shareStatus: $("share").checked });
+function startPicking(key, label, opener) {
+  picking = { key, label, lines: new Map() };
+  renderSource(suggestPlace(used.map(({ doc }) => doc), key), opener);
+}
 
-function renderDraft() {
-  const { fields } = currentDraft();
-  let fromDocs = 0;
-  let manual = 0;
-  let empty = 0;
-  for (const { key, value } of fields) {
-    if (!value) empty += 1;
-    else if (typeof choices[key] === "number") fromDocs += 1;
-    else manual += 1;
-  }
-  const stats = `${activeForm.title}. Из документов: ${fromDocs}, вручную: ${manual}, пусто: ${empty}.`;
-  $("draft-summary").textContent = empty
-    ? stats + " Пустые поля можно заполнить на шаге «Сверка» или уже после копирования."
-    : stats;
-  $("draft-fields").replaceChildren(...fields.map(({ key, label, value }) => {
-    const choice = choices[key];
-    const option = review.find(field => field.key === key).options[choice];
-    const answer = value
-      ? el("span", { className: option ? markClass(option) : "own" }, value)
-      : el("span", { className: "empty" }, "Не заполнено");
-    const origin = !value ? "" : option ? [...new Set(option.sources.map(source => source.name))].join(" и ") : "Ваш ответ";
-    return el("div", {}, el("dt", {}, label), el("dd", {}, answer, el("span", { className: "origin" }, origin)));
-  }));
-  $("copy-message").textContent = "";
+function lineButton(text, place) {
+  const id = [place.documentIndex, place.page, place.line].join(":");
+  const button = el("button", { type: "button", className: "line", "aria-pressed": String(picking.lines.has(id)) }, text);
+  button.addEventListener("click", () => {
+    if (!picking.lines.delete(id)) picking.lines.set(id, { ...place, text });
+    button.setAttribute("aria-pressed", String(picking.lines.has(id)));
+    updatePicking();
+  });
+  return button;
+}
+
+function updatePicking() {
+  const count = picking.lines.size;
+  $("take-lines").disabled = count === 0;
+  $("take-lines").textContent = count ? "Перенести " + plural(count, "строку", "строки", "строк") : "Выберите строки";
+}
+
+function takeLines() {
+  const { key, lines } = picking;
+  const ordered = [...lines.values()].sort((a, b) => a.documentIndex - b.documentIndex || a.page - b.page || a.line - b.line);
+  const text = joinLines(ordered.map(line => line.text.replace(/\s+/gu, " ").trim()));
+  const own = $("own-" + key);
+  const before = own.value.trim();
+  own.value = before ? before + "\n" + text : text;
+  grow(own);
+  if ($(key + "-own")) $(key + "-own").checked = true;
+  ownText[key] = own.value;
+  // Если в поле уже был свой текст, ответ остаётся ответом автора.
+  if (!before || picked[key]) picked[key] = [...new Set([...(picked[key] ?? []), ...ordered.map(line => used[line.documentIndex].doc.name)])];
+  choose(key, "own", own.value);
+  stopPicking(ordered[0]);
+  own.focus({ preventScroll: true });
+  own.scrollIntoView({ block: "center" });
+}
+
+function stopPicking(place) {
+  picking = null;
+  renderSource(place);
+}
+
+/* Результат */
+
+function currentFacts() {
+  return Object.fromEntries(buildDraft(review, answers).fields.map(({ key, value }) => [key, value]));
+}
+
+function today() {
+  const now = new Date();
+  return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
+}
+
+const recipient = () => document.querySelector('input[name="recipient"]:checked').value;
+const application = () => buildApplication(applications.find(form => form.id === $("form-select").value), currentFacts());
+
+function renderResult() {
+  const facts = currentFacts();
+  const { name, sections } = buildSheet(facts);
+  const isEmpty = !name && sections.length === 0;
+  $("result-title").textContent = isEmpty ? "Пока нечего отправлять" : "Готово к отправке";
+  $("result-lead").textContent = isEmpty
+    ? "Выберите или впишите хотя бы один факт на шаге «Сверка»."
+    : "Проверьте лист и сохраните его в PDF или отправьте сообщением.";
+  $("result").hidden = isEmpty;
+  $("sheet").replaceChildren(
+    ...(name ? [el("h2", {}, name)] : []),
+    ...sections.map(section => el("section", { className: "part-" + section.key }, el("h3", {}, section.title), el("p", {}, section.value))),
+    el("footer", {}, ...(name ? [el("p", {}, "Название проекта: " + name)] : []), el("p", {}, "Факты проверены автором " + readableDate(today())))
+  );
+  renderMessage();
+  renderApplication();
+  renderOffice();
+  renderCounts(facts);
+  for (const id of ["sheet-message", "letter-message", "form-message", "office-message"]) $(id).textContent = "";
   $("copy-fallback").hidden = true;
-  renderShare();
 }
 
-function renderShare() {
-  const { officeUpdate } = currentDraft();
-  let text = "Сейчас Офису ничего не передаётся.";
-  if ($("share").checked) {
-    text = officeUpdate
-      ? "Офис увидит только это: «Стадия: " + officeUpdate.stage + "». В прототипе отправка не подключена."
-      : "Стадия не заполнена, передавать нечего. Укажите её на шаге «Сверка».";
+function renderMessage() {
+  const to = recipient();
+  const area = $("letter");
+  area.value = messages[to] ?? buildMessage(currentFacts(), to, readableDate(today()));
+  grow(area);
+}
+
+function renderApplication() {
+  $("form-fields").replaceChildren(...application().fields.map(({ label, value }) =>
+    el("div", {}, el("dt", {}, label), el("dd", { className: value ? "" : "empty" }, value || "Допишите в самой заявке"))));
+}
+
+function renderOffice() {
+  const row = buildOfficeRow(currentFacts(), readableDate(today()));
+  $("office-row").hidden = !row;
+  $("share").disabled = !row;
+  if (row) {
+    $("office-name").textContent = row.name || "Не указан";
+    $("office-stage").textContent = row.stage;
+    $("office-ask").textContent = row.ask || "Не указан";
+    $("office-date").textContent = row.date;
   }
-  $("share-result").textContent = text;
+  const agreed = Boolean(row) && $("share").checked;
+  $("copy-office").hidden = !agreed;
+  $("share-result").textContent = !row
+    ? "Стадия не заполнена, передавать нечего."
+    : agreed
+      ? "Отправка в прототипе не подключена. Скопируйте строку, она вставится в таблицу по ячейкам."
+      : "Сейчас Офису ничего не передаётся.";
 }
 
-async function copyDraft() {
-  const { text } = currentDraft();
+function renderCounts(facts) {
+  let found = 0;
+  let taken = 0;
+  let written = 0;
+  for (const [key, value] of Object.entries(facts)) {
+    if (!value) continue;
+    if (typeof choices[key] === "number") found += 1;
+    else if (picked[key]) taken += 1;
+    else written += 1;
+  }
+  $("counts").textContent = "Нашлось само: " + found + ", взято строками: " + taken + ", вписано: " + written +
+    ", пусто: " + (review.length - found - taken - written) + ".";
+}
+
+function showView(view) {
+  for (const button of document.querySelectorAll("[data-view]")) button.setAttribute("aria-pressed", String(button.dataset.view === view));
+  for (const panel of document.querySelectorAll(".view")) panel.hidden = panel.id !== "view-" + view;
+  $("copy-fallback").hidden = true;
+  if (view === "message") grow($("letter"));
+}
+
+function saveSheet() {
+  if (typeof window.print !== "function") {
+    $("sheet-message").textContent = "Этот браузер не умеет печатать. Скопируйте текст или откройте ссылку в Safari или Chrome.";
+    return;
+  }
+  // Браузер предложит это имя для файла.
+  document.title = (buildSheet(currentFacts()).name.split("\n")[0] || "Проект") + ", " + readableDate(today());
+  window.print();
+}
+
+async function copyText(text, button, status, done) {
   const area = $("copy-fallback");
   let copied = false;
   try {
@@ -366,16 +510,14 @@ async function copyDraft() {
     copied = document.execCommand("copy");
   }
   area.hidden = copied;
-  if (copied) $("copy").focus({ preventScroll: true });
-  $("copy-message").textContent = copied
-    ? "Черновик скопирован."
-    : "Браузер запретил копирование. Текст выделен ниже, скопируйте его вручную.";
+  if (copied) button.focus({ preventScroll: true });
+  status.textContent = copied ? done : "Браузер запретил копирование. Текст выделен ниже, скопируйте его вручную.";
 }
 
 function go(step) {
   if (step === "review") startReview();
   else {
-    if (step === "draft") renderDraft();
+    if (step === "draft") renderResult();
     show(step);
   }
 }
@@ -385,8 +527,15 @@ for (const button of document.querySelectorAll("[data-step]")) {
 }
 $("start").addEventListener("click", startReview);
 $("build").addEventListener("click", () => go("draft"));
-$("copy").addEventListener("click", copyDraft);
-$("share").addEventListener("change", renderShare);
+for (const button of document.querySelectorAll("[data-view]")) button.addEventListener("click", () => showView(button.dataset.view));
+for (const input of document.querySelectorAll('input[name="recipient"]')) input.addEventListener("change", renderMessage);
+$("letter").addEventListener("input", () => { messages[recipient()] = $("letter").value; grow($("letter")); });
+$("save-sheet").addEventListener("click", saveSheet);
+$("copy-sheet").addEventListener("click", event => copyText(sheetText(currentFacts(), readableDate(today())), event.currentTarget, $("sheet-message"), "Текст листа скопирован."));
+$("copy-letter").addEventListener("click", event => copyText($("letter").value, event.currentTarget, $("letter-message"), "Сообщение скопировано."));
+$("copy-form").addEventListener("click", event => copyText(application().text, event.currentTarget, $("form-message"), "Поля заявки скопированы."));
+$("copy-office").addEventListener("click", event => copyText(buildOfficeRow(currentFacts(), readableDate(today())).text, event.currentTarget, $("office-message"), "Строка скопирована."));
+$("share").addEventListener("change", renderOffice);
 $("backdrop").addEventListener("click", closeSource);
 narrow.addEventListener("change", () => setSourceOpen(false));
 document.addEventListener("keydown", event => {
@@ -399,16 +548,10 @@ $("example").addEventListener("click", () => {
   startReview();
 });
 
-function initForms() {
-  const select = $("form-select");
-  select.replaceChildren(...forms.map(item => el("option", { value: item.id }, item.title)));
-  select.value = activeForm.id;
-  select.addEventListener("change", () => {
-    activeForm = forms.find(item => item.id === select.value) ?? forms[0];
-    resetReview();
-  });
-}
-
-initForms();
+$("form-select").replaceChildren(...applications.map(form => el("option", { value: form.id }, form.title)));
+$("form-select").addEventListener("change", renderApplication);
+// Во встроенном браузере Telegram печать обычно недоступна, предупреждаем до загрузки файлов.
+$("telegram-note").hidden = !(/Telegram/iu.test(navigator.userAgent) || "TelegramWebviewProxy" in window);
+showView("sheet");
 renderSlots();
 updateSteps();

@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#1f1e1d">
+  <meta name="theme-color" content="#0a0a0b">
   <title>Одна заявка</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css">
-  <script type="module" src="app.mjs"></script>
+  <link rel="stylesheet" href="style.css?v=20261225b">
+  <script type="module" src="app.mjs?v=20261225b"></script>
 </head>
 <body>
   <header class="top">
@@ -16,7 +16,7 @@
       <ol class="steps">
         <li><button type="button" data-step="documents">1. Документы</button></li>
         <li><button type="button" data-step="review">2. Сверка</button></li>
-        <li><button type="button" data-step="draft">3. Черновик</button></li>
+        <li><button type="button" data-step="draft">3. Результат</button></li>
       </ol>
     </nav>
   </header>
@@ -24,11 +24,8 @@
   <main>
     <section id="documents" class="screen">
       <h1 tabindex="-1">Проверьте факты проекта перед отправкой</h1>
-      <p class="lead">Загрузите документы, которые уже есть. Сервис покажет, где факты расходятся или могли устареть, и соберёт черновик: заявку или короткое представление для клиента и инвестора.</p>
-      <div class="form-picker">
-        <label for="form-select">Что собираем</label>
-        <select id="form-select"></select>
-      </div>
+      <p class="lead">Загрузите презентацию или старую заявку. Сервис покажет, что могло устареть, и соберёт свежий лист о проекте для клиента или инвестора.</p>
+      <p class="note" id="telegram-note" hidden>Вы открыли страницу внутри Telegram. Чтобы сохранить PDF, откройте её в Safari или Chrome.</p>
       <div class="slots" id="slots"></div>
       <div class="actions">
         <button type="button" class="primary" id="start">Сверить документы</button>
@@ -45,7 +42,7 @@
         <div>
           <div id="fields"></div>
           <div class="actions">
-            <button type="button" class="primary" id="build">Собрать черновик</button>
+            <button type="button" class="primary" id="build">Собрать лист</button>
             <p class="hint" id="progress" role="status"></p>
           </div>
         </div>
@@ -56,20 +53,67 @@
     <div class="backdrop" id="backdrop" hidden></div>
 
     <section id="draft" class="screen" hidden>
-      <h1 tabindex="-1">Черновик готов</h1>
-      <p class="lead" id="draft-summary"></p>
-      <dl class="sheet" id="draft-fields"></dl>
-      <div class="actions">
-        <button type="button" class="primary" id="copy">Скопировать черновик</button>
-        <button type="button" class="link" data-step="review">Исправить ответы</button>
-        <p class="hint" id="copy-message" role="status"></p>
-      </div>
-      <textarea id="copy-fallback" readonly hidden rows="6" aria-label="Текст черновика"></textarea>
-      <div class="consent">
-        <h2>Рассказать Офису, где вы сейчас</h2>
-        <p>Это по желанию. Черновик остаётся у вас при любом ответе.</p>
-        <label class="check"><input type="checkbox" id="share"> <span>Разрешаю передать текущую стадию проекта Офису студенческого предпринимательства МФТИ</span></label>
-        <p id="share-result" role="status"></p>
+      <h1 tabindex="-1" id="result-title">Готово к отправке</h1>
+      <p class="lead" id="result-lead"></p>
+      <button type="button" class="link back" data-step="review">Исправить факты</button>
+      <div id="result">
+        <div class="views" role="group" aria-label="Вид результата">
+          <button type="button" data-view="sheet">Лист</button>
+          <button type="button" data-view="message">Сообщение</button>
+          <button type="button" data-view="form">Заявка</button>
+        </div>
+
+        <div class="view" id="view-sheet">
+          <article class="paper" id="sheet"></article>
+          <div class="actions">
+            <button type="button" class="primary" id="save-sheet">Сохранить PDF</button>
+            <button type="button" class="link" id="copy-sheet">Скопировать текст</button>
+          </div>
+          <p class="hint" id="sheet-message" role="status"></p>
+          <p class="note">Откроется окно печати, выберите в нём «Сохранить как PDF». В следующий раз загрузите этот файл первым: сервис прочитает его и спросит, что изменилось.</p>
+        </div>
+
+        <div class="view" id="view-message" hidden>
+          <fieldset class="recipient">
+            <legend>Кому пишете</legend>
+            <label><input type="radio" name="recipient" value="client" checked> Клиенту</label>
+            <label><input type="radio" name="recipient" value="investor"> Инвестору</label>
+          </fieldset>
+          <textarea id="letter" rows="8" aria-label="Текст сообщения"></textarea>
+          <div class="actions">
+            <button type="button" class="primary" id="copy-letter">Скопировать сообщение</button>
+          </div>
+          <p class="hint" id="letter-message" role="status"></p>
+        </div>
+
+        <div class="view" id="view-form" hidden>
+          <div class="form-picker">
+            <label for="form-select">Какая заявка</label>
+            <select id="form-select"></select>
+          </div>
+          <dl class="answers" id="form-fields"></dl>
+          <div class="actions">
+            <button type="button" class="primary" id="copy-form">Скопировать поля</button>
+          </div>
+          <p class="hint" id="form-message" role="status"></p>
+        </div>
+        <textarea id="copy-fallback" readonly hidden rows="6" aria-label="Текст для копирования"></textarea>
+
+        <section class="office">
+          <h2>Обновить статус в Офисе МФТИ</h2>
+          <p>Офис студенческого предпринимательства увидит только эту строку. Лист и сообщение доступны вам при любом ответе.</p>
+          <dl class="office-row" id="office-row">
+            <div><dt>Проект</dt><dd id="office-name"></dd></div>
+            <div><dt>Стадия</dt><dd id="office-stage"></dd></div>
+            <div><dt>Запрос</dt><dd id="office-ask"></dd></div>
+            <div><dt>Проверено</dt><dd id="office-date"></dd></div>
+          </dl>
+          <label class="check"><input type="checkbox" id="share"> <span>Разрешаю передать эту строку Офису</span></label>
+          <p id="share-result" role="status"></p>
+          <button type="button" class="link" id="copy-office" hidden>Скопировать строку</button>
+          <p class="hint" id="office-message" role="status"></p>
+        </section>
+        <p class="counts" id="counts"></p>
       </div>
     </section>
   </main>
