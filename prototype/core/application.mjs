@@ -3,8 +3,14 @@ function clean(text) {
   return text.trim().replace(/\s+/gu, " ");
 }
 
+// Снимает маркеры списков, нумерацию, markdown-выделение и завершающие знаки вопроса/двоеточия.
 function labelKey(text) {
-  return clean(text).toLowerCase().replace(/[:：]$/u, "").trim();
+  return clean(text)
+    .replace(/^(?:[\s•●▪◦‣–—\-*#]+|\d+[.)]\s+)+/u, "")
+    .replace(/[*_`]+/gu, "")
+    .replace(/[:：?]+$/u, "")
+    .trim()
+    .toLowerCase();
 }
 
 function indexForm(form) {
@@ -31,21 +37,75 @@ function indexForm(form) {
   return labels;
 }
 
+function matchInlineHeader(line, labels) {
+  const colon = line.search(/[:：]/u);
+  if (colon >= 0) {
+    const key = labels.get(labelKey(line.slice(0, colon)));
+    if (key) return { key, value: line.slice(colon + 1).trim() };
+  }
+  const dash = /\s+[—–-]\s+/u.exec(line);
+  if (dash) {
+    const key = labels.get(labelKey(line.slice(0, dash.index)));
+    if (key) return { key, value: line.slice(dash.index + dash[0].length).trim() };
+  }
+  return null;
+}
+
+function isKnownHeader(line, labels) {
+  const trimmed = line.trim();
+  if (!trimmed) return false;
+  if (matchInlineHeader(trimmed, labels)) return true;
+  return labels.has(labelKey(trimmed));
+}
+
+function recordMatch(byField, key, value, source, lineNumber, endLine = lineNumber) {
+  const trimmed = value.trim();
+  const normalized = clean(trimmed);
+  if (!normalized) return;
+  // Регистр и пунктуация могут менять смысл ссылки или названия.
+  const options = byField.get(key);
+  if (!options.has(normalized)) options.set(normalized, { value: trimmed, sources: [] });
+  const place = { ...source, line: lineNumber };
+  if (endLine > lineNumber) place.endLine = endLine;
+  options.get(normalized).sources.push(place);
+}
+
 function collectPage(text, labels, byField, source) {
   const lines = text.split(/\r\n|[\r\n]/u);
-  for (const [index, line] of lines.entries()) {
-    const separator = line.search(/[:：]/u);
-    if (separator < 0) continue;
-    const key = labels.get(labelKey(line.slice(0, separator)));
-    if (!key) continue;
-    const value = line.slice(separator + 1).trim();
-    if (!value) continue;
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (!line.trim()) continue;
 
-    // Регистр и пунктуация могут менять смысл ссылки или названия.
-    const options = byField.get(key);
-    const normalized = clean(value);
-    if (!options.has(normalized)) options.set(normalized, { value, sources: [] });
-    options.get(normalized).sources.push({ ...source, line: index + 1 });
+    // 1. Строка вида «Поле: значение» или «• Поле — значение».
+    const inline = matchInlineHeader(line, labels);
+    if (inline && inline.value) {
+      recordMatch(byField, inline.key, inline.value, source, i + 1);
+      continue;
+    }
+
+    // 2. Заголовок поля на отдельной строке («Поле», «Поле:», «1. Поле?»), значение на следующей.
+    const headerKey = inline ? inline.key : labels.get(labelKey(line));
+    if (!headerKey) continue;
+
+    let start = i + 1;
+    // Допускаем максимум одну пустую строку между заголовком и значением (как в PDF-анкетах).
+    if (start < lines.length && !lines[start].trim()) start += 1;
+    if (start >= lines.length || !lines[start].trim() || isKnownHeader(lines[start], labels)) {
+      continue;
+    }
+
+    const parts = [lines[start].trim()];
+    let end = start;
+    // Собираем до 3 смежных непустых строк одного абзаца, останавливаясь на следующем заголовке.
+    while (end + 1 < lines.length && parts.length < 3) {
+      const next = lines[end + 1].trim();
+      if (!next || isKnownHeader(next, labels)) break;
+      parts.push(next);
+      end += 1;
+    }
+
+    recordMatch(byField, headerKey, parts.join(" "), source, start + 1, end + 1);
+    i = end;
   }
 }
 

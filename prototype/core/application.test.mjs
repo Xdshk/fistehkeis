@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { reviewDocuments, buildDraft } from "./application.mjs";
 import { form, documents } from "./example.mjs";
+import { forms, demoDocuments } from "./forms.mjs";
 
 test("Один документ требует подтверждения, ноль сохраняется, выручка неизвестна", () => {
   const review = reviewDocuments(form, [documents[0]]);
@@ -60,4 +61,60 @@ test("Проверка количества документов, формата
   assert.throws(() => reviewDocuments(form, [...documents, documents[0]]), RangeError);
   assert.throws(() => reviewDocuments(form, [{ name: "x", pages: [null] }]), TypeError);
   assert.throws(() => reviewDocuments([...form, { key: "id", label: "проект" }], documents), TypeError);
+});
+
+test("Реальные форматы PDF и анкет: буллиты, нумерация, тире и заголовок на отдельной строке", () => {
+  const doc = {
+    name: "Слайд-дек.pdf",
+    date: "2026-12-20",
+    pages: [
+      [
+        "1. **Название проекта**: Аналитика смен",
+        "• Стадия — Пилот в 2 сетях",
+        "Платящие клиенты:",
+        "2 компании",
+        "Выручка за месяц",
+        "",
+        "120 тыс. ₽"
+      ].join("\n")
+    ]
+  };
+  const review = reviewDocuments(form, [doc]);
+  assert.deepEqual(review.map(f => f.state), ["confirm", "confirm", "confirm", "confirm"]);
+  assert.equal(review[0].options[0].value, "Аналитика смен");
+  assert.equal(review[1].options[0].value, "Пилот в 2 сетях");
+  assert.equal(review[2].options[0].value, "2 компании");
+  assert.equal(review[2].options[0].sources[0].line, 4);
+  assert.equal(review[3].options[0].value, "120 тыс. ₽");
+  assert.equal(review[3].options[0].sources[0].line, 7);
+});
+
+test("Пустой заголовок перед следующим заголовком не забирает чужое поле", () => {
+  const doc = {
+    name: "Анкета.txt",
+    pages: ["Выручка за месяц:\nСтадия: MVP\nПлатящие клиенты?\n1 заказчик"]
+  };
+  const review = reviewDocuments(form, [doc]);
+  assert.equal(review[1].options[0].value, "MVP");
+  assert.equal(review[2].options[0].value, "1 заказчик");
+  assert.equal(review[3].state, "missing");
+});
+
+test("Реальные формы «Физтех.Идея» и «Студенческий стартап» проходят валидацию и находят расхождения", () => {
+  const ideaReview = reviewDocuments(forms[0].fields, demoDocuments);
+  const byKey = Object.fromEntries(ideaReview.map(f => [f.key, f]));
+  assert.equal(byKey.name.state, "confirm");
+  assert.equal(byKey.name.options[0].sources.length, 2);
+  assert.equal(byKey.stage.state, "conflict");
+  assert.equal(byKey.problem.state, "confirm");
+  assert.equal(byKey.problem.options[0].sources[0].endLine, 5);
+  assert.equal(byKey.audience.state, "conflict");
+  assert.equal(byKey.team.state, "conflict");
+  assert.equal(byKey.goal.state, "missing");
+
+  const fsiReview = reviewDocuments(forms[1].fields, demoDocuments);
+  const fsiByKey = Object.fromEntries(fsiReview.map(f => [f.key, f]));
+  assert.equal(fsiByKey.stage.state, "conflict");
+  assert.equal(fsiByKey.commercialization.state, "confirm");
+  assert.equal(fsiByKey.commercialization.options[0].value, "80 тыс. ₽");
 });

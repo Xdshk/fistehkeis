@@ -26,7 +26,7 @@ body {
   font: 400 1.0625rem/1.5 "Golos Text", "Segoe UI", sans-serif;
 }
 p, h1, h2, ul, ol, dl, dd { margin: 0; padding: 0; }
-button, input, textarea { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--pen); outline-offset: 2px; }
 h1:focus, .source:focus { outline: none; }
 
@@ -73,7 +73,10 @@ h2, legend { font-size: 1.25rem; line-height: 1.3; font-weight: 600; }
 .file-name { font-weight: 600; overflow-wrap: anywhere; }
 .problem { border-left: 4px solid var(--ink); padding-left: .75rem; }
 
-input[type="text"], input[type="date"], textarea { background: var(--sheet); border: 1px solid #6b7a96; border-radius: 4px; padding: .55rem .7rem; }
+input[type="text"], input[type="date"], select, textarea { background: var(--sheet); border: 1px solid #6b7a96; border-radius: 4px; padding: .55rem .7rem; }
+.form-picker { display: grid; gap: .35rem; margin-top: 1.75rem; max-width: 30rem; }
+.form-picker label { font-weight: 600; font-size: .9375rem; color: var(--ink-soft); }
+.clear-field { margin-top: .25rem; font-size: .9rem; color: var(--ink-soft); }
 input[type="text"], textarea { width: 100%; }
 input[type="text"] { color: var(--pen); }
 input[type="radio"], input[type="checkbox"] { accent-color: var(--pen); width: 1.2rem; height: 1.2rem; margin: .2rem 0 0; flex: none; }

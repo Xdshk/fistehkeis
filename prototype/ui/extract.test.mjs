@@ -36,9 +36,9 @@ test("Ночной файл по Москве не получает вчераш
   }
 });
 
-test("Составная «й» и мягкий перенос не мешают сравнению", async () => {
-  const file = new File(["Краткии\u0306 от\u00adвет"], "a.txt");
-  assert.deepEqual((await readDocument(file)).pages, ["Краткий ответ"]);
+test("Составная «й», мягкий перенос, BOM и символ «ĸ» из PDF не мешают сравнению", async () => {
+  const file = new File(["\uFEFFКраткии\u0306 от\u00adвет прое\u0138та"], "a.txt");
+  assert.deepEqual((await readDocument(file)).pages, ["Краткий ответ проекта"]);
 });
 
 test("TXT читается, чужой формат и большой файл получают понятный отказ", async () => {

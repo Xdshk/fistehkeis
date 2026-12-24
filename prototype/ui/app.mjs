@@ -1,11 +1,12 @@
 import { reviewDocuments, buildDraft } from "../core/application.mjs";
-import { form, documents as exampleDocuments } from "../core/example.mjs";
+import { forms, demoDocuments as exampleDocuments } from "../core/forms.mjs";
 import { readDocument, FileProblem } from "./extract.mjs";
 
 const $ = id => document.getElementById(id);
 const slotTitles = ["Старая заявка", "Свежая презентация, если есть"];
 const slotHints = ["Любая, которую вы уже отправляли.", "Покажет, что изменилось с тех пор."];
 const slots = [{}, {}];      // { doc } | { problem } | { loading: true } | {}
+let activeForm = forms[0];
 let used = [];               // [{ doc, slot }] в том порядке, в котором их видит модуль сверки
 let review = [];
 let answers = {};            // только то, что выбрал или ввёл автор
@@ -131,7 +132,7 @@ function startReview() {
     return;
   }
   if (review.length === 0) {
-    review = reviewDocuments(form, used.map(({ doc: { name, date, pages } }) => ({ name, date, pages })));
+    review = reviewDocuments(activeForm.fields, used.map(({ doc: { name, date, pages } }) => ({ name, date, pages })));
     renderReview();
   }
   show("review");
@@ -198,7 +199,16 @@ function renderField(field) {
     ownText[key] = own.value;
     choose(key, "own", own.value);
   });
-  group.append(el("div", { className: "option option-own" }, ownRadio, own));
+  const clear = el("button", { type: "button", className: "link clear-field" }, "Оставить пустым");
+  clear.addEventListener("click", () => {
+    for (const input of group.querySelectorAll('input[type="radio"]')) input.checked = false;
+    own.value = "";
+    delete ownText[key];
+    delete choices[key];
+    delete answers[key];
+    updateProgress();
+  });
+  group.append(el("div", { className: "option option-own" }, ownRadio, own), clear);
   return group;
 }
 
@@ -223,11 +233,12 @@ function updateProgress() {
 }
 
 // opener передаём только при нажатии на источник: на телефоне документ открывается поверх полей.
-function renderSource({ documentIndex, page, line }, opener = null) {
+function renderSource({ documentIndex, page, line, endLine = null }, opener = null) {
   const { doc, slot } = used[documentIndex];
   const panel = $("source");
   const move = number => renderSource({ documentIndex, page: number, line: null }, opener);
   const lines = doc.pages[page - 1].split(/\r\n|[\r\n]/u);
+  const lastLine = endLine ?? line;
   const previous = el("button", { type: "button", className: "link", disabled: page === 1 }, "Предыдущая");
   const next = el("button", { type: "button", className: "link", disabled: page === doc.pages.length }, "Следующая");
   previous.addEventListener("click", () => move(page - 1));
@@ -239,7 +250,10 @@ function renderSource({ documentIndex, page, line }, opener = null) {
   panel.replaceChildren(
     el("div", { className: "source-head" }, el("p", { className: "file-name" }, doc.name), el("p", {}, readableDate(doc.date)), close),
     el("div", { className: "page" }, ...(lines.some(text => text.trim())
-      ? lines.map((text, index) => el("p", {}, index + 1 === line ? el("mark", {}, text) : text))
+      ? lines.map((text, index) => {
+          const isMarked = line != null && index + 1 >= line && index + 1 <= lastLine;
+          return el("p", {}, isMarked ? el("mark", {}, text) : text);
+        })
       : [el("p", {}, "На этой странице нет текста.")])),
     el("div", { className: "pager" }, previous, el("span", {}, page + " из " + doc.pages.length), next)
   );
@@ -261,10 +275,18 @@ const currentDraft = () => buildDraft(review, answers, { shareStatus: $("share")
 
 function renderDraft() {
   const { fields } = currentDraft();
-  const empty = fields.filter(({ value }) => !value).length;
+  let fromDocs = 0;
+  let manual = 0;
+  let empty = 0;
+  for (const { key, value } of fields) {
+    if (!value) empty += 1;
+    else if (typeof choices[key] === "number") fromDocs += 1;
+    else manual += 1;
+  }
+  const stats = `Форма «${activeForm.title}»: из документов — ${fromDocs}, вручную — ${manual}, пустых — ${empty}.`;
   $("draft-summary").textContent = empty
-    ? plural(empty, "поле осталось пустым", "поля остались пустыми", "полей остались пустыми") + ". Заполнить можно на шаге «Сверка» или прямо в форме."
-    : "Все поля заполнены вашими ответами.";
+    ? stats + " Пустые поля можно дозаполнить на шаге «Сверка» или в форме."
+    : stats + " Все поля заполнены вашими ответами.";
   $("draft-fields").replaceChildren(...fields.map(({ key, label, value }) => {
     const choice = choices[key];
     const option = review.find(field => field.key === key).options[choice];
@@ -328,5 +350,16 @@ $("example").addEventListener("click", () => {
   startReview();
 });
 
+function initForms() {
+  const select = $("form-select");
+  select.replaceChildren(...forms.map(item => el("option", { value: item.id }, item.title)));
+  select.value = activeForm.id;
+  select.addEventListener("change", () => {
+    activeForm = forms.find(item => item.id === select.value) ?? forms[0];
+    resetReview();
+  });
+}
+
+initForms();
 renderSlots();
 updateSteps();

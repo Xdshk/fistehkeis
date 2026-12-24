@@ -83,8 +83,13 @@ export async function readDocument(file) {
     throw new FileProblem("Подойдёт PDF или TXT. Документ Word или презентацию сохраните в PDF.");
   }
   const { pages: raw, date } = isPdf ? await readPdf(file) : { pages: [await file.text()], date: null };
-  // «й» из двух символов и мягкие переносы на вид не отличить, но сравнение строк они ломают.
-  const pages = raw.map(text => text.normalize("NFC").replaceAll("\u00ad", ""));
+  // «й» из двух символов, мягкие переносы, BOM и символ «ĸ» (U+0138 из PDF-экспорта Figma/Canva)
+  // на вид не отличить от обычных букв, но сравнение и поиск заголовков они ломают.
+  const pages = raw.map(text => text
+    .normalize("NFC")
+    .replaceAll("\u00ad", "")
+    .replaceAll("\uFEFF", "")
+    .replaceAll("\u0138", "к"));
   return {
     name: file.name,
     date: date ?? localDay(file.lastModified),
