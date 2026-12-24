@@ -4,6 +4,8 @@ import { reviewDocuments, buildDraft } from "./application.mjs";
 import { form, documents } from "./example.mjs";
 import { forms, demoDocuments } from "./forms.mjs";
 
+const formById = id => forms.find(form => form.id === id).fields;
+
 test("Один документ требует подтверждения, ноль сохраняется, выручка неизвестна", () => {
   const review = reviewDocuments(form, [documents[0]]);
   assert.deepEqual(review.map(field => field.state), ["confirm", "confirm", "confirm", "missing"]);
@@ -101,7 +103,7 @@ test("Пустой заголовок перед следующим заголо
 });
 
 test("Реальные формы «Физтех.Идея» и «Студенческий стартап» проходят валидацию и находят расхождения", () => {
-  const ideaReview = reviewDocuments(forms[0].fields, demoDocuments);
+  const ideaReview = reviewDocuments(formById("phystech-idea"), demoDocuments);
   const byKey = Object.fromEntries(ideaReview.map(f => [f.key, f]));
   assert.equal(byKey.name.state, "confirm");
   assert.equal(byKey.name.options[0].sources.length, 2);
@@ -112,7 +114,7 @@ test("Реальные формы «Физтех.Идея» и «Студенч�
   assert.equal(byKey.team.state, "conflict");
   assert.equal(byKey.goal.state, "missing");
 
-  const fsiReview = reviewDocuments(forms[1].fields, demoDocuments);
+  const fsiReview = reviewDocuments(formById("student-startup"), demoDocuments);
   const fsiByKey = Object.fromEntries(fsiReview.map(f => [f.key, f]));
   assert.equal(fsiByKey.stage.state, "conflict");
   assert.equal(fsiByKey.commercialization.state, "confirm");
@@ -120,7 +122,7 @@ test("Реальные формы «Физтех.Идея» и «Студенч�
 });
 
 const idea = (...pages) => Object.fromEntries(
-  reviewDocuments(forms[0].fields, [{ name: "x", pages }]).map(field => [field.key, field]));
+  reviewDocuments(formById("phystech-idea"), [{ name: "x", pages }]).map(field => [field.key, field]));
 
 test("Длинный список не теряет строки, сверх предела честно помечается", () => {
   const people = ["Анна, продукт", "Борис, разработка", "Вера, продажи", "Глеб, аналитика"];
@@ -154,4 +156,25 @@ test("Проблема и решение из одного документа д
   assert.deepEqual(problem.options[2].sources.map(source => source.page), [1, 2]);
   assert.equal(problem.options[2].combined, true);
   assert.equal(name.options.length, 2);
+});
+
+test("One-pager собирает слайды презентации, стадия доступна для согласия ОСП", () => {
+  const pages = ["Проблема\nДолго", "Решение\nБыстро", "ЦА\nКофейни", "Стадия: Пилот\nВыручка: 40 тыс. ₽", "Команда\nДвое", "Что ищем\nСети от 10 точек"];
+  const review = reviewDocuments(formById("one-pager"), [{ name: "Питч.pdf", pages }]);
+  const by = Object.fromEntries(review.map(field => [field.key, field]));
+  assert.deepEqual(review.map(field => field.key), ["name", "problem", "audience", "stage", "team", "ask"]);
+  assert.equal(by.name.state, "missing");
+  assert.equal(by.problem.options.at(-1).value, "Долго\nБыстро");
+  assert.equal(by.stage.options.at(-1).value, "Пилот\n40 тыс. ₽");
+  assert.equal(by.ask.options[0].value, "Сети от 10 точек");
+  assert.ok(buildDraft(review).fields.every(field => field.value === ""));
+  assert.equal(buildDraft(review, { stage: "Пилот" }).officeUpdate, null);
+  assert.deepEqual(buildDraft(review, { stage: "Пилот" }, { shareStatus: true }).officeUpdate, { stage: "Пилот" });
+});
+
+test("В one-pager старая и новая стадия из двух документов расходятся", () => {
+  const stage = reviewDocuments(formById("one-pager"), demoDocuments).find(field => field.key === "stage");
+  assert.equal(stage.state, "conflict");
+  assert.equal(stage.options[0].sources[0].documentIndex, 0);
+  assert.ok(stage.options.some(option => option.sources[0].documentIndex === 1));
 });

@@ -3,8 +3,8 @@ import { forms, demoDocuments as exampleDocuments } from "../core/forms.mjs";
 import { readDocument, FileProblem } from "./extract.mjs";
 
 const $ = id => document.getElementById(id);
-const slotTitles = ["Старая заявка", "Свежая презентация, если есть"];
-const slotHints = ["Любая, которую вы уже отправляли.", "Покажет, что изменилось с тех пор."];
+const slotTitles = ["Старая заявка или презентация", "Документ посвежее, если есть"];
+const slotHints = ["Любой документ, который вы уже отправляли.", "Покажет, что изменилось с тех пор."];
 const slots = [{}, {}];      // { doc } | { problem } | { loading: true } | {}
 let activeForm = forms[0];
 let used = [];               // [{ doc, slot }] в том порядке, в котором их видит модуль сверки
@@ -323,7 +323,7 @@ function renderDraft() {
   }
   const stats = `${activeForm.title}. Из документов: ${fromDocs}, вручную: ${manual}, пусто: ${empty}.`;
   $("draft-summary").textContent = empty
-    ? stats + " Пустые поля можно заполнить на шаге «Сверка» или прямо в форме."
+    ? stats + " Пустые поля можно заполнить на шаге «Сверка» или уже после копирования."
     : stats;
   $("draft-fields").replaceChildren(...fields.map(({ key, label, value }) => {
     const choice = choices[key];
