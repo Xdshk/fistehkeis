@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Одна заявка</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <header class="top">
+    <p class="brand">Одна заявка</p>
+    <nav aria-label="Шаги">
+      <ol class="steps">
+        <li><button type="button" data-step="documents">1. Документы</button></li>
+        <li><button type="button" data-step="review">2. Сверка</button></li>
+        <li><button type="button" data-step="draft">3. Черновик</button></li>
+      </ol>
+    </nav>
+  </header>
+
+  <main>
+    <section id="documents" class="screen">
+      <h1 tabindex="-1">Новая заявка из того, что вы уже писали</h1>
+      <p class="lead">Загрузите старую заявку и свежую презентацию. Сервис найдёт ответы, покажет расхождения и соберёт черновик.</p>
+      <div class="slots" id="slots"></div>
+      <div class="actions">
+        <button type="button" class="primary" id="start">Сверить документы</button>
+        <button type="button" class="link" id="example">Открыть вымышленный пример</button>
+      </div>
+      <p class="hint" id="start-message" role="status"></p>
+      <p class="note">Файлы обрабатываются в вашем браузере и никуда не отправляются. Для теста берите документы без личных данных.</p>
+    </section>
+
+    <section id="review" class="screen" hidden>
+      <h1 tabindex="-1">Проверьте, что верно сейчас</h1>
+      <p class="lead" id="review-summary"></p>
+      <div class="desk">
+        <div>
+          <div id="fields"></div>
+          <div class="actions">
+            <button type="button" class="primary" id="build">Собрать черновик</button>
+            <p class="hint" id="progress" role="status"></p>
+          </div>
+        </div>
+        <aside class="source" id="source" aria-label="Документ" tabindex="-1"></aside>
+      </div>
+    </section>
+
+    <section id="draft" class="screen" hidden>
+      <h1 tabindex="-1">Черновик готов</h1>
+      <p class="lead" id="draft-summary"></p>
+      <dl class="sheet" id="draft-fields"></dl>
+      <div class="actions">
+        <button type="button" class="primary" id="copy">Скопировать черновик</button>
+        <button type="button" class="link" data-step="review">Исправить ответы</button>
+        <p class="hint" id="copy-message" role="status"></p>
+      </div>
+      <textarea id="copy-fallback" readonly hidden rows="6" aria-label="Текст черновика"></textarea>
+      <div class="consent">
+        <h2>Рассказать Офису, где вы сейчас</h2>
+        <p>Это по желанию. Черновик остаётся у вас при любом ответе.</p>
+        <label class="check"><input type="checkbox" id="share"> <span>Разрешаю передать текущую стадию проекта Офису студенческого предпринимательства МФТИ</span></label>
+        <p id="share-result" role="status"></p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
