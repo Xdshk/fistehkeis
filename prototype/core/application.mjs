@@ -3,11 +3,16 @@ function clean(text) {
   return text.trim().replace(/\s+/gu, " ");
 }
 
-// Снимает маркеры списков, нумерацию, markdown-выделение и завершающие знаки вопроса/двоеточия.
+// Длинный ответ показываем до этого числа строк. Если текст идёт дальше, ставим truncated.
+const MAX_LINES = 8;
+
+// Снимает маркеры списков, нумерацию, markdown-выделение, пояснение в скобках и знаки в конце.
 function labelKey(text) {
   return clean(text)
     .replace(/^(?:[\s•●▪◦‣–—\-*#]+|\d+[.)]\s+)+/u, "")
     .replace(/[*_`]+/gu, "")
+    .replace(/[:：?]+$/u, "")
+    .replace(/\s*\([^()]*\)$/u, "")
     .replace(/[:：?]+$/u, "")
     .trim()
     .toLowerCase();
@@ -38,15 +43,23 @@ function indexForm(form) {
 }
 
 function matchInlineHeader(line, labels) {
+  // Табуляция отделяет ячейки таблицы: слева вопрос, справа ответ.
+  // Два заголовка рядом означают колонки, ответа в такой строке нет.
+  const tab = line.trim().indexOf("\t");
+  if (tab >= 0) {
+    const [left, right] = [line.trim().slice(0, tab), line.trim().slice(tab + 1).trim()];
+    const key = labels.get(labelKey(left));
+    if (key) return labels.has(labelKey(right)) ? null : { key, title: labelKey(left), value: right };
+  }
   const colon = line.search(/[:：]/u);
   if (colon >= 0) {
     const key = labels.get(labelKey(line.slice(0, colon)));
-    if (key) return { key, value: line.slice(colon + 1).trim() };
+    if (key) return { key, title: labelKey(line.slice(0, colon)), value: line.slice(colon + 1).trim() };
   }
   const dash = /\s+[—–-]\s+/u.exec(line);
   if (dash) {
     const key = labels.get(labelKey(line.slice(0, dash.index)));
-    if (key) return { key, value: line.slice(dash.index + dash[0].length).trim() };
+    if (key) return { key, title: labelKey(line.slice(0, dash.index)), value: line.slice(dash.index + dash[0].length).trim() };
   }
   return null;
 }
@@ -58,8 +71,15 @@ function isKnownHeader(line, labels) {
   return labels.has(labelKey(trimmed));
 }
 
-function recordMatch(byField, key, value, source, lineNumber, endLine = lineNumber) {
-  const trimmed = value.trim();
+// Строка со строчной буквы продолжает предыдущую, остальные оставляем отдельными строками.
+const continues = line => /^\p{Ll}/u.test(line.trim());
+
+function joinLines(parts) {
+  return parts.reduce((text, part) => text + (continues(part) ? " " : "\n") + part);
+}
+
+function recordMatch(byField, key, title, value, source, lineNumber, endLine = lineNumber, truncated = false) {
+  const trimmed = value.replace(/[^\S\n]+/gu, " ").trim();
   const normalized = clean(trimmed);
   if (!normalized) return;
   // Регистр и пунктуация могут менять смысл ссылки или названия.
@@ -67,7 +87,11 @@ function recordMatch(byField, key, value, source, lineNumber, endLine = lineNumb
   if (!options.has(normalized)) options.set(normalized, { value: trimmed, sources: [] });
   const place = { ...source, line: lineNumber };
   if (endLine > lineNumber) place.endLine = endLine;
-  options.get(normalized).sources.push(place);
+  const option = options.get(normalized);
+  option.sources.push(place);
+  option.titles ??= new Set();
+  option.titles.add(title);
+  if (truncated) option.truncated = true;
 }
 
 function collectPage(text, labels, byField, source) {
@@ -79,7 +103,15 @@ function collectPage(text, labels, byField, source) {
     // 1. Строка вида «Поле: значение» или «• Поле — значение».
     const inline = matchInlineHeader(line, labels);
     if (inline && inline.value) {
-      recordMatch(byField, inline.key, inline.value, source, i + 1);
+      const parts = [inline.value];
+      let end = i;
+      while (end + 1 < lines.length && parts.length < MAX_LINES && continues(lines[end + 1]) &&
+             !isKnownHeader(lines[end + 1], labels)) {
+        end += 1;
+        parts.push(lines[end].trim());
+      }
+      recordMatch(byField, inline.key, inline.title, joinLines(parts), source, i + 1, end + 1);
+      i = end;
       continue;
     }
 
@@ -96,21 +128,46 @@ function collectPage(text, labels, byField, source) {
 
     const parts = [lines[start].trim()];
     let end = start;
-    // Собираем до 3 смежных непустых строк одного абзаца, останавливаясь на следующем заголовке.
-    while (end + 1 < lines.length && parts.length < 3) {
+    let truncated = false;
+    const numbered = /^\s*\d+[.)]\s/u.test(line);
+    // Ответ идёт до пустой строки, следующего вопроса или конца страницы.
+    while (end + 1 < lines.length) {
       const next = lines[end + 1].trim();
-      if (!next || isKnownHeader(next, labels)) break;
+      if (!next || isKnownHeader(next, labels) || /[:：?]$/u.test(next)) break;
+      if (numbered && /^\d+[.)]\s/u.test(next)) break;
+      if (parts.length === MAX_LINES) {
+        truncated = true;
+        break;
+      }
       parts.push(next);
       end += 1;
     }
 
-    recordMatch(byField, headerKey, parts.join(" "), source, start + 1, end + 1);
+    recordMatch(byField, headerKey, labelKey(line), joinLines(parts), source, start + 1, end + 1, truncated);
     i = end;
   }
 }
 
+// «Проблема» и «Решение» на разных слайдах дополняют друг друга, а не спорят.
+// Для таких полей добавляем вариант «всё вместе» дословно, выбор остаётся за автором.
+function withCombined(options, documentCount) {
+  const extra = [];
+  for (let index = 0; index < documentCount; index += 1) {
+    const own = options.filter(option => option.sources.some(source => source.documentIndex === index));
+    const titles = new Set(own.flatMap(option => [...option.titles]));
+    if (own.length < 2 || titles.size < 2) continue;
+    extra.push({
+      value: own.map(option => option.value).join("\n"),
+      sources: own.flatMap(option => option.sources.filter(source => source.documentIndex === index)),
+      combined: true,
+      ...(own.some(option => option.truncated) && { truncated: true })
+    });
+  }
+  return [...options, ...extra];
+}
+
 /**
- * form: [{ key, label, aliases?: string[] }]
+ * form: [{ key, label, aliases?: string[], combine?: boolean }]
  * documents: [{ name, date?: string, pages: string[] }]
  * Каждый вариант ответа хранит все места, где он встретился.
  */
@@ -135,8 +192,10 @@ export function reviewDocuments(form, documents) {
     });
   });
 
-  return form.map(({ key, label }) => {
-    const options = [...byField.get(key).values()];
+  return form.map(({ key, label, combine = false }) => {
+    const found = [...byField.get(key).values()];
+    const options = (combine ? withCombined(found, documents.length) : found)
+      .map(({ titles, ...option }) => option);
     let state = "missing";
     if (options.length === 1) state = "confirm";
     if (options.length > 1) state = "conflict";

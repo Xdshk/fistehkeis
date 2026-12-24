@@ -9,18 +9,24 @@ export function itemsToText(items) {
   const lines = [];
   let line = "";
   let y = null;
+  let right = null;
   const flush = () => {
-    const text = line.replace(/\s+/gu, " ").trim();
+    const text = line.replace(/\s*\t\s*/gu, "\t").replace(/[^\S\t]+/gu, " ").trim();
     if (text) lines.push(text);
     line = "";
     y = null;
+    right = null;
   };
-  for (const { str, transform, height = 0, hasEOL } of items) {
+  for (const { str, transform, width = 0, height = 0, hasEOL } of items) {
     if (typeof str !== "string") continue;
     if (str.trim()) {
       const top = transform[5];
       if (y !== null && Math.abs(top - y) > Math.max(height, 4) * 0.6) flush();
       if (y === null) y = top;
+      // Широкий пропуск в строке означает соседнюю ячейку таблицы.
+      const left = transform[4];
+      if (right !== null && left - right > Math.max(height, 4) * 1.5) line += "\t";
+      right = left + width;
     }
     line += str;
     if (hasEOL) flush();
@@ -46,6 +52,16 @@ function localDay(timestamp) {
   const date = new Date(timestamp);
   const pad = number => String(number).padStart(2, "0");
   return [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join("-");
+}
+
+// Старый Блокнот сохраняет русский текст в Windows-1251, а не в UTF-8.
+async function readText(file) {
+  const bytes = await file.arrayBuffer();
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1251").decode(bytes);
+  }
 }
 
 async function readPdf(file) {
@@ -78,11 +94,12 @@ export async function readDocument(file) {
   if (file.size > MAX_BYTES) {
     throw new FileProblem("Файл больше 20 МБ. Сожмите PDF или оставьте только нужные страницы.");
   }
-  const isPdf = /\.pdf$/iu.test(file.name);
-  if (!isPdf && !/\.txt$/iu.test(file.name)) {
+  // На телефоне имя файла иногда приходит без расширения, тогда помогает тип.
+  const isPdf = /\.pdf$/iu.test(file.name) || file.type === "application/pdf";
+  if (!isPdf && !/\.txt$/iu.test(file.name) && file.type !== "text/plain") {
     throw new FileProblem("Подойдёт PDF или TXT. Документ Word или презентацию сохраните в PDF.");
   }
-  const { pages: raw, date } = isPdf ? await readPdf(file) : { pages: [await file.text()], date: null };
+  const { pages: raw, date } = isPdf ? await readPdf(file) : { pages: [await readText(file)], date: null };
   // «й» из двух символов, мягкие переносы, BOM и символ «ĸ» (U+0138 из PDF-экспорта Figma/Canva)
   // на вид не отличить от обычных букв, но сравнение и поиск заголовков они ломают.
   const pages = raw.map(text => text

@@ -118,3 +118,40 @@ test("Реальные формы «Физтех.Идея» и «Студенч�
   assert.equal(fsiByKey.commercialization.state, "confirm");
   assert.equal(fsiByKey.commercialization.options[0].value, "80 тыс. ₽");
 });
+
+const idea = (...pages) => Object.fromEntries(
+  reviewDocuments(forms[0].fields, [{ name: "x", pages }]).map(field => [field.key, field]));
+
+test("Длинный список не теряет строки, сверх предела честно помечается", () => {
+  const people = ["Анна, продукт", "Борис, разработка", "Вера, продажи", "Глеб, аналитика"];
+  const { team } = idea("Команда\n" + people.join("\n"));
+  assert.equal(team.options[0].value, people.join("\n"));
+  assert.equal(team.options[0].sources[0].endLine, 5);
+  assert.equal(team.options[0].truncated, undefined);
+  const long = idea("Команда\n" + Array.from({ length: 9 }, (_, i) => "Участник " + i).join("\n")).team;
+  assert.equal(long.options[0].value.split("\n").length, 8);
+  assert.equal(long.options[0].truncated, true);
+});
+
+test("Перенос посреди фразы склеивается, следующий вопрос не попадает в ответ", () => {
+  const { problem } = idea("Проблема: Сотрудники меняются\nсменами в чате\nСсылка: нет");
+  assert.equal(problem.options[0].value, "Сотрудники меняются сменами в чате");
+  const { team } = idea("1. Команда\nДва человека\n2. Сколько вам лет\n20");
+  assert.equal(team.options[0].value, "Два человека");
+});
+
+test("Таблица: вопрос и ответ в соседних ячейках, пояснение в скобках не мешает", () => {
+  const review = idea("Название проекта\tСменаПлан\nКраткое описание проекта (до 500 символов)\tСоставляет расписание\nсмен\nКоманда\t2 человека");
+  assert.equal(review.name.options[0].value, "СменаПлан");
+  assert.equal(review.problem.options[0].value, "Составляет расписание смен");
+  assert.equal(review.team.options[0].value, "2 человека");
+  assert.equal(idea("Проблема\tРешение").problem.state, "missing");
+});
+
+test("Проблема и решение из одного документа доступны по отдельности и вместе", () => {
+  const { problem, name } = idea("Проблема\nДолго", "Решение\nБыстро", "Проект: А\nНазвание: Б");
+  assert.deepEqual(problem.options.map(option => option.value), ["Долго", "Быстро", "Долго\nБыстро"]);
+  assert.deepEqual(problem.options[2].sources.map(source => source.page), [1, 2]);
+  assert.equal(problem.options[2].combined, true);
+  assert.equal(name.options.length, 2);
+});

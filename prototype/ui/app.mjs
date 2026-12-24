@@ -65,7 +65,7 @@ function resetReview() {
 
 function renderSlots(focusSlot = null) {
   $("slots").replaceChildren(...slots.map((slot, index) => {
-    const input = el("input", { type: "file", accept: ".pdf,.txt", id: "file-" + index, className: "file" });
+    const input = el("input", { type: "file", accept: ".pdf,.txt,application/pdf,text/plain", id: "file-" + index, className: "file" });
     input.addEventListener("change", () => input.files[0] && load(index, input.files[0]));
     const { doc } = slot;
     const box = el("div", { className: "slot mark-" + index },
@@ -87,7 +87,7 @@ function renderSlots(focusSlot = null) {
       }
       box.append(el("div", { className: "slot-actions" }, input, el("label", { htmlFor: input.id, className: "pick" }, "Заменить файл"), remove));
     } else {
-      box.append(el("p", {}, slotHints[index] + " Файл можно перетащить сюда."), input, el("label", { htmlFor: input.id, className: "pick" }, slot.loading ? "Читаю файл" : "Выбрать PDF или TXT"));
+      box.append(el("p", {}, slotHints[index], el("span", { className: "drag-hint" }, " Файл можно перетащить сюда.")), input, el("label", { htmlFor: input.id, className: "pick" }, slot.loading ? "Читаю файл" : "Выбрать PDF или TXT"));
       input.disabled = Boolean(slot.loading);
       if (slot.problem) box.append(el("p", { className: "problem", role: "alert" }, slot.problem));
     }
@@ -147,7 +147,16 @@ function markClass(option) {
   return marks.size > 1 ? "marked mark-both" : "marked mark-" + [...marks][0];
 }
 
+// Несколько мест одного документа дополняют друг друга, это не расхождение.
+function complements(field) {
+  const documentsUsed = new Set(field.options.flatMap(option => option.sources.map(slotOf)));
+  return documentsUsed.size === 1 && field.options.some(option => option.combined);
+}
+
 function describe(field) {
+  if (complements(field)) {
+    return "В документе несколько подходящих мест. Возьмите одно или всё вместе.";
+  }
   if (field.state === "conflict") return "Ответы расходятся. Какой верен сейчас?";
   if (field.state === "missing") return "В документах не нашлось. Впишите ответ или оставьте пустым.";
   const { sources } = field.options[0];
@@ -161,9 +170,16 @@ function choose(key, choice, value) {
   updateProgress();
 }
 
+// Поле растёт вместе с текстом, чтобы на телефоне был виден весь ответ.
+function grow(area) {
+  area.style.height = "auto";
+  area.style.height = area.scrollHeight + 2 + "px";
+}
+
 function renderField(field) {
   const { key, label, options, state } = field;
-  const own = el("input", { type: "text", id: "own-" + key, value: ownText[key] ?? "", autocomplete: "off" });
+  const own = el("textarea", { id: "own-" + key, className: "own-input", rows: 1, value: ownText[key] ?? "", autocomplete: "off" });
+  own.addEventListener("input", () => grow(own));
 
   if (state === "missing") {
     own.addEventListener("input", () => { ownText[key] = own.value; choose(key, "own", own.value); });
@@ -187,7 +203,9 @@ function renderField(field) {
       return el("li", {}, open);
     }));
     group.append(el("div", { className: "option" }, radio,
-      el("div", {}, el("label", { htmlFor: radio.id }, el("span", { className: markClass(option) }, option.value)), places)));
+      el("div", {}, el("label", { htmlFor: radio.id }, el("span", { className: markClass(option) }, option.combined ? "Всё вместе, без изменений" : option.value)),
+        ...(option.truncated ? [el("p", { className: "small" }, "Это начало. В документе текст длиннее, откройте источник.")] : []),
+        ...(option.combined ? [] : [places]))));
   });
 
   const ownRadio = el("input", { type: "radio", name: key, id: key + "-own", "aria-label": "Свой ответ" });
@@ -203,6 +221,7 @@ function renderField(field) {
   clear.addEventListener("click", () => {
     for (const input of group.querySelectorAll('input[type="radio"]')) input.checked = false;
     own.value = "";
+    grow(own);
     delete ownText[key];
     delete choices[key];
     delete answers[key];
@@ -213,7 +232,7 @@ function renderField(field) {
 }
 
 function renderReview() {
-  const conflicts = review.filter(field => field.state === "conflict").length;
+  const conflicts = review.filter(field => field.state === "conflict" && !complements(field)).length;
   const missing = review.filter(field => field.state === "missing").length;
   const parts = [];
   if (conflicts) parts.push(plural(conflicts, "ответ расходится", "ответа расходятся", "ответов расходятся"));
@@ -232,6 +251,23 @@ function updateProgress() {
   if (done === review.length) $("progress").textContent = "Все поля заполнены.";
 }
 
+// На узком экране документ открывается поверх полей, на широком стоит рядом.
+const narrow = window.matchMedia("(max-width: 820px)");
+let sourceOpener = null;
+
+function setSourceOpen(open) {
+  $("source").classList.toggle("open", open);
+  $("backdrop").hidden = !open;
+  document.body.classList.toggle("locked", open);
+  document.querySelector(".top").inert = open;
+  $("fields").parentElement.inert = open;
+}
+
+function closeSource() {
+  setSourceOpen(false);
+  sourceOpener?.focus();
+}
+
 // opener передаём только при нажатии на источник: на телефоне документ открывается поверх полей.
 function renderSource({ documentIndex, page, line, endLine = null }, opener = null) {
   const { doc, slot } = used[documentIndex];
@@ -244,9 +280,11 @@ function renderSource({ documentIndex, page, line, endLine = null }, opener = nu
   previous.addEventListener("click", () => move(page - 1));
   next.addEventListener("click", () => move(page + 1));
   const close = el("button", { type: "button", className: "link close" }, "Закрыть документ");
-  close.addEventListener("click", () => { panel.classList.remove("open"); opener?.focus(); });
+  close.addEventListener("click", closeSource);
 
-  panel.className = "source mark-" + slot + (opener ? " open" : "");
+  panel.className = "source mark-" + slot;
+  sourceOpener = opener;
+  setSourceOpen(Boolean(opener) && narrow.matches);
   panel.replaceChildren(
     el("div", { className: "source-head" }, el("p", { className: "file-name" }, doc.name), el("p", {}, readableDate(doc.date)), close),
     el("div", { className: "page" }, ...(lines.some(text => text.trim())
@@ -283,10 +321,10 @@ function renderDraft() {
     else if (typeof choices[key] === "number") fromDocs += 1;
     else manual += 1;
   }
-  const stats = `Форма «${activeForm.title}»: из документов — ${fromDocs}, вручную — ${manual}, пустых — ${empty}.`;
+  const stats = `${activeForm.title}. Из документов: ${fromDocs}, вручную: ${manual}, пусто: ${empty}.`;
   $("draft-summary").textContent = empty
-    ? stats + " Пустые поля можно дозаполнить на шаге «Сверка» или в форме."
-    : stats + " Все поля заполнены вашими ответами.";
+    ? stats + " Пустые поля можно заполнить на шаге «Сверка» или прямо в форме."
+    : stats;
   $("draft-fields").replaceChildren(...fields.map(({ key, label, value }) => {
     const choice = choices[key];
     const option = review.find(field => field.key === key).options[choice];
@@ -314,18 +352,24 @@ function renderShare() {
 
 async function copyDraft() {
   const { text } = currentDraft();
+  const area = $("copy-fallback");
+  let copied = false;
   try {
     await navigator.clipboard.writeText(text);
-    $("copy-fallback").hidden = true;
-    $("copy-message").textContent = "Черновик скопирован.";
+    copied = true;
   } catch {
-    const area = $("copy-fallback");
+    // Браузеры внутри Telegram и других приложений часто разрешают только старый способ.
     area.value = text;
     area.hidden = false;
     area.focus();
-    area.select();
-    $("copy-message").textContent = "Браузер запретил копирование. Текст выделен ниже, нажмите Ctrl+C.";
+    area.setSelectionRange(0, text.length);
+    copied = document.execCommand("copy");
   }
+  area.hidden = copied;
+  if (copied) $("copy").focus({ preventScroll: true });
+  $("copy-message").textContent = copied
+    ? "Черновик скопирован."
+    : "Браузер запретил копирование. Текст выделен ниже, скопируйте его вручную.";
 }
 
 function go(step) {
@@ -343,6 +387,11 @@ $("start").addEventListener("click", startReview);
 $("build").addEventListener("click", () => go("draft"));
 $("copy").addEventListener("click", copyDraft);
 $("share").addEventListener("change", renderShare);
+$("backdrop").addEventListener("click", closeSource);
+narrow.addEventListener("change", () => setSourceOpen(false));
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && $("source").classList.contains("open")) closeSource();
+});
 $("example").addEventListener("click", () => {
   exampleDocuments.forEach((doc, index) => { slots[index] = { doc: { ...doc, hasText: true } }; });
   resetReview();

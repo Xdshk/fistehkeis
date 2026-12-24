@@ -13,6 +13,17 @@ test("Признак конца строки работает без сдвиг�
   assert.equal(itemsToText([item("А: 1", 700, true), { type: "beginMarkedContent" }, item("Б: 2", 700)]), "А: 1\nБ: 2");
 });
 
+test("Широкий пропуск между кусками строки становится границей ячейки", () => {
+  const cell = (str, x, width) => ({ str, transform: [12, 0, 0, 12, x, 700], width, height: 12, hasEOL: false });
+  assert.equal(itemsToText([cell("Команда", 50, 50), cell(" ", 100, 150), cell("2", 250, 7), cell(" ", 257, 3), cell("человека", 260, 50)]), "Команда\t2 человека");
+});
+
+test("TXT в Windows-1251 и файл без расширения читаются", async () => {
+  const bytes = new Uint8Array([0xCF, 0xE8, 0xEB, 0xEE, 0xF2]);
+  assert.deepEqual((await readDocument(new File([bytes], "a.txt"))).pages, ["Пилот"]);
+  assert.deepEqual((await readDocument(new File(["Пилот"], "document", { type: "text/plain" }))).pages, ["Пилот"]);
+});
+
 test("Небольшой сдвиг надстрочного знака не рвёт строку", () => {
   assert.equal(itemsToText([item("Площадь: 5 м", 700), item("2", 704)]), "Площадь: 5 м2");
 });
