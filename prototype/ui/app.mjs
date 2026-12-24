@@ -1,8 +1,8 @@
 // Одна версия на все файлы: GitHub Pages кэширует их по отдельности. Меняем вместе с index.html.
-import { reviewDocuments, buildDraft, joinLines } from "../core/application.mjs?v=20261225b";
-import { forms, demoDocuments as exampleDocuments } from "../core/forms.mjs?v=20261225b";
-import { buildSheet, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261225b";
-import { readDocument, FileProblem } from "./extract.mjs?v=20261225b";
+import { reviewDocuments, buildDraft, joinLines } from "../core/application.mjs?v=20261225c";
+import { forms, demoDocuments as exampleDocuments } from "../core/forms.mjs?v=20261225c";
+import { buildSheet, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261225c";
+import { readDocument, FileProblem } from "./extract.mjs?v=20261225c";
 
 const $ = id => document.getElementById(id);
 const slotTitles = ["Старая заявка или презентация", "Документ посвежее, если есть"];
