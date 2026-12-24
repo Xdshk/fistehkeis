@@ -48,7 +48,7 @@ test("Заявка берёт те же факты, неизвестное по�
 test("Строка для Офиса содержит только четыре ячейки и не становится формулой", () => {
   assert.equal(buildOfficeRow({ name: "А" }, "25.12.2026"), null);
   const row = buildOfficeRow(facts, "25.12.2026");
-  assert.equal(row.text, "СменаПлан\t2 пилота 40 тыс. ₽ в месяц\tИщем 5 сетей\t25.12.2026");
+  assert.equal(row.text, "СменаПлан\t2 пилота; 40 тыс. ₽ в месяц\tИщем 5 сетей\t25.12.2026");
   assert.ok(buildOfficeRow({ stage: "=1+1" }, "").text.includes("'=1+1"));
 });
 
