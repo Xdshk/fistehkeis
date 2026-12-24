@@ -36,6 +36,11 @@ test("Ночной файл по Москве не получает вчераш
   }
 });
 
+test("Составная «й» и мягкий перенос не мешают сравнению", async () => {
+  const file = new File(["Краткии\u0306 от\u00adвет"], "a.txt");
+  assert.deepEqual((await readDocument(file)).pages, ["Краткий ответ"]);
+});
+
 test("TXT читается, чужой формат и большой файл получают понятный отказ", async () => {
   const file = new File(["Стадия: Пилот"], "a.txt", { lastModified: new Date(2026, 8, 1, 12).getTime() });
   assert.deepEqual(await readDocument(file), {

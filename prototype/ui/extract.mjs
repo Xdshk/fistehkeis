@@ -82,7 +82,9 @@ export async function readDocument(file) {
   if (!isPdf && !/\.txt$/iu.test(file.name)) {
     throw new FileProblem("Подойдёт PDF или TXT. Документ Word или презентацию сохраните в PDF.");
   }
-  const { pages, date } = isPdf ? await readPdf(file) : { pages: [await file.text()], date: null };
+  const { pages: raw, date } = isPdf ? await readPdf(file) : { pages: [await file.text()], date: null };
+  // «й» из двух символов и мягкие переносы на вид не отличить, но сравнение строк они ломают.
+  const pages = raw.map(text => text.normalize("NFC").replaceAll("\u00ad", ""));
   return {
     name: file.name,
     date: date ?? localDay(file.lastModified),
