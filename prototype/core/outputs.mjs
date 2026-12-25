@@ -73,7 +73,14 @@ export function buildMessage(facts, recipient, checkedOn) {
 const sameFact = { goal: "ask", annotation: "problem", market: "audience" };
 
 export function buildApplication(form, facts) {
-  const fields = form.fields.map(({ key, label }) => ({ key, label, value: value(facts, sameFact[key] ?? key) }));
+  const fields = form.fields.map(({ key, label, from, maxChars, required, note }) => ({
+    key,
+    label,
+    value: value(facts, from ?? sameFact[key] ?? key),
+    ...(maxChars ? { maxChars } : {}),
+    ...(required ? { required } : {}),
+    ...(note ? { note } : {})
+  }));
   const text = fields.map(({ label, value: answer }) => label + (answer ? ": " + answer : ":")).join("\n");
   return { fields, text };
 }

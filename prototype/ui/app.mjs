@@ -1,13 +1,13 @@
 // Одна версия на все файлы: GitHub Pages кэширует их по отдельности. Меняем вместе с index.html.
-import { reviewDocuments, buildDraft, joinLines, sameTitle } from "../core/application.mjs?v=20261225n";
-import { forms, demoDocuments as exampleDocuments } from "../core/forms.mjs?v=20261225n";
-import { buildSheet, sheetIntro, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261225n";
-import { recommendOpportunities, goalLabels } from "../core/opportunities.mjs?v=20261225n";
-import { withoutName } from "../core/pitch.mjs?v=20261225n";
-import { mountPitchEditor, forgetPitch } from "./pitch-editor.mjs?v=20261225n";
-import { mountCalculator } from "./economy-form.mjs?v=20261225n";
-import { getProxyUrl, setProxyUrl, analyzeViaProxy } from "./ai.mjs?v=20261225n";
-import { readDocument, FileProblem } from "./extract.mjs?v=20261225n";
+import { reviewDocuments, buildDraft, joinLines, sameTitle } from "../core/application.mjs?v=20261225o";
+import { forms, demoDocuments as exampleDocuments } from "../core/forms.mjs?v=20261225o";
+import { buildSheet, sheetIntro, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261225o";
+import { recommendOpportunities, goalLabels, statusLabels, categoryLabels } from "../core/opportunities.mjs?v=20261225o";
+import { withoutName } from "../core/pitch.mjs?v=20261225o";
+import { mountPitchEditor, forgetPitch } from "./pitch-editor.mjs?v=20261225o";
+import { mountCalculator } from "./economy-form.mjs?v=20261225o";
+import { getProxyUrl, setProxyUrl, analyzeViaProxy } from "./ai.mjs?v=20261225o";
+import { readDocument, FileProblem } from "./extract.mjs?v=20261225o";
 
 const $ = id => document.getElementById(id);
 const PROJECT_KEY = "odna-zayavka:project";
@@ -42,6 +42,9 @@ let view = "programs";       // открытая вкладка результа
 let pending = null;          // { view, value } куда вернуться, когда появятся факты
 let catalogMode = null;      // "mine" | "all", null: выбирается по наличию фактов
 let goal = "all";
+let statusFilter = "all";
+let categoryFilter = "all";
+let searchQuery = "";
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -685,7 +688,13 @@ function renderCatalog() {
   const { hasFacts, profile, items, allItems, gaps, nextSteps } = recommendOpportunities(facts, { rawText });
   const mode = hasFacts ? catalogMode ?? "mine" : "all";
   const pool = mode === "mine" ? items : allItems;
-  const shown = pool.filter(item => goal === "all" || item.goals.includes(goal));
+  const q = searchQuery.trim().toLowerCase();
+  const shown = pool.filter(item =>
+    (goal === "all" || item.goals.includes(goal)) &&
+    (statusFilter === "all" || item.status === statusFilter) &&
+    (categoryFilter === "all" || item.category === categoryFilter) &&
+    (!q || [item.title, item.organizer, item.summary, item.funding, item.cost, item.legal, item.dates, item.schedule].some(v => (v ?? "").toLowerCase().includes(q)))
+  );
 
   $("catalog-empty").hidden = hasFacts;
   $("catalog-profile").hidden = !hasFacts;
@@ -698,9 +707,11 @@ function renderCatalog() {
     button.disabled = button.dataset.mode === "mine" && !hasFacts;
   }
   for (const button of $("goals").children) button.setAttribute("aria-pressed", String(button.dataset.goal === goal));
+  for (const button of $("statuses").children) button.setAttribute("aria-pressed", String(button.dataset.status === statusFilter));
+  $("category-filter").value = categoryFilter;
   $("catalog-count").textContent = shown.length
     ? plural(shown.length, "программа", "программы", "программ") + (shown.length < allItems.length ? " из " + allItems.length : "")
-    : "Под эту задачу подходящих программ нет. Посмотрите режим «Все программы».";
+    : "По выбранным фильтрам программ нет. Сбросьте фильтр или переключитесь на «Все программы».";
   $("programs-list").replaceChildren(...shown.map(renderProgram));
 
   const questions = ai?.questions ?? [];
@@ -717,7 +728,7 @@ function renderCatalog() {
     el("p", { className: "small" }, "Стадия: " + profile.stageLabel),
     adviceList(nextSteps));
   $("advice").hidden = $("checks").hidden && $("next-steps").hidden;
-  $("catalog-note").textContent = "Если срок не указан, проверьте его на официальной странице. Каталог из " +
+  $("catalog-note").textContent = "Проверено по первоисточникам 25 декабря 2026. Каталог из " +
     plural(allItems.length, "программы", "программ", "программ") + " обновляет сотрудник ОСП в одном файле.";
 }
 
@@ -734,17 +745,23 @@ function renderProgram(item) {
   const action = item.applyFormId
     ? ["Открыть поля заявки", { view: "form", value: item.applyFormId }]
     : item.messageRecipient ? ["Собрать пост в чат", { view: "message", value: item.messageRecipient }] : null;
+  const when = item.dates ?? item.schedule ?? "Срок не указан";
   const foot = el("div", { className: "program-foot" },
-    el("p", { className: "program-when" + (item.dates ? "" : " is-unknown") }, item.dates ?? "Срок не указан"),
+    el("p", { className: "program-when" + (item.dates ? "" : " is-unknown") }, when),
     el("a", { href: item.url, target: "_blank", rel: "noopener", "aria-label": "Официальная страница: " + item.title }, "Официальная страница"));
   if (action) {
     const button = el("button", { type: "button", className: "btn-compact", "aria-label": action[0] + ": " + item.title }, action[0]);
     button.addEventListener("click", () => openTarget(action[1]));
     foot.append(button);
   }
+  const metaParts = [item.funding, item.cost, item.legal].filter(Boolean);
   return el("li", { className: "program" + (item.category === "osp" ? " is-osp" : "") },
+    el("div", { className: "program-head" },
+      el("span", { className: "program-status is-" + (item.status ?? "ongoing") }, item.statusLabel || ""),
+      el("span", { className: "program-cat" }, item.categoryLabel)),
     el("h2", {}, item.title),
-    el("p", { className: "program-by" }, item.organizer + (item.organizer.includes(item.categoryLabel) ? "" : ", " + item.categoryLabel.toLowerCase())),
+    el("p", { className: "program-by" }, item.organizer),
+    ...(metaParts.length ? [el("p", { className: "program-meta" }, metaParts.join(" · "))] : []),
     el("p", { className: "program-summary" }, item.summary),
     el("p", { className: "program-reason" }, item.reason),
     foot);
@@ -883,8 +900,25 @@ function renderMessage() {
 }
 
 function renderApplication() {
-  $("form-fields").replaceChildren(...application().fields.map(({ label, value }) =>
-    el("div", {}, el("dt", {}, label), el("dd", { className: value ? "" : "empty" }, value || "Допишите в самой заявке"))));
+  const form = applications.find(item => item.id === $("form-select").value) ?? applications[0];
+  const meta = $("form-meta");
+  const hasMeta = Boolean(form?.docs || form?.portalUrl);
+  meta.hidden = !hasMeta;
+  if (hasMeta) {
+    meta.replaceChildren(
+      ...(form.docs ? [el("p", {}, form.docs)] : []),
+      ...(form.portalUrl ? [el("a", { href: form.portalUrl, target: "_blank", rel: "noopener" }, "Открыть официальную форму подачи ↗")] : [])
+    );
+  }
+  $("form-fields").replaceChildren(...application().fields.map(({ label, value, maxChars, note }) => {
+    const over = Boolean(maxChars && value && value.length > maxChars);
+    const limit = maxChars
+      ? (value ? `${value.length} / ${maxChars} симв.` : `Лимит: до ${maxChars} симв.`) + (over ? " — сократите перед подачей" : "")
+      : note ?? "";
+    return el("div", {},
+      el("dt", {}, label, ...(limit ? [el("span", { className: "field-limit" + (over ? " is-over" : "") }, limit)] : [])),
+      el("dd", { className: value ? "" : "empty" }, value || "Допишите в самой заявке"));
+  }));
 }
 
 function renderOffice() {
@@ -1064,6 +1098,14 @@ $("goals").append(...Object.entries(goalLabels).map(([key, label]) => {
   button.addEventListener("click", () => { goal = key; renderCatalog(); });
   return button;
 }));
+$("statuses").append(...Object.entries(statusLabels).map(([key, label]) => {
+  const button = el("button", { type: "button", "data-status": key }, label);
+  button.addEventListener("click", () => { statusFilter = key; renderCatalog(); });
+  return button;
+}));
+$("category-filter").replaceChildren(...Object.entries(categoryLabels).map(([key, label]) => el("option", { value: key }, label)));
+$("category-filter").addEventListener("change", event => { categoryFilter = event.target.value; renderCatalog(); });
+$("catalog-search").addEventListener("input", event => { searchQuery = event.target.value; renderCatalog(); });
 // Адрес прокси из ссылки уже запомнен, иначе «Отключить» не сработает.
 renderAi();
 if (new URLSearchParams(location.search).has("ai")) {

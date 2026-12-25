@@ -1,5 +1,5 @@
 // Холст: выбрать часть слайда, подвинуть и растянуть мышкой, пальцем или стрелками. О содержимом слайда он не знает.
-import { unitBox, unitOf } from "../core/arrange.mjs?v=20261225n";
+import { unitBox, unitOf } from "../core/arrange.mjs?v=20261225o";
 
 const WIDTH = 960;
 const HEIGHT = 540;

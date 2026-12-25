@@ -1,13 +1,13 @@
 // Редактор презентации. Всё о слайдах он берёт из описания шаблона, поэтому о конкретных шаблонах здесь ни слова.
-import { pitchTemplates } from "../core/pitch-templates/index.mjs?v=20261225n";
-import { draftPitch, buildPitch } from "../core/pitch.mjs?v=20261225n";
-import { blockTypes, readyBlock, editBlock, startCards, startTable, newCard, sizeKey, MAX_CARDS, MAX_TABLE } from "../core/scene.mjs?v=20261225n";
-import { plain } from "../core/text-fit.mjs?v=20261225n";
-import { arrangeSlides, emptyLayout, placeKey, unitOf, tones, MAX_EXTRAS } from "../core/arrange.mjs?v=20261225n";
-import { mountCanvas } from "./slide-canvas.mjs?v=20261225n";
-import { slideNode, sceneOf, moveSlide, readRich, writeRich, imageUrl } from "./slide-view.mjs?v=20261225n";
-import { emptyChart, readChart, chartTypes, chartHints, MAX_ROWS, MAX_SERIES } from "../core/chart.mjs?v=20261225n";
-import { sameTitle } from "../core/application.mjs?v=20261225n";
+import { pitchTemplates } from "../core/pitch-templates/index.mjs?v=20261225o";
+import { draftPitch, buildPitch } from "../core/pitch.mjs?v=20261225o";
+import { blockTypes, readyBlock, editBlock, startCards, startTable, newCard, sizeKey, MAX_CARDS, MAX_TABLE } from "../core/scene.mjs?v=20261225o";
+import { plain } from "../core/text-fit.mjs?v=20261225o";
+import { arrangeSlides, emptyLayout, placeKey, unitOf, tones, MAX_EXTRAS } from "../core/arrange.mjs?v=20261225o";
+import { mountCanvas } from "./slide-canvas.mjs?v=20261225o";
+import { slideNode, sceneOf, moveSlide, readRich, writeRich, imageUrl } from "./slide-view.mjs?v=20261225o";
+import { emptyChart, readChart, chartTypes, chartHints, MAX_ROWS, MAX_SERIES } from "../core/chart.mjs?v=20261225o";
+import { sameTitle } from "../core/application.mjs?v=20261225o";
 
 const STORE_KEY = "odna-zayavka:pitch";
 const allFields = pitchTemplates.flatMap(template => template.slides.flatMap(slide => slide.fields));

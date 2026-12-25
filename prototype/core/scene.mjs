@@ -1,7 +1,7 @@
 // Слайд как список готовых элементов: из него строятся и превью, и файл PowerPoint. Размеры в пунктах, слайд 960×540.
-import { readChart } from "./chart.mjs?v=20261225n";
-import { plain, heightOf, fitText, tableHeights, TABLE_SIZES } from "./text-fit.mjs?v=20261225n";
-import { applyLayout } from "./arrange.mjs?v=20261225n";
+import { readChart } from "./chart.mjs?v=20261225o";
+import { plain, heightOf, fitText, tableHeights, TABLE_SIZES } from "./text-fit.mjs?v=20261225o";
+import { applyLayout } from "./arrange.mjs?v=20261225o";
 
 /* Блок слайда: карточки, таблица, график или картинка. Автор может переключать вид, данные других видов остаются в черновике. */
 

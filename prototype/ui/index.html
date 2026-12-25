@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#0a0a0b">
   <title>Одна заявка</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=20261225n">
-  <script type="module" src="wave.mjs?v=20261225n"></script>
-  <script type="module" src="app.mjs?v=20261225n"></script>
+  <link rel="stylesheet" href="style.css?v=20261225o">
+  <script type="module" src="wave.mjs?v=20261225o"></script>
+  <script type="module" src="app.mjs?v=20261225o"></script>
 </head>
 <body>
   <header class="top">
@@ -56,6 +56,13 @@
           <button type="button" data-mode="all">Все программы</button>
         </div>
         <div class="segments goals" id="goals" role="group" aria-label="Ваша задача"></div>
+        <div class="catalog-tools">
+          <div class="segments statuses" id="statuses" role="group" aria-label="Статус набора"></div>
+          <div class="catalog-controls">
+            <select id="category-filter" aria-label="Категория программ"></select>
+            <input type="search" id="catalog-search" class="catalog-search" placeholder="Поиск: ФСИ, Сколково, облако, МФТИ…" autocomplete="off" aria-label="Поиск по программам">
+          </div>
+        </div>
         <p class="small" id="catalog-count" role="status"></p>
         <ul class="programs" id="programs-list"></ul>
         <div class="advice" id="advice" hidden>
@@ -227,6 +234,7 @@
             <label for="form-select">Какая заявка</label>
             <select id="form-select"></select>
           </div>
+          <div class="form-meta" id="form-meta" hidden></div>
           <dl class="answers" id="form-fields"></dl>
           <div class="actions">
             <button type="button" class="primary" id="copy-form">Скопировать поля</button>

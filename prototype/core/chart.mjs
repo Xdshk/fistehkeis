@@ -1,5 +1,5 @@
 // График по таблице автора. В файл уходит настоящий график PowerPoint и книга Excel с теми же числами.
-import { zip, escapeXml, relations, XML_HEAD } from "./zip.mjs?v=20261225n";
+import { zip, escapeXml, relations, XML_HEAD } from "./zip.mjs?v=20261225o";
 
 export const chartTypes = { bar: "Столбцы", hbar: "Полосы", line: "Линия", stack: "Доли в столбце" };
 export const chartHints = { bar: "Сравнить несколько значений или месяцев.", hbar: "Рейтинг и длинные подписи.", line: "Показать, как менялось со временем.", stack: "Из чего складывается целое: нужны 2–3 столбца чисел." };
