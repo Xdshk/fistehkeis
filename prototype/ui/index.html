@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#0a0a0b">
   <title>Одна заявка</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=20261225e">
-  <script type="module" src="app.mjs?v=20261225e"></script>
+  <link rel="stylesheet" href="style.css?v=20261225f">
+  <script type="module" src="app.mjs?v=20261225f"></script>
 </head>
 <body>
   <header class="top">
@@ -22,31 +22,72 @@
           </span>
           <span class="brand-name">Одна заявка</span>
         </button>
-        <nav aria-label="Шаги">
+        <nav aria-label="Разделы">
           <ol class="steps">
-            <li><button type="button" data-step="documents">1. Документы</button></li>
-            <li><button type="button" data-step="review">2. Сверка</button></li>
-            <li><button type="button" data-step="draft">3. Результат</button></li>
+            <li><button type="button" data-step="programs">Программы</button></li>
+            <li><button type="button" data-step="documents">Проект</button></li>
+            <li><button type="button" data-step="review">Сверка</button></li>
+            <li><button type="button" data-step="draft">Результат</button></li>
           </ol>
         </nav>
       </div>
-      <p class="privacy-note">Файлы не покидают браузер</p>
+      <p class="privacy-note" id="privacy-note">Файлы не покидают браузер</p>
     </div>
   </header>
 
   <main>
+    <section id="programs" class="screen" hidden>
+      <div class="section-head">
+        <div>
+          <h1 tabindex="-1">Программы и гранты</h1>
+          <p class="section-sub">Куда пойти с проектом: ОСП МФТИ, гранты, акселераторы и питчи.</p>
+        </div>
+      </div>
+      <div id="catalog">
+        <div class="catalog-empty" id="catalog-empty">
+          <p>Загрузите презентацию или заполните 6 фактов, чтобы оставить подходящие программы.</p>
+          <button type="button" class="btn-compact" data-step="documents">Добавить проект</button>
+        </div>
+        <p class="catalog-profile" id="catalog-profile" hidden></p>
+        <div class="segments" role="group" aria-label="Какие программы показать">
+          <button type="button" data-mode="mine">Под мой проект</button>
+          <button type="button" data-mode="all">Все программы</button>
+        </div>
+        <div class="goals" id="goals" role="group" aria-label="Ваша задача"></div>
+        <p class="small" id="catalog-count" role="status"></p>
+        <ul class="programs" id="programs-list"></ul>
+        <div class="advice" id="advice" hidden>
+          <section class="checks" id="checks" hidden></section>
+          <section class="checks" id="next-steps" hidden></section>
+        </div>
+        <p class="note" id="catalog-note"></p>
+      </div>
+    </section>
+
     <section id="documents" class="screen">
+      <section class="saved" id="saved" aria-label="Сохранённый проект" hidden>
+        <div>
+          <h2 id="saved-name"></h2>
+          <p class="small" id="saved-about"></p>
+        </div>
+        <div class="saved-actions">
+          <button type="button" class="btn-compact" id="open-saved">Открыть подборку и лист</button>
+          <button type="button" class="btn-compact" id="update-saved">Обновить по новой презентации</button>
+          <button type="button" class="text-btn" id="clear-saved">Очистить</button>
+        </div>
+      </section>
       <div class="home-grid">
         <div>
           <h1 tabindex="-1">Проверьте факты проекта перед отправкой</h1>
-          <p class="lead">Загрузите презентацию или старую заявку. Сервис покажет, что могло устареть, и соберёт свежий лист о проекте для клиента или инвестора.</p>
+          <p class="lead">Загрузите презентацию или старую заявку. Сервис покажет, что могло устареть, соберёт свежий лист о проекте и подберёт программы и гранты.</p>
           <p class="telegram-note" id="telegram-note" hidden>Вы открыли страницу внутри Telegram. Чтобы сохранить PDF, откройте её в Safari или Chrome.</p>
           <div class="actions">
             <button type="button" class="primary" id="start">Сверить документы</button>
             <button type="button" class="secondary" id="example">Открыть вымышленный пример</button>
+            <button type="button" class="secondary" id="manual">Заполнить факты вручную без файлов</button>
           </div>
           <p class="hint" id="start-message" role="status"></p>
-          <p class="note">Файлы обрабатываются в вашем браузере и никуда не отправляются. Для теста берите документы без личных данных.</p>
+          <p class="note"><span id="home-privacy">Файлы обрабатываются в вашем браузере и никуда не отправляются.</span> Факты проекта сохраняются только в этом браузере. Для теста берите документы без личных данных.</p>
         </div>
         <div class="slots" id="slots"></div>
       </div>
@@ -55,19 +96,37 @@
     <section id="review" class="screen" hidden>
       <div class="section-head">
         <div>
-          <h1 tabindex="-1">Проверьте, что верно сейчас</h1>
+          <h1 tabindex="-1" id="review-title">Проверьте, что верно сейчас</h1>
           <p class="section-sub" id="review-summary"></p>
         </div>
         <div class="head-controls">
           <span class="progress-text" id="progress-top"></span>
-          <button type="button" class="primary" data-step="draft">Собрать лист</button>
+          <button type="button" class="primary" data-step="draft">Показать результат</button>
         </div>
       </div>
-      <div class="desk">
+      <div class="desk" id="desk">
         <div>
+          <div class="ai" id="ai">
+            <details id="ai-connect">
+              <summary>Подключить ИИ-прокси</summary>
+              <p class="small">Необязательно: без него всё работает в браузере. С ним текст документов уйдёт на адрес, который вы укажете, но только после нажатия кнопки.</p>
+              <form id="ai-form">
+                <input type="url" id="ai-url" placeholder="https://" aria-label="Адрес ИИ-прокси" autocomplete="off">
+                <button type="submit" class="btn-compact">Сохранить</button>
+              </form>
+            </details>
+            <div id="ai-ready" hidden>
+              <div class="ai-row">
+                <button type="button" class="btn-compact" id="ai-run">Разобрать слайды через ИИ</button>
+                <button type="button" class="text-btn" id="ai-off">Отключить</button>
+              </div>
+              <p class="small" id="ai-host"></p>
+            </div>
+            <p class="hint" id="ai-message" role="status"></p>
+          </div>
           <div id="fields"></div>
           <div class="actions">
-            <button type="button" class="primary" id="build">Собрать лист</button>
+            <button type="button" class="primary" id="build">Показать результат</button>
             <p class="progress-text" id="progress" role="status"></p>
           </div>
         </div>
@@ -87,12 +146,15 @@
       </div>
       <div id="result">
         <div class="segments" role="group" aria-label="Вид результата">
+          <button type="button" data-view="programs">Программы</button>
           <button type="button" data-view="sheet">Лист</button>
           <button type="button" data-view="message">Сообщение</button>
           <button type="button" data-view="form">Заявка</button>
         </div>
 
-        <div class="view" id="view-sheet">
+        <div class="view" id="view-programs"></div>
+
+        <div class="view" id="view-sheet" hidden>
           <div class="sheet-toolbar">
             <fieldset class="segments sheet-theme">
               <legend>Оформление PDF</legend>
@@ -114,6 +176,8 @@
             <legend>Кому пишете</legend>
             <label><input type="radio" name="recipient" value="client" checked> Клиенту</label>
             <label><input type="radio" name="recipient" value="investor"> Инвестору</label>
+            <label><input type="radio" name="recipient" value="community"> В чат на тест</label>
+            <label><input type="radio" name="recipient" value="teammate"> В команду</label>
           </fieldset>
           <textarea id="letter" rows="8" aria-label="Текст сообщения"></textarea>
           <div class="actions">

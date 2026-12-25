@@ -1,10 +1,13 @@
 // Одна версия на все файлы: GitHub Pages кэширует их по отдельности. Меняем вместе с index.html.
-import { reviewDocuments, buildDraft, joinLines } from "../core/application.mjs?v=20261225e";
-import { forms, demoDocuments as exampleDocuments } from "../core/forms.mjs?v=20261225e";
-import { buildSheet, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261225e";
-import { readDocument, FileProblem } from "./extract.mjs?v=20261225e";
+import { reviewDocuments, buildDraft, joinLines } from "../core/application.mjs?v=20261225f";
+import { forms, demoDocuments as exampleDocuments } from "../core/forms.mjs?v=20261225f";
+import { buildSheet, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261225f";
+import { recommendOpportunities, goalLabels } from "../core/opportunities.mjs?v=20261225f";
+import { getProxyUrl, setProxyUrl, analyzeViaProxy } from "./ai.mjs?v=20261225f";
+import { readDocument, FileProblem } from "./extract.mjs?v=20261225f";
 
 const $ = id => document.getElementById(id);
+const PROJECT_KEY = "odna-zayavka:project";
 const slotTitles = ["Старая заявка или презентация", "Документ посвежее, если есть"];
 const slotHints = [
   "Подойдёт презентация или заявка, которую вы уже отправляли.",
@@ -22,7 +25,13 @@ let choices = {};            // ключ поля: номер варианта �
 let ownText = {};
 let picked = {};             // ключ поля: откуда автор взял строки
 let picking = null;          // { key, label, lines: Map } пока автор выбирает строки в документе
-let messages = {};           // правки автора в сообщении, отдельно для клиента и инвестора
+let messages = {};           // правки автора в сообщении, отдельно для каждого адресата
+let ai = null;               // { fields, questions, tips } после разбора через прокси
+let saved = readSaved();     // { facts, date } последнего настоящего проекта из этого браузера
+let view = "programs";       // открытая вкладка результата
+let pending = null;          // { view, value } куда вернуться, когда появятся факты
+let catalogMode = null;      // "mine" | "all", null: выбирается по наличию фактов
+let goal = "all";
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -56,7 +65,7 @@ function show(step) {
 function updateSteps() {
   const current = document.querySelector(".screen:not([hidden])").id;
   for (const button of document.querySelectorAll(".steps button")) {
-    button.disabled = button.dataset.step !== "documents" && review.length === 0;
+    button.disabled = ["review", "draft"].includes(button.dataset.step) && review.length === 0;
     if (button.dataset.step === current) button.setAttribute("aria-current", "step");
     else button.removeAttribute("aria-current");
   }
@@ -70,7 +79,9 @@ function resetReview() {
   ownText = {};
   picked = {};
   picking = null;
+  ai = null;
   factsChanged();
+  $("ai-message").textContent = "";
   $("start-message").textContent = "";
   updateSteps();
 }
@@ -78,7 +89,87 @@ function resetReview() {
 // Согласие и правки сообщения относятся к тем фактам, которые автор видел.
 function factsChanged() {
   messages = {};
+  catalogMode = null;
   $("share").checked = false;
+}
+
+/* Сохранённый проект: только этот браузер, только факты без файлов */
+
+function readSaved() {
+  try {
+    const data = JSON.parse(localStorage.getItem(PROJECT_KEY));
+    const facts = Object.fromEntries(factFields.map(({ key }) => [key, typeof data.facts[key] === "string" ? data.facts[key].trim() : ""]));
+    if (!Object.values(facts).some(Boolean)) return null;
+    return { facts, date: /^\d{4}-\d{2}-\d{2}$/u.test(data.date) ? data.date : null };
+  } catch {
+    return null; // ничего не сохранено или браузер запретил хранилище
+  }
+}
+
+function saveProject(facts) {
+  // Вымышленный пример не должен затереть настоящий проект.
+  if (used.some(({ doc }) => doc.example) || !Object.values(facts).some(Boolean) || isRestored()) return;
+  saved = { facts, date: today() };
+  try { localStorage.setItem(PROJECT_KEY, JSON.stringify(saved)); } catch { /* приватный режим: проект живёт до закрытия вкладки */ }
+  renderSaved();
+}
+
+// Открыли сохранённое и ничего не меняли: дата проверки остаётся прежней.
+function isRestored() {
+  const kinds = Object.values(choices);
+  return Boolean(saved) && kinds.length > 0 && kinds.every(kind => kind === "saved");
+}
+
+const checkedDate = () => readableDate(isRestored() ? saved.date : today());
+
+function renderSaved() {
+  $("saved").hidden = !saved;
+  if (!saved) return;
+  const filled = Object.values(saved.facts).filter(Boolean).length;
+  $("saved-name").textContent = saved.facts.name.split("\n")[0] || "Проект без названия";
+  $("saved-about").textContent = "Проверен: " + readableDate(saved.date) + ". Заполнено " + filled + " из " + factFields.length + ".";
+  $("clear-saved").textContent = "Очистить";
+}
+
+function openManual(facts = {}) {
+  resetReview();
+  used = [];
+  review = factFields.map(({ key, label }) => ({ key, label: fieldTitles[key] ?? label, state: "missing", options: [] }));
+  for (const [key, value] of Object.entries(facts)) {
+    if (!value) continue;
+    answers[key] = ownText[key] = value;
+    choices[key] = "saved";
+  }
+  renderReview();
+}
+
+function openSaved() {
+  openManual(saved.facts);
+  view = "programs";
+  go("draft");
+}
+
+function updateSaved() {
+  slots[0] = { doc: { name: "Сохранённый проект", date: saved.date, pages: [sheetText(saved.facts, readableDate(saved.date))], hasText: true } };
+  if (slots[1].doc?.example) slots[1] = {};
+  resetReview();
+  renderSlots(1);
+  $("start-message").textContent = "Сохранённый проект стоит первым. Добавьте свежую презентацию во второй слот и нажмите «Сверить документы».";
+  $("slots").scrollIntoView({ block: "center" });
+}
+
+// Удаляем со второго нажатия: вернуть факты будет неоткуда.
+function clearSaved() {
+  if ($("clear-saved").textContent === "Очистить") {
+    $("clear-saved").textContent = "Точно удалить проект?";
+    return;
+  }
+  try { localStorage.removeItem(PROJECT_KEY); } catch { /* хранилище недоступно, значит, и удалять нечего */ }
+  if (isRestored()) resetReview();
+  saved = null;
+  renderSaved();
+  $("start-message").textContent = "Проект удалён из этого браузера.";
+  $("start").focus({ preventScroll: true });
 }
 
 /* Документы */
@@ -160,16 +251,18 @@ function startReview() {
     $("start-message").textContent = "Файл ещё читается. Подождите пару секунд.";
     return;
   }
-  used = slots.flatMap(({ doc }, slot) => doc ? [{ doc, slot }] : []);
-  if (used.length === 0) {
-    $("start-message").textContent = "Загрузите хотя бы один документ.";
+  if (review.length) {
+    show("review");
     return;
   }
-  if (review.length === 0) {
-    review = reviewDocuments(factFields, used.map(({ doc: { name, date, pages } }) => ({ name, date, pages })))
-      .map(field => ({ ...field, label: fieldTitles[field.key] ?? field.label }));
-    renderReview();
+  used = slots.flatMap(({ doc }, slot) => doc ? [{ doc, slot }] : []);
+  if (used.length === 0) {
+    $("start-message").textContent = "Загрузите хотя бы один документ или заполните факты вручную.";
+    return;
   }
+  review = reviewDocuments(factFields, used.map(({ doc: { name, date, pages } }) => ({ name, date, pages })))
+    .map(field => ({ ...field, label: fieldTitles[field.key] ?? field.label }));
+  renderReview();
   show("review");
 }
 
@@ -196,6 +289,7 @@ function describe(field) {
     return "В документе несколько подходящих мест. Возьмите одно или всё вместе.";
   }
   if (field.state === "conflict") return "Ответы расходятся. Какой верен сейчас?";
+  if (field.state === "missing" && ai?.fields[field.key]) return "Сами не нашли. Проверьте черновик ИИ по слайду, возьмите строки из документа или впишите ответ.";
   if (field.state === "missing") return "Сами не нашли. Возьмите строки из документа или впишите ответ.";
   const { sources } = field.options[0];
   if (new Set(sources.map(slotOf)).size > 1) return "В обоих документах одинаково. Всё ещё верно?";
@@ -203,6 +297,7 @@ function describe(field) {
 }
 
 function statusOf(field) {
+  if (!used.length) return "";
   if (field.state === "missing") return "Не нашлось";
   if (complements(field)) return "Несколько мест";
   if (field.state === "conflict") return "Расходятся";
@@ -229,20 +324,23 @@ function pickButton(key, label) {
 }
 
 function renderField(field) {
-  const { key, label, options, state } = field;
+  const { key, label } = field;
+  const draft = ai?.fields[key];
+  const options = [...field.options, ...(draft ? [{ value: draft.value, sources: [draft.source], draft: true }] : [])];
   const own = el("textarea", { id: "own-" + key, className: "own-input", rows: 1, value: ownText[key] ?? "", autocomplete: "off" });
   own.placeholder = "Вписать свой ответ";
   own.addEventListener("input", () => grow(own));
   const status = el("span", { className: "field-status" + (statusOf(field) === "Расходятся" ? " is-conflict" : "") }, statusOf(field));
 
-  if (state === "missing") {
+  if (!options.length) {
     own.addEventListener("input", () => { ownText[key] = own.value; delete picked[key]; choose(key, "own", own.value); });
-    own.setAttribute("aria-describedby", "about-" + key);
+    const byHand = used.length === 0;
+    if (!byHand) own.setAttribute("aria-describedby", "about-" + key);
     return el("div", { className: "field" },
       el("div", { className: "field-head" }, el("h2", {}, el("label", { htmlFor: own.id }, label)), status),
-      el("p", { id: "about-" + key, className: "about" }, describe(field)),
+      ...(byHand ? [] : [el("p", { id: "about-" + key, className: "about" }, describe(field))]),
       el("div", { className: "option option-own only-own" }, own),
-      el("div", { className: "field-actions" }, pickButton(key, label)));
+      ...(byHand ? [] : [el("div", { className: "field-actions" }, pickButton(key, label))]));
   }
 
   const group = el("fieldset", { className: "field" },
@@ -250,17 +348,21 @@ function renderField(field) {
     el("p", { className: "about" }, describe(field)));
 
   options.forEach((option, index) => {
-    const radio = el("input", { type: "radio", name: key, id: key + "-" + index });
-    radio.addEventListener("change", () => { choose(key, index, answerOf(option)); picking = null; renderSource(option.sources[0]); });
+    const choice = option.draft ? "ai" : index;
+    const radio = el("input", { type: "radio", name: key, id: key + "-" + choice, checked: choices[key] === choice });
+    radio.addEventListener("change", () => { choose(key, choice, answerOf(option)); picking = null; renderSource(option.sources[0]); });
     const places = el("ul", { className: "places" }, ...option.sources.map(source => {
       const open = el("button", { type: "button", className: "source-link" },
-        source.name + ", " + readableDate(source.date) + ", стр. " + source.page);
+        option.draft
+          ? "Открыть слайд " + source.page + " в «" + source.name + "»"
+          : source.name + ", " + readableDate(source.date) + ", стр. " + source.page);
       open.addEventListener("click", () => { picking = null; renderSource(source, open); });
       return el("li", {}, open);
     }));
     const row = el("div", { className: "option " + markClass(option) }, radio,
       el("div", {},
         el("label", { htmlFor: radio.id },
+          ...(option.draft ? [el("span", { className: "draft-mark" }, "Черновик ИИ, слайд " + option.sources[0].page)] : []),
           ...(option.combined ? [el("span", { className: "combined" }, "Всё вместе из «" + option.sources[0].name + "»")] : []),
           el("span", { className: "value" }, answerOf(option))),
         ...(option.truncated ? [el("p", { className: "small" }, "Это начало. В документе текст длиннее, откройте источник.")] : []),
@@ -270,7 +372,7 @@ function renderField(field) {
     group.append(row);
   });
 
-  const ownRadio = el("input", { type: "radio", name: key, id: key + "-own", "aria-label": "Свой ответ" });
+  const ownRadio = el("input", { type: "radio", name: key, id: key + "-own", checked: choices[key] === "own", "aria-label": "Свой ответ" });
   ownRadio.addEventListener("change", () => { choose(key, "own", own.value); own.focus(); });
   own.setAttribute("aria-label", "Свой ответ: " + label);
   own.addEventListener("input", () => {
@@ -298,25 +400,36 @@ function renderField(field) {
 }
 
 function renderReview() {
+  const byHand = used.length === 0;
+  $("review-title").textContent = byHand ? "Заполните факты о проекте" : "Проверьте, что верно сейчас";
+  $("desk").classList.toggle("by-hand", byHand);
+  $("source").hidden = byHand;
+  renderAi();
   const conflicts = review.filter(field => field.state === "conflict" && !complements(field)).length;
   const missing = review.filter(field => field.state === "missing").length;
   const parts = [];
   if (conflicts) parts.push(plural(conflicts, "ответ расходится", "ответа расходятся", "ответов расходятся"));
   if (missing) parts.push(plural(missing, "ответ нужно найти вам", "ответа нужно найти вам", "ответов нужно найти вам"));
-  $("review-summary").textContent = (parts.length ? parts.join(", ") + ". " : "") +
+  $("review-summary").textContent = byHand ? "Пишите коротко и только то, что верно сейчас." : (parts.length ? parts.join(", ") + ". " : "") +
     "Ничего не выбрано заранее: старый ответ мог устареть.";
-  $("fields").replaceChildren(...review.map(renderField));
+  renderFields();
+  updateProgress();
+  if (byHand) return;
   const first = (review.find(field => field.state === "conflict") ?? review.find(field => field.options.length))?.options.at(-1).sources[0];
   renderSource(first ?? { documentIndex: 0, page: 1, line: null });
-  updateProgress();
+}
+
+function renderFields() {
+  $("fields").replaceChildren(...review.map(renderField));
 }
 
 function updateProgress() {
   const done = review.filter(({ key }) => answers[key]?.trim()).length;
   $("progress-top").textContent = done === review.length ? "Все поля заполнены" : "Заполнено " + done + " из " + review.length;
   $("progress").textContent = $("progress-top").textContent + (done === review.length ? "." : ". Пустое в лист не попадёт.");
-  for (const { key, state } of review) {
-    if (state !== "missing") $("clear-" + key).hidden = !answers[key]?.trim() && !ownText[key];
+  for (const { key } of review) {
+    const clear = $("clear-" + key);
+    if (clear) clear.hidden = !answers[key]?.trim() && !ownText[key];
   }
 }
 
@@ -390,6 +503,64 @@ function renderSource({ documentIndex, page, line, endLine = null }, opener = nu
   if (opener) panel.focus({ preventScroll: true });
 }
 
+/* Разбор через ИИ: только по кнопке и только через прокси, который указал пользователь */
+
+function renderAi() {
+  const url = getProxyUrl();
+  $("ai").hidden = used.length === 0;
+  $("ai-connect").hidden = Boolean(url);
+  $("ai-ready").hidden = !url;
+  if (url) $("ai-host").textContent = "По кнопке текст документов уйдёт на " + new URL(url).host + ". Ответы выбираете вы.";
+  $("privacy-note").textContent = url ? "Файлы уходят с устройства только при разборе через ИИ" : "Файлы не покидают браузер";
+  $("home-privacy").textContent = url
+    ? "Файлы обрабатываются в вашем браузере. Их текст уйдёт на " + new URL(url).host + ", только если вы нажмёте «Разобрать слайды через ИИ»."
+    : "Файлы обрабатываются в вашем браузере и никуда не отправляются.";
+}
+
+function connectAi(value) {
+  $("ai-message").textContent = "";
+  try {
+    setProxyUrl(value);
+    $("ai-url").value = "";
+  } catch (error) {
+    $("ai-message").textContent = error.message;
+  }
+  renderAi();
+}
+
+async function runAi() {
+  const current = review;
+  const button = $("ai-run");
+  button.disabled = true;
+  button.textContent = "Разбираю слайды";
+  $("ai-message").textContent = "";
+  let message;
+  try {
+    const result = await analyzeViaProxy(getProxyUrl(), used.map(({ doc }) => doc));
+    if (review !== current) return; // пока ждали, документы сменились
+    ai = result;
+    // Ответ, который автор уже выбрал из прошлого черновика, остаётся его ответом.
+    for (const [key, choice] of Object.entries(choices)) {
+      if (choice === "ai") { choices[key] = "own"; ownText[key] = answers[key]; }
+    }
+    renderFields();
+    for (const area of $("fields").querySelectorAll(".own-input")) if (area.value) grow(area);
+    updateProgress();
+    const count = Object.keys(ai.fields).length;
+    message = count
+      ? "ИИ предложил " + plural(count, "черновик", "черновика", "черновиков") + ". Сверьте каждый со слайдом, ничего не выбрано заранее."
+      : "ИИ не нашёл новых ответов.";
+    if (ai.questions.length || ai.tips.length) message += " Вопросы по слайдам лежат на вкладке «Программы».";
+  } catch (error) {
+    // Свои ошибки написаны по-русски, ошибки сети браузер отдаёт на английском.
+    message = /[а-яё]/iu.test(error.message) ? error.message : "Прокси недоступен. Проверьте адрес и сеть. Без ИИ всё продолжает работать.";
+  } finally {
+    button.disabled = false;
+    button.textContent = "Разобрать слайды через ИИ";
+  }
+  if (review === current) $("ai-message").textContent = message;
+}
+
 /* Строки из документа */
 
 function startPicking(key, label, opener) {
@@ -442,6 +613,103 @@ function stopPicking(place) {
   renderSource(place);
 }
 
+/* Программы */
+
+const savedFacts = () => (review.length ? currentFacts() : saved?.facts) ?? {};
+
+function renderCatalog() {
+  const facts = savedFacts();
+  // Текст документов нужен, чтобы не советовать то, что в них уже есть.
+  const rawText = review.length ? used.map(({ doc }) => doc.pages.join("\n")).join("\n") : "";
+  const { hasFacts, profile, items, allItems, gaps, nextSteps } = recommendOpportunities(facts, { rawText });
+  const mode = hasFacts ? catalogMode ?? "mine" : "all";
+  const pool = mode === "mine" ? items : allItems;
+  const shown = pool.filter(item => goal === "all" || item.goals.includes(goal));
+
+  $("catalog-empty").hidden = hasFacts;
+  $("catalog-profile").hidden = !hasFacts;
+  if (hasFacts) {
+    $("catalog-profile").textContent = (facts.name ? facts.name.split("\n")[0] + ". " : "") + "Стадия: " + profile.stageLabel +
+      (profile.domainLabels.length ? ". Темы: " + profile.domainLabels.join(", ") : "") + ".";
+  }
+  for (const button of document.querySelectorAll("[data-mode]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
+    button.disabled = button.dataset.mode === "mine" && !hasFacts;
+  }
+  for (const button of $("goals").children) button.setAttribute("aria-pressed", String(button.dataset.goal === goal));
+  $("catalog-count").textContent = shown.length
+    ? plural(shown.length, "программа", "программы", "программ") + (shown.length < allItems.length ? " из " + allItems.length : "")
+    : "Под эту задачу подходящих программ нет. Посмотрите режим «Все программы».";
+  $("programs-list").replaceChildren(...shown.map(renderProgram));
+
+  const questions = ai?.questions ?? [];
+  const tips = ai?.tips ?? [];
+  $("checks").hidden = !gaps.length && !questions.length && !tips.length;
+  $("checks").replaceChildren(
+    el("h2", {}, "Что проверить до подачи"),
+    ...(gaps.length ? [adviceList(gaps)] : []),
+    ...hypothesis("Вопросы, которые могут задать", questions),
+    ...hypothesis("Что уточнить в формулировках", tips));
+  $("next-steps").hidden = !nextSteps.length;
+  $("next-steps").replaceChildren(
+    el("h2", {}, "Следующие шаги по вашей стадии"),
+    el("p", { className: "small" }, "Стадия: " + profile.stageLabel),
+    adviceList(nextSteps));
+  $("advice").hidden = $("checks").hidden && $("next-steps").hidden;
+  $("catalog-note").textContent = "Сроки наборов проверяйте на официальных сайтах: здесь их нет. Каталог из " +
+    plural(allItems.length, "программы", "программ", "программ") + " обновляет сотрудник ОСП в одном файле.";
+}
+
+function adviceList(items) {
+  return el("ul", {}, ...items.map(({ title, detail }) => el("li", {}, el("strong", {}, title), el("p", {}, detail))));
+}
+
+function hypothesis(title, items) {
+  if (!items.length) return [];
+  return [el("h3", {}, title), el("p", { className: "small" }, "Гипотеза ИИ по вашим слайдам"), el("ul", {}, ...items.map(text => el("li", {}, text)))];
+}
+
+function renderProgram(item) {
+  const action = item.applyFormId
+    ? ["Открыть поля заявки", { view: "form", value: item.applyFormId }]
+    : item.messageRecipient ? ["Собрать пост в чат", { view: "message", value: item.messageRecipient }] : null;
+  const foot = el("div", { className: "program-foot" },
+    el("a", { href: item.url, target: "_blank", rel: "noopener", "aria-label": "Официальная страница: " + item.title }, "Официальная страница"));
+  if (action) {
+    const button = el("button", { type: "button", className: "btn-compact", "aria-label": action[0] + ": " + item.title }, action[0]);
+    button.addEventListener("click", () => openTarget(action[1]));
+    foot.append(button);
+  }
+  return el("li", { className: "program" + (item.category === "osp" ? " is-osp" : "") },
+    el("h2", {}, item.title),
+    el("p", { className: "small" }, item.organizer + (item.organizer.includes(item.categoryLabel) ? "" : ", " + item.categoryLabel.toLowerCase())),
+    el("p", { className: "program-summary" }, item.summary),
+    el("p", { className: "program-reason" }, ...(item.recommended ? [el("span", {}, "Почему подходит")] : []), item.reason),
+    foot);
+}
+
+// Кнопка программы ведёт к готовым полям или сообщению. Без фактов сначала просим их.
+function openTarget(target) {
+  if (!Object.values(savedFacts()).some(Boolean)) {
+    pending = target;
+    go("documents");
+    $("start-message").textContent = "Сначала нужны факты: загрузите документ или заполните их вручную. Потом сразу откроется " +
+      (target.view === "form" ? "нужная заявка." : "пост в чат.");
+    return;
+  }
+  if (!review.length) openManual(saved.facts);
+  pending = target;
+  go("draft");
+}
+
+function applyPending() {
+  if (!pending || !Object.values(currentFacts()).some(Boolean)) return;
+  ({ view } = pending);
+  if (view === "form") $("form-select").value = pending.value;
+  else document.querySelector('input[name="recipient"][value="' + pending.value + '"]').checked = true;
+  pending = null;
+}
+
 /* Результат */
 
 function currentFacts() {
@@ -465,13 +733,15 @@ function applySheetTheme() {
 
 function renderResult() {
   const facts = currentFacts();
+  saveProject(facts);
+  applyPending();
   const { name, sections } = buildSheet(facts);
-  const checkedOn = readableDate(today());
+  const checkedOn = checkedDate();
   const isEmpty = !name && sections.length === 0;
   $("result-title").textContent = isEmpty ? "Пока нечего отправлять" : "Готово к отправке";
   $("result-lead").textContent = isEmpty
     ? "Выберите или впишите хотя бы один факт на шаге «Сверка»."
-    : "Проверьте лист и сохраните его в PDF или отправьте сообщением.";
+    : "Выберите программу, сохраните лист в PDF или отправьте сообщение.";
   $("result").hidden = isEmpty;
   applySheetTheme();
   $("sheet").replaceChildren(
@@ -493,7 +763,7 @@ function renderResult() {
 function renderMessage() {
   const to = recipient();
   const area = $("letter");
-  area.value = messages[to] ?? buildMessage(currentFacts(), to, readableDate(today()));
+  area.value = messages[to] ?? buildMessage(currentFacts(), to, checkedDate());
   grow(area);
 }
 
@@ -503,7 +773,7 @@ function renderApplication() {
 }
 
 function renderOffice() {
-  const row = buildOfficeRow(currentFacts(), readableDate(today()));
+  const row = buildOfficeRow(currentFacts(), checkedDate());
   $("office-row").hidden = !row;
   $("share").disabled = !row;
   if (row) {
@@ -525,21 +795,34 @@ function renderCounts(facts) {
   let found = 0;
   let taken = 0;
   let written = 0;
+  let drafted = 0;
+  let restored = 0;
   for (const [key, value] of Object.entries(facts)) {
     if (!value) continue;
     if (typeof choices[key] === "number") found += 1;
+    else if (choices[key] === "ai") drafted += 1;
+    else if (choices[key] === "saved") restored += 1;
     else if (picked[key]) taken += 1;
     else written += 1;
   }
   $("counts").textContent = "Нашлось само: " + found + ", взято строками: " + taken + ", вписано: " + written +
-    ", пусто: " + (review.length - found - taken - written) + ".";
+    (drafted ? ", из черновика ИИ: " + drafted : "") + (restored ? ", из сохранённого: " + restored : "") +
+    ", пусто: " + (review.length - found - taken - written - drafted - restored) + ".";
 }
 
-function showView(view) {
+function showView(next) {
+  view = next;
   for (const button of document.querySelectorAll("[data-view]")) button.setAttribute("aria-pressed", String(button.dataset.view === view));
   for (const panel of document.querySelectorAll(".view")) panel.hidden = panel.id !== "view-" + view;
   $("copy-fallback").hidden = true;
   if (view === "message") grow($("letter"));
+  if (view === "programs") mountCatalog("view-programs");
+}
+
+// Каталог один, показываем его на своём экране и первой вкладкой результата.
+function mountCatalog(place) {
+  $(place).append($("catalog"));
+  renderCatalog();
 }
 
 function saveSheet() {
@@ -548,7 +831,7 @@ function saveSheet() {
     return;
   }
   // Браузер предложит это имя для файла.
-  document.title = (buildSheet(currentFacts()).name.split("\n")[0] || "Проект") + ", " + readableDate(today());
+  document.title = (buildSheet(currentFacts()).name.split("\n")[0] || "Проект") + ", " + checkedDate();
   window.print();
 }
 
@@ -575,24 +858,45 @@ function go(step) {
   if (step === "review") startReview();
   else {
     if (step === "draft") renderResult();
+    if (step === "programs") mountCatalog("programs");
     show(step);
+    // Высоту сообщения можно измерить только на видимом экране.
+    if (step === "draft") showView(view);
   }
 }
 
 for (const button of document.querySelectorAll("[data-step]")) {
   button.addEventListener("click", () => go(button.dataset.step));
 }
-$("start").addEventListener("click", startReview);
+$("start").addEventListener("click", () => {
+  // Факты вписаны руками, но теперь есть документы: сверяем документы.
+  if (review.length && !used.length && slots.some(({ doc }) => doc)) resetReview();
+  startReview();
+});
+$("manual").addEventListener("click", () => {
+  if (!review.length || used.length) openManual();
+  show("review");
+  $("own-name").focus({ preventScroll: true });
+});
+$("open-saved").addEventListener("click", openSaved);
+$("update-saved").addEventListener("click", updateSaved);
+$("clear-saved").addEventListener("click", clearSaved);
+$("ai-form").addEventListener("submit", event => { event.preventDefault(); if ($("ai-url").value.trim()) connectAi($("ai-url").value); });
+$("ai-off").addEventListener("click", () => connectAi(""));
+$("ai-run").addEventListener("click", runAi);
+for (const button of document.querySelectorAll("[data-mode]")) {
+  button.addEventListener("click", () => { catalogMode = button.dataset.mode; renderCatalog(); });
+}
 $("build").addEventListener("click", () => go("draft"));
 for (const button of document.querySelectorAll("[data-view]")) button.addEventListener("click", () => showView(button.dataset.view));
 for (const input of document.querySelectorAll('input[name="recipient"]')) input.addEventListener("change", renderMessage);
 for (const input of document.querySelectorAll('input[name="sheet-theme"]')) input.addEventListener("change", applySheetTheme);
 $("letter").addEventListener("input", () => { messages[recipient()] = $("letter").value; grow($("letter")); });
 $("save-sheet").addEventListener("click", saveSheet);
-$("copy-sheet").addEventListener("click", event => copyText(sheetText(currentFacts(), readableDate(today())), event.currentTarget, $("sheet-message"), "Текст листа скопирован."));
+$("copy-sheet").addEventListener("click", event => copyText(sheetText(currentFacts(), checkedDate()), event.currentTarget, $("sheet-message"), "Текст листа скопирован."));
 $("copy-letter").addEventListener("click", event => copyText($("letter").value, event.currentTarget, $("letter-message"), "Сообщение скопировано."));
 $("copy-form").addEventListener("click", event => copyText(application().text, event.currentTarget, $("form-message"), "Поля заявки скопированы."));
-$("copy-office").addEventListener("click", event => copyText(buildOfficeRow(currentFacts(), readableDate(today())).text, event.currentTarget, $("office-message"), "Строка скопирована."));
+$("copy-office").addEventListener("click", event => copyText(buildOfficeRow(currentFacts(), checkedDate()).text, event.currentTarget, $("office-message"), "Строка скопирована."));
 $("share").addEventListener("change", renderOffice);
 $("backdrop").addEventListener("click", closeSource);
 narrow.addEventListener("change", () => setSourceOpen(false));
@@ -600,7 +904,7 @@ document.addEventListener("keydown", event => {
   if (event.key === "Escape" && $("source").classList.contains("open")) closeSource();
 });
 $("example").addEventListener("click", () => {
-  exampleDocuments.forEach((doc, index) => { slots[index] = { doc: { ...doc, hasText: true } }; });
+  exampleDocuments.forEach((doc, index) => { slots[index] = { doc: { ...doc, hasText: true, example: true } }; });
   resetReview();
   renderSlots();
   startReview();
@@ -610,6 +914,19 @@ $("form-select").replaceChildren(...applications.map(form => el("option", { valu
 $("form-select").addEventListener("change", renderApplication);
 // Во встроенном браузере Telegram печать обычно недоступна, предупреждаем до загрузки файлов.
 $("telegram-note").hidden = !(/Telegram/iu.test(navigator.userAgent) || "TelegramWebviewProxy" in window);
-showView("sheet");
+$("goals").append(...Object.entries(goalLabels).map(([key, label]) => {
+  const button = el("button", { type: "button", "data-goal": key }, label);
+  button.addEventListener("click", () => { goal = key; renderCatalog(); });
+  return button;
+}));
+// Адрес прокси из ссылки уже запомнен, иначе «Отключить» не сработает.
+renderAi();
+if (new URLSearchParams(location.search).has("ai")) {
+  const url = new URL(location.href);
+  url.searchParams.delete("ai");
+  history.replaceState(null, "", url);
+}
+showView(view);
+renderSaved();
 renderSlots();
 updateSteps();
