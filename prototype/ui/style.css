@@ -90,7 +90,12 @@ h1 { font: 400 clamp(34px, 4.6vw, 54px)/1.07 var(--serif); letter-spacing: -.022
 
 /* Экран 1 */
 .home-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: 60px; align-items: start; }
+.example-row { margin-top: 14px; }
 .slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.slots.single { grid-template-columns: minmax(0, 1fr); }
+.slots.single .slot { min-height: 260px; }
+.compare-bar { margin-top: 14px; }
+.compare-bar:empty { display: none; }
 .slot { position: relative; min-width: 0; min-height: 300px; display: flex; flex-direction: column; background: var(--folio); border: 1px solid var(--hairline); border-top: 2px solid var(--edge); border-radius: 6px; padding: 22px 20px 18px; }
 .slot.over { background: var(--ledge); border-color: var(--edge); }
 .slot-role { font-size: 13px; font-weight: 400; color: var(--ash); }

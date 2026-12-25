@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#0a0a0b">
   <title>Одна заявка</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=20261225f">
-  <script type="module" src="app.mjs?v=20261225f"></script>
+  <link rel="stylesheet" href="style.css?v=20261225g">
+  <script type="module" src="app.mjs?v=20261225g"></script>
 </head>
 <body>
   <header class="top">
@@ -78,18 +78,21 @@
       </section>
       <div class="home-grid">
         <div>
-          <h1 tabindex="-1">Проверьте факты проекта перед отправкой</h1>
-          <p class="lead">Загрузите презентацию или старую заявку. Сервис покажет, что могло устареть, соберёт свежий лист о проекте и подберёт программы и гранты.</p>
+          <h1 tabindex="-1">Соберите профиль проекта и найдите, куда податься</h1>
+          <p class="lead">Загрузите презентацию или заполните факты вручную. Сервис вытащит главное, подберёт программы ОСП МФТИ, гранты и питчи под вашу стадию и соберёт лист PDF и сообщения.</p>
           <p class="telegram-note" id="telegram-note" hidden>Вы открыли страницу внутри Telegram. Чтобы сохранить PDF, откройте её в Safari или Chrome.</p>
           <div class="actions">
-            <button type="button" class="primary" id="start">Сверить документы</button>
-            <button type="button" class="secondary" id="example">Открыть вымышленный пример</button>
-            <button type="button" class="secondary" id="manual">Заполнить факты вручную без файлов</button>
+            <button type="button" class="primary" id="start">Разобрать проект</button>
+            <button type="button" class="secondary" id="manual">Заполнить вручную без файла</button>
           </div>
+          <p class="example-row"><button type="button" class="text-btn" id="example">Посмотреть на вымышленном примере</button></p>
           <p class="hint" id="start-message" role="status"></p>
           <p class="note"><span id="home-privacy">Файлы обрабатываются в вашем браузере и никуда не отправляются.</span> Факты проекта сохраняются только в этом браузере. Для теста берите документы без личных данных.</p>
         </div>
-        <div class="slots" id="slots"></div>
+        <div>
+          <div class="slots single" id="slots"></div>
+          <div class="compare-bar" id="compare-bar"></div>
+        </div>
       </div>
     </section>
 

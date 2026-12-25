@@ -451,12 +451,13 @@ export function recommendOpportunities(facts = {}, { rawText = "" } = {}) {
     const allowsAll = item.domains.includes("all");
     const stageMatch = item.stages.includes(profile.stage);
     const domainMatch = allowsAll || matchedDomains.length > 0 || profile.domains.length === 0;
-    const recommended = hasFacts && stageMatch && domainMatch;
+    const goalMatch = matchedGoals.length > 0;
+    const fitsProject = hasFacts && stageMatch && domainMatch && (item.category === "osp" || goalMatch || matchedDomains.length > 0);
     const score =
-      (recommended ? 100 : 0) +
+      (fitsProject ? 100 : 0) +
       (item.category === "osp" ? 30 : 0) +
-      matchedGoals.length * 12 +
-      matchedDomains.length * 10 +
+      matchedGoals.length * 14 +
+      matchedDomains.length * 12 +
       (item.stages[0] === profile.stage ? 4 : 2) +
       (item.applyFormId || item.messageRecipient ? 3 : 0);
     const stageHint = item.stages.map(key => stageLabels[key]).join(", ");
@@ -466,15 +467,24 @@ export function recommendOpportunities(facts = {}, { rawText = "" } = {}) {
       goalLabels: item.goals.map(key => goalLabels[key]),
       matchedDomains,
       matchedGoals,
-      recommended,
+      recommended: fitsProject,
       score,
-      reason: recommended
+      reason: fitsProject
         ? buildReason(item, profile, matchedDomains)
         : "Подходит для стадий: " + stageHint + "."
     };
   });
 
-  const allItems = [...evaluated].sort((a, b) => b.score - a.score);
+  // В «Под мой проект» оставляем до 3 лучших программ ОСП и до 4 лучших внешних (итого до 7); во «Все программы» — все 14.
+  const ranked = [...evaluated].sort((a, b) => b.score - a.score);
+  const eligible = ranked.filter(item => item.recommended);
+  const topOsp = eligible.filter(item => item.category === "osp").slice(0, 3);
+  const topExt = eligible.filter(item => item.category !== "osp").slice(0, 4);
+  const topIds = new Set([...topOsp, ...topExt].map(item => item.id));
+  const allItems = ranked.map(item => ({
+    ...item,
+    recommended: hasFacts && topIds.has(item.id)
+  }));
   const matchedItems = hasFacts ? allItems.filter(item => item.recommended) : allItems;
 
   return {

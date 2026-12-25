@@ -1,21 +1,24 @@
 // Одна версия на все файлы: GitHub Pages кэширует их по отдельности. Меняем вместе с index.html.
-import { reviewDocuments, buildDraft, joinLines } from "../core/application.mjs?v=20261225f";
-import { forms, demoDocuments as exampleDocuments } from "../core/forms.mjs?v=20261225f";
-import { buildSheet, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261225f";
-import { recommendOpportunities, goalLabels } from "../core/opportunities.mjs?v=20261225f";
-import { getProxyUrl, setProxyUrl, analyzeViaProxy } from "./ai.mjs?v=20261225f";
-import { readDocument, FileProblem } from "./extract.mjs?v=20261225f";
+import { reviewDocuments, buildDraft, joinLines } from "../core/application.mjs?v=20261225g";
+import { forms, demoDocuments as exampleDocuments } from "../core/forms.mjs?v=20261225g";
+import { buildSheet, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261225g";
+import { recommendOpportunities, goalLabels } from "../core/opportunities.mjs?v=20261225g";
+import { getProxyUrl, setProxyUrl, analyzeViaProxy } from "./ai.mjs?v=20261225g";
+import { readDocument, FileProblem } from "./extract.mjs?v=20261225g";
 
 const $ = id => document.getElementById(id);
 const PROJECT_KEY = "odna-zayavka:project";
-const slotTitles = ["Старая заявка или презентация", "Документ посвежее, если есть"];
+const singleSlotTitle = "Презентация или заявка проекта";
+const singleSlotHint = "Вытащим название, проблему, аудиторию, стадию, команду и запрос — дальше поправите детали и получите подборку программ.";
+const slotTitles = ["Предыдущая версия", "Свежий файл для сравнения"];
 const slotHints = [
-  "Подойдёт презентация или заявка, которую вы уже отправляли.",
-  "Добавьте более свежий файл, чтобы увидеть расхождения и устаревшие цифры."
+  "Старая заявка или прошлая презентация.",
+  "Более свежий файл, чтобы увидеть расхождения и устаревшие цифры."
 ];
 // На экране поля называются так же, как в готовом листе.
 const fieldTitles = { problem: "Проблема и решение", audience: "Для кого", stage: "Стадия и результат" };
 const slots = [{}, {}];      // { doc } | { problem } | { loading: true } | {}
+let compareOpen = false;     // по умолчанию один слот; второй открывается по желанию для сравнения версий
 const factFields = forms.find(form => form.id === "one-pager").fields;
 const applications = forms.filter(form => form.id !== "one-pager");
 let used = [];               // [{ doc, slot }] в том порядке, в котором их видит модуль сверки
@@ -150,11 +153,12 @@ function openSaved() {
 }
 
 function updateSaved() {
+  compareOpen = true;
   slots[0] = { doc: { name: "Сохранённый проект", date: saved.date, pages: [sheetText(saved.facts, readableDate(saved.date))], hasText: true } };
   if (slots[1].doc?.example) slots[1] = {};
   resetReview();
   renderSlots(1);
-  $("start-message").textContent = "Сохранённый проект стоит первым. Добавьте свежую презентацию во второй слот и нажмите «Сверить документы».";
+  $("start-message").textContent = "Сохранённый проект стоит первым. Добавьте свежую презентацию во второй слот и нажмите «Разобрать проект».";
   $("slots").scrollIntoView({ block: "center" });
 }
 
@@ -181,7 +185,12 @@ function excerpt(pages) {
 }
 
 function renderSlots(focusSlot = null) {
-  $("slots").replaceChildren(...slots.map((slot, index) => {
+  const showSecond = compareOpen || Boolean(slots[1].doc || slots[1].loading || slots[1].problem);
+  const visibleIndices = showSecond ? [0, 1] : [0];
+  $("slots").className = "slots" + (showSecond ? "" : " single");
+
+  $("slots").replaceChildren(...visibleIndices.map(index => {
+    const slot = slots[index];
     const input = el("input", {
       type: "file",
       accept: ".pdf,.pptx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain",
@@ -191,8 +200,10 @@ function renderSlots(focusSlot = null) {
     input.addEventListener("change", () => input.files[0] && load(index, input.files[0]));
     const { doc } = slot;
     const pick = (text, className) => el("label", { htmlFor: input.id, className: "pick " + className }, text);
+    const title = showSecond ? slotTitles[index] : singleSlotTitle;
+    const hint = showSecond ? slotHints[index] : singleSlotHint;
     const box = el("div", { className: "slot mark-" + index },
-      el("h2", { className: "slot-role" }, slotTitles[index]));
+      el("h2", { className: "slot-role" }, title));
 
     if (doc) {
       const date = el("input", { type: "date", value: doc.date ?? "", id: "date-" + index });
@@ -211,7 +222,7 @@ function renderSlots(focusSlot = null) {
       );
     } else {
       input.disabled = Boolean(slot.loading);
-      box.append(el("p", { className: "slot-hint" }, el("span", { className: "drag-hint" }, "Перетащите PDF, PPTX или TXT сюда. "), slotHints[index]));
+      box.append(el("p", { className: "slot-hint" }, el("span", { className: "drag-hint" }, "Перетащите PDF, PPTX или TXT сюда. "), hint));
       if (slot.problem) box.append(el("p", { className: "problem", role: "alert" }, slot.problem));
       box.append(el("div", { className: "slot-foot" },
         el("div", { className: "slot-actions" }, input, pick(slot.loading ? "Читаю файл" : "Выбрать PDF, PPTX или TXT", "btn-compact"))));
@@ -226,7 +237,21 @@ function renderSlots(focusSlot = null) {
     });
     return box;
   }));
-  if (focusSlot !== null) $("file-" + focusSlot).focus();
+
+  const bar = $("compare-bar");
+  if (!showSecond) {
+    const addSecond = el("button", { type: "button", className: "text-btn" }, "Добавить второй файл для сравнения версий");
+    addSecond.addEventListener("click", () => { compareOpen = true; renderSlots(1); });
+    bar.replaceChildren(addSecond);
+  } else if (!slots[1].doc && !slots[1].loading) {
+    const hideSecond = el("button", { type: "button", className: "text-btn" }, "Оставить один файл");
+    hideSecond.addEventListener("click", () => { compareOpen = false; slots[1] = {}; renderSlots(0); });
+    bar.replaceChildren(hideSecond);
+  } else {
+    bar.replaceChildren();
+  }
+
+  if (focusSlot !== null && $("file-" + focusSlot)) $("file-" + focusSlot).focus();
 }
 
 async function load(index, file) {
@@ -904,6 +929,7 @@ document.addEventListener("keydown", event => {
   if (event.key === "Escape" && $("source").classList.contains("open")) closeSource();
 });
 $("example").addEventListener("click", () => {
+  compareOpen = true;
   exampleDocuments.forEach((doc, index) => { slots[index] = { doc: { ...doc, hasText: true, example: true } }; });
   resetReview();
   renderSlots();
