@@ -1,13 +1,18 @@
 // Одна версия на все файлы: GitHub Pages кэширует их по отдельности. Меняем вместе с index.html.
-import { reviewDocuments, buildDraft, joinLines, sameTitle } from "../core/application.mjs?v=20261225n";
-import { forms, demoDocuments as exampleDocuments } from "../core/forms.mjs?v=20261225n";
-import { buildSheet, sheetIntro, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261225n";
-import { recommendOpportunities, goalLabels } from "../core/opportunities.mjs?v=20261225n";
-import { withoutName } from "../core/pitch.mjs?v=20261225n";
-import { mountPitchEditor, forgetPitch } from "./pitch-editor.mjs?v=20261225n";
-import { mountCalculator } from "./economy-form.mjs?v=20261225n";
-import { getProxyUrl, setProxyUrl, analyzeViaProxy } from "./ai.mjs?v=20261225n";
-import { readDocument, FileProblem } from "./extract.mjs?v=20261225n";
+import { reviewDocuments, buildDraft, joinLines, sameTitle } from "../core/application.mjs?v=20261225o";
+import { forms, demoDocuments as exampleDocuments, demoEconomy, demoSlides } from "../core/forms.mjs?v=20261225o";
+import { buildSheet, sheetIntro, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261225o";
+import { recommendOpportunities, explainOpportunity, opportunities, goalLabels } from "../core/opportunities.mjs?v=20261225o";
+import { createStore, mergeCatalog } from "../core/office-store.mjs?v=20261225o";
+import { matchesDates, byNearest } from "../core/tracker.mjs?v=20261225o";
+import { mountTracker } from "./tracker-view.mjs?v=20261225o";
+import { withMetrics } from "../core/profile.mjs?v=20261225o";
+import { mountProfile } from "./profile-view.mjs?v=20261225o";
+import { withoutName } from "../core/pitch.mjs?v=20261225o";
+import { mountPitchEditor, forgetPitch } from "./pitch-editor.mjs?v=20261225o";
+import { mountCalculator } from "./economy-form.mjs?v=20261225o";
+import { getProxyUrl, setProxyUrl, analyzeViaProxy } from "./ai.mjs?v=20261225o";
+import { readDocument, FileProblem } from "./extract.mjs?v=20261225o";
 
 const $ = id => document.getElementById(id);
 const PROJECT_KEY = "odna-zayavka:project";
@@ -18,11 +23,12 @@ const slotHints = [
   "Старая заявка или прошлая презентация.",
   "Более свежий файл, чтобы увидеть расхождения и устаревшие цифры."
 ];
-// На экране поля называются так же, как в готовом листе.
-const fieldTitles = { problem: "Проблема и решение", audience: "Для кого", stage: "Стадия и результат" };
 const slots = [{}, {}];      // { doc } | { problem } | { loading: true } | {}
 let compareOpen = false;     // по умолчанию один слот; второй открывается по желанию для сравнения версий
 const factFields = forms.find(form => form.id === "one-pager").fields;
+// Контакты живут до закрытия вкладки: в хранилище браузера их не кладём.
+const privateKeys = new Set(factFields.filter(field => field.private).map(({ key }) => key));
+const extraKeys = new Set(factFields.filter(field => field.extra).map(({ key }) => key));
 const applications = forms.filter(form => form.id !== "one-pager");
 let used = [];               // [{ doc, slot }] в том порядке, в котором их видит модуль сверки
 let review = [];
@@ -42,6 +48,10 @@ let view = "programs";       // открытая вкладка результа
 let pending = null;          // { view, value } куда вернуться, когда появятся факты
 let catalogMode = null;      // "mine" | "all", null: выбирается по наличию фактов
 let goal = "all";
+let dates = "all";           // фильтр по датам, см. matchesDates
+let order = "match";         // "match" | "date"
+let extrasOpen = null;       // открыты ли «Ещё о проекте»; null: решаем по находкам
+let beforeDemo = null;       // работа автора, которую демопроект временно отодвинул
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -84,6 +94,7 @@ function updateSteps() {
 // Новые документы или даты делают прежние ответы неактуальными.
 function resetReview() {
   review = [];
+  extrasOpen = null;
   answers = {};
   choices = {};
   ownText = {};
@@ -116,16 +127,19 @@ function readSaved() {
     // Прежние версии могли записать в поля название проекта вместо ответа.
     const facts = withoutName(stored);
     if (!Object.values(facts).some(Boolean)) return null;
-    const cleaned = factFields.filter(({ key }) => stored[key] && !facts[key]).map(({ key, label }) => fieldTitles[key] ?? label);
+    const cleaned = factFields.filter(({ key }) => stored[key] && !facts[key]).map(({ key, label }) => label);
     return { facts, cleaned, date: /^\d{4}-\d{2}-\d{2}$/u.test(data.date) ? data.date : null };
   } catch {
     return null; // ничего не сохранено или браузер запретил хранилище
   }
 }
 
-function saveProject(facts) {
+const isDemo = () => [...slots, ...used].some(({ doc }) => doc?.example);
+
+function saveProject(all, isEdited = false) {
+  const facts = Object.fromEntries(Object.entries(all).filter(([key]) => !privateKeys.has(key)));
   // Вымышленный пример не должен затереть настоящий проект.
-  if (used.some(({ doc }) => doc.example) || !Object.values(facts).some(Boolean) || isRestored()) return;
+  if (isDemo() || !Object.values(facts).some(Boolean) || (isRestored() && !isEdited)) return;
   saved = { facts, date: today() };
   try { localStorage.setItem(PROJECT_KEY, JSON.stringify(saved)); } catch { /* приватный режим: проект живёт до закрытия вкладки */ }
   renderSaved();
@@ -144,7 +158,7 @@ function renderSaved() {
   if (!saved) return;
   const filled = Object.values(saved.facts).filter(Boolean).length;
   $("saved-name").textContent = saved.facts.name.split("\n")[0] || "Проект без названия";
-  $("saved-about").textContent = "Проверен: " + readableDate(saved.date) + ". Заполнено " + filled + " из " + factFields.length + "." +
+  $("saved-about").textContent = "Проверен: " + readableDate(saved.date) + ". Ответов: " + filled + "." +
     (saved.cleaned?.length ? " Убрали повтор названия, эти поля нужно заполнить: " + saved.cleaned.join(", ") + "." : "");
   $("clear-saved").textContent = "Очистить";
 }
@@ -152,7 +166,7 @@ function renderSaved() {
 function openManual(facts = {}) {
   resetReview();
   used = [];
-  review = factFields.map(({ key, label }) => ({ key, label: fieldTitles[key] ?? label, state: "missing", options: [] }));
+  review = factFields.map(({ key, label }) => ({ key, label: label, state: "missing", options: [] }));
   for (const [key, value] of Object.entries(facts)) {
     if (!value) continue;
     answers[key] = ownText[key] = value;
@@ -162,12 +176,14 @@ function openManual(facts = {}) {
 }
 
 function openSaved() {
+  leaveDemo();
   openManual(saved.facts);
   view = "programs";
   go("draft");
 }
 
 function updateSaved() {
+  leaveDemo();
   compareOpen = true;
   slots[0] = { doc: { name: "Сохранённый проект", date: saved.date, pages: [sheetText(saved.facts, readableDate(saved.date))], hasText: true } };
   if (slots[1].doc?.example) slots[1] = {};
@@ -180,16 +196,105 @@ function updateSaved() {
 // Удаляем со второго нажатия: вернуть факты будет неоткуда.
 function clearSaved() {
   if ($("clear-saved").textContent === "Очистить") {
-    $("clear-saved").textContent = "Точно удалить проект?";
+    $("clear-saved").textContent = "Точно удалить проект и его историю?";
     return;
   }
+  const problem = project.remove(saved.facts.name);
+  if (problem) { $("start-message").textContent = problem + " Проект не удалён."; return; }
   try { localStorage.removeItem(PROJECT_KEY); } catch { /* хранилище недоступно, значит, и удалять нечего */ }
-  if (isRestored()) resetReview();
+  if (isRestored() || !Object.values(currentFacts()).some(Boolean)) resetReview();
   forgetPitch(saved.facts.name);
   saved = null;
   renderSaved();
   $("start-message").textContent = "Проект удалён из этого браузера.";
   $("start").focus({ preventScroll: true });
+}
+
+/* Демопроект: отдельно от работы автора */
+
+const DEMO_KEY = "odna-zayavka:demo";
+// Переход в кабинет МФТИ и обратно не должен стирать правки в демо. Живёт до закрытия вкладки.
+addEventListener("pagehide", () => {
+  if (!isDemo()) return;
+  try { sessionStorage.setItem(DEMO_KEY, JSON.stringify({ answers, choices, ownText, picked, profile: project.current() })); } catch { /* вернёмся к исходному демо */ }
+});
+function resumeDemo() {
+  let kept = null;
+  try { kept = JSON.parse(sessionStorage.getItem(DEMO_KEY)); } catch { /* исходное демо */ }
+  startDemo();
+  if (kept?.profile) {
+    ({ answers, choices, ownText, picked } = kept);
+    project.restoreDemo(kept.profile);
+    renderReview();
+    updateSteps();
+  }
+  go("project");
+}
+
+function startDemo() {
+  if (!isDemo()) beforeDemo = { slots: [...slots], used, review, answers, choices, ownText, picked, ai, messages, compareOpen, view, calc: calculator.snapshot() };
+  compareOpen = true;
+  view = "programs";
+  exampleDocuments.forEach((doc, index) => { slots[index] = { doc: { ...doc, hasText: true, example: true } }; });
+  resetReview();
+  renderSlots();
+  startReview();
+}
+
+// Возвращает всё, что автор успел сделать до демо.
+function leaveDemo() {
+  if (!isDemo()) return;
+  resetReview();
+  try { sessionStorage.removeItem(DEMO_KEY); } catch { /* нечего чистить */ }
+  tracker.clearDemo();
+  project.resetDemo();
+  const { slots: kept, calc, ...rest } = beforeDemo ?? { slots: [{}, {}], used: [], compareOpen: false, view: "programs" };
+  slots.splice(0, 2, ...kept);
+  ({ used, compareOpen, view } = rest);
+  if (rest.review) ({ review, answers, choices, ownText, picked, ai, messages } = rest);
+  beforeDemo = null;
+  if (calc) calculator.restore(calc);
+  if (review.length) renderReview();
+  renderSlots();
+  renderDemo();
+  updateSteps();
+}
+
+// Правка из «Моего проекта» идёт в те же ответы, что и на «Сверке».
+function setFacts(patch) {
+  if (!review.length) openManual(saved?.facts);
+  for (const [key, value] of Object.entries(patch)) {
+    ownText[key] = answers[key] = value;
+    delete picked[key];
+    if (value) choices[key] = "own";
+    else delete choices[key];
+  }
+  factsChanged();
+  renderReview();
+  updateSteps();
+  saveProject(currentFacts(), true);
+}
+
+function renderDemo() {
+  $("demo-bar").hidden = !isDemo();
+}
+
+// Всё, что уходит из демо, подписано как вымышленное.
+const demoLine = "Демопроект, данные вымышлены.";
+const marked = text => (isDemo() ? text + "\n\n" + demoLine : text);
+
+// Только для показа: одно нажатие вместо двенадцати. Спорные ответы автор всё равно выбирает сам.
+const agreedFields = () => review.filter(field => field.options.length && !(field.state === "conflict" && !complements(field)) && !answers[field.key]?.trim());
+function confirmAgreed() {
+  for (const field of agreedFields()) {
+    const index = Math.max(0, field.options.findIndex(option => option.combined));
+    choices[field.key] = index;
+    answers[field.key] = answerOf(field.options[index]);
+  }
+  factsChanged();
+  renderFields();
+  updateProgress();
+  $("fields").querySelector(".is-conflict input")?.focus();
 }
 
 /* Документы */
@@ -231,7 +336,7 @@ function renderSlots(focusSlot = null) {
       const date = el("input", { type: "date", value: doc.date ?? "", id: "date-" + index });
       date.addEventListener("change", () => { doc.date = date.value || null; resetReview(); });
       const remove = el("button", { type: "button", className: "text-btn" }, "Убрать");
-      remove.addEventListener("click", () => { slots[index] = {}; resetReview(); renderSlots(index); });
+      remove.addEventListener("click", () => { if (doc.example) leaveDemo(); else { slots[index] = {}; resetReview(); } renderSlots(index); });
       box.append(
         el("p", { className: "file-name" }, doc.name),
         el("p", { className: "slot-pages" }, plural(doc.pages.length, "страница", "страницы", "страниц")),
@@ -277,10 +382,13 @@ function renderSlots(focusSlot = null) {
     bar.replaceChildren();
   }
 
+  renderDemo();
   if (focusSlot !== null && $("file-" + focusSlot)) $("file-" + focusSlot).focus();
 }
 
 async function load(index, file) {
+  // Свой файл рядом с вымышленным смешал бы настоящие факты с демо.
+  leaveDemo();
   const slot = { loading: true };
   slots[index] = slot;
   resetReview();
@@ -311,10 +419,11 @@ function startReview() {
     $("start-message").textContent = "Загрузите хотя бы один документ или заполните факты вручную.";
     return;
   }
-  review = reviewDocuments(factFields, used.map(({ doc: { name, date, pages } }) => ({ name, date, pages })))
-    .map(field => ({ ...field, label: fieldTitles[field.key] ?? field.label }));
+  review = reviewDocuments(factFields, used.map(({ doc: { name, date, pages } }) => ({ name, date, pages })));
+  if (isDemo()) calculator.fillDemo(demoEconomy);
   renderReview();
   show("review");
+  growAll();
 }
 
 /* Сверка */
@@ -371,6 +480,8 @@ function grow(area) {
   area.style.height = area.scrollHeight + 2 + "px";
 }
 
+const growAll = () => { for (const area of $("fields").querySelectorAll(".own-input")) if (area.value) grow(area); };
+
 function pickButton(key, label) {
   const button = el("button", { type: "button", className: "btn-compact", id: "pick-" + key }, "Взять из документа");
   button.addEventListener("click", () => startPicking(key, label, button));
@@ -383,7 +494,7 @@ function renderField(field) {
   const draft = ai?.fields[key];
   const options = [...field.options, ...(draft ? [{ value: draft.value, sources: [draft.source], draft: true }] : [])];
   const own = el("textarea", { id: "own-" + key, className: "own-input", rows: 1, value: ownText[key] ?? "", autocomplete: "off" });
-  own.placeholder = "Вписать свой ответ";
+  own.placeholder = privateKeys.has(key) ? "Эту строку браузер не сохраняет" : "Вписать свой ответ";
   own.addEventListener("input", () => grow(own));
   const status = el("span", { className: "field-status" + (conflict ? " is-conflict" : "") }, statusOf(field));
 
@@ -476,13 +587,30 @@ function renderReview() {
 }
 
 function renderFields() {
-  $("fields").replaceChildren(...review.map(renderField));
+  const extra = review.filter(({ key }) => extraKeys.has(key));
+  const known = extra.filter(field => field.options.length || answers[field.key]?.trim() || ai?.fields[field.key]).length;
+  const more = el("details", { className: "more-fields", id: "more-fields", open: extrasOpen ?? known > 0 },
+    el("summary", {}, el("span", {}, "Ещё о проекте"), el("span", { className: "small", id: "more-count" })),
+    el("p", { className: "about" }, "Рынок, продукт, финансы и другое для презентации и заявок. Можно пропустить и вернуться позже."),
+    ...extra.map(renderField));
+  more.addEventListener("toggle", () => { extrasOpen = more.open; if (more.open) growAll(); });
+  const agreed = isDemo() ? agreedFields().length : 0;
+  const confirmAll = el("button", { type: "button", className: "btn-compact", id: "confirm-demo" }, "Подтвердить " + plural(agreed, "ответ", "ответа", "ответов") + " без расхождений");
+  confirmAll.addEventListener("click", confirmAgreed);
+  $("fields").replaceChildren(
+    ...(agreed ? [el("div", { className: "demo-confirm" }, el("p", { className: "small" }, "В демо можно подтвердить совпавшие ответы сразу. Где A и B расходятся, выберите сами."), confirmAll)] : []),
+    ...review.filter(({ key }) => !extraKeys.has(key)).map(renderField), more);
 }
 
 function updateProgress() {
-  const done = review.filter(({ key }) => answers[key]?.trim()).length;
-  $("progress-top").textContent = done === review.length ? "Все поля заполнены" : "Заполнено " + done + " из " + review.length;
-  $("progress").textContent = $("progress-top").textContent + (done === review.length ? "." : ". Пустое в лист не попадёт.");
+  const isDone = ({ key }) => answers[key]?.trim();
+  const main = review.filter(({ key }) => !extraKeys.has(key));
+  const done = main.filter(isDone).length;
+  const extra = review.filter(({ key }) => extraKeys.has(key));
+  const more = extra.filter(isDone).length;
+  $("progress-top").textContent = done === main.length ? "Главное заполнено" : "Главное: " + done + " из " + main.length;
+  $("progress").textContent = $("progress-top").textContent + (more ? ", дополнительно: " + more : "") + (done === main.length ? "." : ". Пустое в лист не попадёт.");
+  if ($("more-count")) $("more-count").textContent = "Заполнено " + more + " из " + extra.length;
   for (const { key } of review) {
     const clear = $("clear-" + key);
     if (clear) clear.hidden = !answers[key]?.trim() && !ownText[key];
@@ -605,7 +733,7 @@ async function runAi() {
       if (choice === "ai") { choices[key] = "own"; ownText[key] = answers[key]; }
     }
     renderFields();
-    for (const area of $("fields").querySelectorAll(".own-input")) if (area.value) grow(area);
+    growAll();
     updateProgress();
     const count = Object.keys(ai.fields).length;
     message = count
@@ -676,16 +804,23 @@ function stopPicking(place) {
 
 /* Программы */
 
+// Правки Офиса ложатся поверх исходного каталога. У демо своя база.
+const offices = { demo: createStore("demo"), work: createStore("work") };
+const office = () => offices[isDemo() ? "demo" : "work"];
+const catalogItems = () => mergeCatalog(opportunities, office().list("programs")).filter(item => !item.isArchived);
+
 const savedFacts = () => (review.length ? currentFacts() : saved?.facts) ?? {};
 
 function renderCatalog() {
   const facts = savedFacts();
   // Текст документов нужен, чтобы не советовать то, что в них уже есть.
   const rawText = review.length ? used.map(({ doc }) => doc.pages.join("\n")).join("\n") : "";
-  const { hasFacts, profile, items, allItems, gaps, nextSteps } = recommendOpportunities(facts, { rawText });
+  const { hasFacts, profile, items, allItems, gaps, nextSteps } = recommendOpportunities(facts, { rawText, known: project.known(), items: catalogItems() });
   const mode = hasFacts ? catalogMode ?? "mine" : "all";
-  const pool = mode === "mine" ? items : allItems;
-  const shown = pool.filter(item => goal === "all" || item.goals.includes(goal));
+  const pool = mode === "mine" ? items.filter(item => !item.isClosed) : allItems;
+  const shown = pool.filter(item => (goal === "all" || item.goals.includes(goal)) && matchesDates(item, dates));
+  if (order === "date") shown.sort(byNearest(Date.now()));
+  tracker.render();
 
   $("catalog-empty").hidden = hasFacts;
   $("catalog-profile").hidden = !hasFacts;
@@ -700,8 +835,10 @@ function renderCatalog() {
   for (const button of $("goals").children) button.setAttribute("aria-pressed", String(button.dataset.goal === goal));
   $("catalog-count").textContent = shown.length
     ? plural(shown.length, "программа", "программы", "программ") + (shown.length < allItems.length ? " из " + allItems.length : "")
-    : "Под эту задачу подходящих программ нет. Посмотрите режим «Все программы».";
-  $("programs-list").replaceChildren(...shown.map(renderProgram));
+    : dates !== "all" ? "С такими датами программ нет. Выберите «Любые даты»." : "Под эту задачу подходящих программ нет. Посмотрите режим «Все программы».";
+  // Перерисовка из-за статуса не закрывает раскрытые пояснения.
+  const opened = new Set([...$("programs-list").querySelectorAll("details[open]")].map(node => node.dataset.id));
+  $("programs-list").replaceChildren(...shown.map(item => renderProgram(item, facts, profile, hasFacts, opened.has(item.id))));
 
   const questions = ai?.questions ?? [];
   const tips = ai?.tips ?? [];
@@ -718,7 +855,7 @@ function renderCatalog() {
     adviceList(nextSteps));
   $("advice").hidden = $("checks").hidden && $("next-steps").hidden;
   $("catalog-note").textContent = "Если срок не указан, проверьте его на официальной странице. Каталог из " +
-    plural(allItems.length, "программы", "программ", "программ") + " обновляет сотрудник ОСП в одном файле.";
+    plural(allItems.length, "программы", "программ", "программ") + " обновляет сотрудник ОСП в кабинете МФТИ.";
 }
 
 function adviceList(items) {
@@ -730,23 +867,50 @@ function hypothesis(title, items) {
   return [el("h3", {}, title), el("p", { className: "small" }, "Гипотеза ИИ по вашим слайдам"), el("ul", {}, ...items.map(text => el("li", {}, text)))];
 }
 
-function renderProgram(item) {
+// Что нужно знать о проекте, чтобы черновик этой заявки не вышел пустым.
+const neededFor = {
+  "phystech-idea": ["name", "stage", "problem", "solution", "audience", "team", "ask"],
+  "student-startup": ["name", "stage", "problem", "solution", "market", "business", "team"]
+};
+
+function actionOf(item) {
   const action = item.applyFormId
     ? ["Открыть поля заявки", { view: "form", value: item.applyFormId }]
     : item.messageRecipient ? ["Собрать пост в чат", { view: "message", value: item.messageRecipient }] : null;
+  if (!action) return null;
+  const button = el("button", { type: "button", className: "btn-compact", "aria-label": action[0] + ": " + item.title }, action[0]);
+  button.addEventListener("click", () => openTarget(action[1]));
+  return button;
+}
+
+function explanation(item, facts, profile, isOpen) {
+  const { matched, check, missing, documents, benefits, next } = explainOpportunity(item, facts, profile, neededFor[item.applyFormId]);
+  const part = (title, lines) => lines.length ? [el("h3", {}, title), el("ul", {}, ...lines.map(line => el("li", {}, line)))] : [];
+  return el("details", { className: "why", "data-id": item.id, open: isOpen },
+    el("summary", {}, item.recommended ? "Почему подходит и что проверить" : "Что совпало и что проверить"),
+    ...part("Совпало с вашими фактами", matched),
+    ...part("Требования", (item.requirements ?? "").split("\n").filter(Boolean)),
+    ...part("Вопросы анкеты", item.questions ?? []),
+    ...part("Проверьте сами", check),
+    ...part("Не хватает в фактах", missing.length ? [missing.join(", ")] : []),
+    ...part("Документы", documents ?? ["В каталоге не указаны. Список смотрите на официальной странице."]),
+    ...part("Что получит проект", benefits),
+    ...part("Следующий шаг", [next]));
+}
+
+function renderProgram(item, facts, profile, hasFacts, isOpen) {
+  const action = actionOf(item);
   const foot = el("div", { className: "program-foot" },
-    el("p", { className: "program-when" + (item.dates ? "" : " is-unknown") }, item.dates ?? "Срок не указан"),
+    el("p", { className: "program-when" + (item.dates || item.deadline || item.isClosed ? "" : " is-unknown") }, item.dates || item.deadline || item.eventDate || item.isClosed || item.openFrom ? tracker.when(item) : "Срок не указан"),
     el("a", { href: item.url, target: "_blank", rel: "noopener", "aria-label": "Официальная страница: " + item.title }, "Официальная страница"));
-  if (action) {
-    const button = el("button", { type: "button", className: "btn-compact", "aria-label": action[0] + ": " + item.title }, action[0]);
-    button.addEventListener("click", () => openTarget(action[1]));
-    foot.append(button);
-  }
+  if (item.registrationUrl) foot.append(el("a", { href: item.registrationUrl, target: "_blank", rel: "noopener", "aria-label": "Регистрация: " + item.title }, "Регистрация"));
+  foot.append(tracker.select(item), ...(action ? [action] : []));
   return el("li", { className: "program" + (item.category === "osp" ? " is-osp" : "") },
     el("h2", {}, item.title),
     el("p", { className: "program-by" }, item.organizer + (item.organizer.includes(item.categoryLabel) ? "" : ", " + item.categoryLabel.toLowerCase())),
     el("p", { className: "program-summary" }, item.summary),
     el("p", { className: "program-reason" }, item.reason),
+    ...(hasFacts ? [explanation(item, facts, profile, isOpen)] : []),
     foot);
 }
 
@@ -778,6 +942,13 @@ function currentFacts() {
   return Object.fromEntries(buildDraft(review, answers).fields.map(({ key, value }) => [key, value]));
 }
 
+// Для документов: пустые ответы дополняются показателями и контактами из профиля, написанное автором не меняется.
+function fullFacts() {
+  const facts = currentFacts();
+  const profile = project.current();
+  return { ...withMetrics(facts, profile), contacts: facts.contacts || (profile?.contacts ?? "") };
+}
+
 function today() {
   const now = new Date();
   return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
@@ -785,7 +956,7 @@ function today() {
 
 const recipient = () => document.querySelector('input[name="recipient"]:checked').value;
 const sheetTheme = () => document.querySelector('input[name="sheet-theme"]:checked')?.value ?? "dark";
-const application = () => buildApplication(applications.find(form => form.id === $("form-select").value), currentFacts());
+const application = () => buildApplication(applications.find(form => form.id === $("form-select").value), fullFacts(), { economy });
 
 function applySheetTheme() {
   const theme = sheetTheme();
@@ -794,8 +965,8 @@ function applySheetTheme() {
 }
 
 function renderResult() {
-  const facts = currentFacts();
-  saveProject(facts);
+  saveProject(currentFacts());
+  const facts = fullFacts();
   applyPending();
   const { name, sections } = buildSheet(facts);
   const isEmpty = !name && sections.length === 0;
@@ -805,16 +976,19 @@ function renderResult() {
   renderMessage();
   renderApplication();
   renderOffice();
-  renderCounts(facts);
+  renderCounts(currentFacts());
   for (const id of ["sheet-message", "letter-message", "form-message", "office-message"]) $(id).textContent = "";
   $("copy-fallback").hidden = true;
 }
 
 // Лист для PDF и тот же лист на экране.
 function renderSheet() {
-  const facts = currentFacts();
+  const facts = fullFacts();
   const { name, sections } = buildSheet(facts);
   const checkedOn = checkedDate();
+  // Лист должен помещаться на одну страницу: длинный печатаем плотнее.
+  const lines = [...sections.map(({ value }) => value), ...(economy ?? [])].join("\n").split("\n").reduce((sum, line) => sum + Math.ceil(line.length / 75), 0);
+  $("sheet").classList.toggle("is-dense", lines + sections.length > 20);
   $("sheet").replaceChildren(
     el("header", { className: "paper-head" },
       el("div", { className: "paper-meta" }, el("span", {}, "Лист проекта"), el("span", {}, checkedOn)),
@@ -822,7 +996,7 @@ function renderSheet() {
     el("div", { className: "paper-body" },
       ...sections.map(section => el("section", { className: "part-" + section.key }, el("h3", {}, section.title), el("p", {}, section.value))),
       ...(economy ? [el("section", { className: "part-economy" }, el("h3", {}, economyTitle), el("p", {}, economy.join("\n")))] : [])),
-    el("footer", {}, ...(name ? [el("p", {}, "Название проекта: " + name)] : []), el("p", {}, "Факты проверены автором " + checkedOn))
+    el("footer", {}, ...(name ? [el("p", {}, "Название проекта: " + name)] : []), el("p", {}, isDemo() ? demoLine : "Факты проверены автором " + checkedOn))
   );
   renderBoard(facts, name, sections);
 }
@@ -863,32 +1037,50 @@ function goToEconomy() {
 
 /* Презентация */
 
-// Подписи из документа помогают разложить ответ по слайдам. У ручного текста подписей нет.
-function partsOf(key) {
-  const option = typeof choices[key] === "number" ? review.find(field => field.key === key).options[choices[key]] : null;
-  return option?.parts ?? (option ? [{ title: option.title, value: answerOf(option) }] : null);
-}
+const tracker = mountTracker($("tracker"), { el, isDemo, items: catalogItems, actionOf, onChange: () => renderCatalog() });
+
+const project = mountProfile($("project"), {
+  el, today, readableDate, isDemo, setFacts, facts: savedFacts,
+  // Второй аргумент: ответ, который нужно дописать на «Сверке».
+  go: (step, key) => {
+    if (step !== "documents" && !review.length && saved) openManual(saved.facts);
+    if (step === "review" && !review.length) { openManual(); }
+    go(step);
+    if (key) { if (extraKeys.has(key)) extrasOpen = true; $("own-" + key)?.focus(); }
+  },
+  onChange: () => { if (!$("draft").hidden) renderResult(); },
+  office, programs: catalogItems,
+  // Контакты передаются отдельной отметкой, поэтому в листе для Офиса их нет. Даты проверки тоже нет: иначе лист «менялся» бы каждый день.
+  papers: () => ({ sheet: sheetText({ ...withMetrics(savedFacts(), project.current()), contacts: "" }, "").replace(/\s*Факты проверены автором\s*$/u, ""), applications: tracker.lines() })
+});
+// Ответ сотрудника или правка каталога из соседней вкладки.
+for (const store of Object.values(offices)) store.subscribe(() => { if (!$("programs").hidden) renderCatalog(); if (!$("project").hidden && !document.querySelector("dialog[open]")) project.render(); });
 
 pitch = mountPitchEditor($("view-pitch"), {
-  source: () => ({ facts: currentFacts(), parts: { problem: partsOf("problem"), audience: partsOf("audience") }, economy, calc: economyNumbers }),
-  canStore: () => !used.some(({ doc }) => doc.example),
+  source: () => ({ facts: fullFacts(), economy, calc: economyNumbers, extra: isDemo() ? demoSlides : {} }),
+  canStore: () => !isDemo(),
   openEconomy: () => { showView("sheet"); goToEconomy(); }
 });
 
 function renderMessage() {
   const to = recipient();
   const area = $("letter");
-  area.value = messages[to] ?? buildMessage(currentFacts(), to, checkedDate());
+  area.value = messages[to] ?? buildMessage(fullFacts(), to, checkedDate());
   grow(area);
 }
 
 function renderApplication() {
+  const programs = opportunities.filter(item => item.applyFormId === $("form-select").value);
+  // Среди программ с этой формой первой берём ту, которая её принимает, а не консультацию.
+  const program = programs.find(item => item.category === "grant") ?? programs[0];
+  $("form-note").replaceChildren("Это черновик по вашим фактам, а не официальная форма. Состав полей и требования сверьте на сайте программы",
+    ...(program ? [": ", el("a", { className: "inline-link", href: program.url, target: "_blank", rel: "noopener" }, program.title)] : []), ".");
   $("form-fields").replaceChildren(...application().fields.map(({ label, value }) =>
     el("div", {}, el("dt", {}, label), el("dd", { className: value ? "" : "empty" }, value || "Допишите в самой заявке"))));
 }
 
 function renderOffice() {
-  const row = buildOfficeRow(currentFacts(), checkedDate());
+  const row = buildOfficeRow(fullFacts(), checkedDate());
   $("office-row").hidden = !row;
   $("share").disabled = !row;
   if (row) {
@@ -963,7 +1155,7 @@ function saveSheet() {
     return;
   }
   // Браузер предложит это имя для файла.
-  document.title = (buildSheet(currentFacts()).name.split("\n")[0] || "Проект") + ", " + checkedDate();
+  document.title = (isDemo() ? "Демо, " : "") + (buildSheet(fullFacts()).name.split("\n")[0] || "Проект") + ", " + checkedDate();
   window.print();
 }
 
@@ -991,6 +1183,7 @@ function go(step) {
   else {
     if (step === "draft") renderResult();
     if (step === "programs") mountCatalog("programs");
+    if (step === "project") project.open("overview");
     show(step);
     // Высоту сообщения можно измерить только на видимом экране.
     if (step === "draft") showView(view);
@@ -1010,8 +1203,10 @@ function startFromHome() {
 $("start").addEventListener("click", startFromHome);
 $("start-files").addEventListener("click", startFromHome);
 $("manual").addEventListener("click", () => {
+  leaveDemo();
   if (!review.length || used.length) openManual();
   show("review");
+  growAll();
   $("own-name").focus({ preventScroll: true });
 });
 $("open-saved").addEventListener("click", openSaved);
@@ -1032,28 +1227,28 @@ $("save-sheet").addEventListener("click", () => $("pdf-dialog").showModal());
 $("print-sheet").addEventListener("click", saveSheet);
 $("save-pitch").addEventListener("click", () => { showView("pitch"); window.scrollTo(0, 0); document.querySelector('[data-view="pitch"]').focus({ preventScroll: true }); });
 for (const button of document.querySelectorAll("[data-close]")) button.addEventListener("click", () => button.closest("dialog").close());
-calculator = mountCalculator($("economy-calc"), { own: true, onSummary: (lines, numbers = null) => { economy = lines; economyNumbers = numbers; if (review.length) renderSheet(); } });
+calculator = mountCalculator($("economy-calc"), { own: true, onSummary: (lines, numbers = null) => { economy = lines; economyNumbers = numbers; if (review.length) { renderSheet(); renderApplication(); } } });
 $("economy-toggle").addEventListener("click", goToEconomy);
 $("economy-example").addEventListener("click", () => calculator.fillExample());
 $("economy-clear").addEventListener("click", () => calculator.clear());
 $("economy-close").addEventListener("click", () => { openEconomy(false); $("economy-toggle").focus({ preventScroll: true }); $("economy").scrollIntoView({ block: "center" }); });
-$("copy-sheet").addEventListener("click", event => copyText(sheetText(currentFacts(), checkedDate()), event.currentTarget, $("sheet-message"), "Текст листа скопирован."));
-$("copy-letter").addEventListener("click", event => copyText($("letter").value, event.currentTarget, $("letter-message"), "Сообщение скопировано."));
-$("copy-form").addEventListener("click", event => copyText(application().text, event.currentTarget, $("form-message"), "Поля заявки скопированы."));
-$("copy-office").addEventListener("click", event => copyText(buildOfficeRow(currentFacts(), checkedDate()).text, event.currentTarget, $("office-message"), "Строка скопирована."));
+$("copy-sheet").addEventListener("click", event => copyText(marked(sheetText(fullFacts(), checkedDate())), event.currentTarget, $("sheet-message"), "Текст листа скопирован."));
+$("copy-letter").addEventListener("click", event => copyText(marked($("letter").value), event.currentTarget, $("letter-message"), "Сообщение скопировано."));
+$("copy-form").addEventListener("click", event => copyText(marked(application().text), event.currentTarget, $("form-message"), "Поля заявки скопированы."));
+$("copy-office").addEventListener("click", event => copyText(buildOfficeRow(fullFacts(), checkedDate()).text, event.currentTarget, $("office-message"), "Строка скопирована."));
 $("share").addEventListener("change", renderOffice);
 $("backdrop").addEventListener("click", closeSource);
 narrow.addEventListener("change", () => setSourceOpen(false));
 document.addEventListener("keydown", event => {
   if (event.key === "Escape" && $("source").classList.contains("open")) closeSource();
 });
-$("example").addEventListener("click", () => {
-  compareOpen = true;
-  exampleDocuments.forEach((doc, index) => { slots[index] = { doc: { ...doc, hasText: true, example: true } }; });
-  resetReview();
-  renderSlots();
-  startReview();
-});
+$("example").addEventListener("click", startDemo);
+$("leave-demo").addEventListener("click", () => { leaveDemo(); show("documents"); });
+$("open-office").addEventListener("click", () => { go("project"); project.open("office"); });
+// Настоящий проект открывает рабочую базу кабинета, демо и пустой браузер: демобазу.
+$("role-office").addEventListener("click", event => { event.currentTarget.href = "../office/index.html?base=" + (!isDemo() && (saved || project.hasAny()) ? "work" : "demo"); });
+$("filter-dates").addEventListener("change", event => { dates = event.target.value; renderCatalog(); });
+$("sort-programs").addEventListener("change", event => { order = event.target.value; renderCatalog(); });
 
 $("form-select").replaceChildren(...applications.map(form => el("option", { value: form.id }, form.title)));
 $("form-select").addEventListener("change", renderApplication);
@@ -1075,3 +1270,6 @@ showView(view);
 renderSaved();
 renderSlots();
 updateSteps();
+// Есть проект: начинаем с него, а не с загрузки файла.
+if (new URLSearchParams(location.search).has("demo")) { history.replaceState(null, "", location.pathname); resumeDemo(); }
+else if (saved) go("project");

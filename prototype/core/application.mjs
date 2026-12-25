@@ -34,8 +34,10 @@ function indexForm(form) {
   labels.strict = new Set();
   // «80 тыс. ₽» без слова «Выручка» теряет смысл, для таких подписей храним и вариант с подписью.
   labels.kept = new Set();
+  // Внутри «Финансовых показателей» строка «Выручка: …» часть ответа, а не новый вопрос.
+  labels.absorbs = new Map();
   const keys = new Set();
-  for (const { key, label, aliases = [], inlineOnly = [], keepLabel = [] } of form) {
+  for (const { key, label, aliases = [], inlineOnly = [], keepLabel = [], absorbs = [] } of form) {
     if (typeof key !== "string" || !key.trim() || keys.has(key)) {
       throw new TypeError("Каждому полю нужен уникальный ключ");
     }
@@ -49,6 +51,7 @@ function indexForm(form) {
       labels.set(normalized, key);
     }
     for (const title of keepLabel) labels.kept.add(labelKey(title));
+    labels.absorbs.set(key, new Set(absorbs.map(labelKey)));
     for (const title of inlineOnly) labels.strict.add(labelKey(title));
   }
   return labels;
@@ -57,11 +60,12 @@ function indexForm(form) {
 // Живые заголовки слайдов без двоеточия: «ИЩУ СЕЛЛЕРОВ ДЛЯ ПИЛОТА», «От 150 000 ₽ на следующий этап»,
 // «ЧТО Я СДЕЛАЛ С ОТБОРА 31.10», «За что платит селлер?».
 const naturalHeaders = [
-  { key: "ask", pattern: /^(?:кого\s+ищ(?:у|ем)\b|запрос\s+(?:на|к)\s+\S)/iu, includeSelf: false, capsOnly: false },
-  { key: "ask", pattern: /^ищ(?:у|ем)\s+\S/iu, includeSelf: false, capsOnly: true },
-  { key: "ask", pattern: /^(?:от\s+[\d\s]+(?:₽|р\.|руб|тыс|млн).*(?:этап|пилот|запуск|развити)|нужн[оаы]?\s+[\d\s]+(?:₽|р\.|руб|тыс|млн))/iu, includeSelf: true, capsOnly: false },
-  { key: "stage", pattern: /^(?:что\s+(?:я|мы)\s+сделал[иа]?\b|первые\s+результат|текущие\s+результат|что\s+уже\s+(?:проверен|работает|сделан))/iu, includeSelf: false, capsOnly: false },
-  { key: "audience", pattern: /^(?:за\s+что\s+платит\b|кто\s+(?:наш|ваш)?\s*клиент\b|первый\s+клиент\b)/iu, includeSelf: false, capsOnly: false }
+  { keys: ["ask"], pattern: /^(?:кого\s+ищ(?:у|ем)\b|запрос\s+(?:на|к)\s+\S)/iu, includeSelf: false, capsOnly: false },
+  { keys: ["ask"], pattern: /^ищ(?:у|ем)\s+\S/iu, includeSelf: false, capsOnly: true },
+  { keys: ["ask"], pattern: /^(?:от\s+[\d\s]+(?:₽|р\.|руб|тыс|млн).*(?:этап|пилот|запуск|развити)|нужн[оаы]?\s+[\d\s]+(?:₽|р\.|руб|тыс|млн))/iu, includeSelf: true, capsOnly: false },
+  { keys: ["results", "stage"], pattern: /^(?:что\s+(?:я|мы)\s+сделал[иа]?\b|первые\s+результат|текущие\s+результат|что\s+уже\s+(?:проверен|работает|сделан))/iu, includeSelf: false, capsOnly: false },
+  { keys: ["business", "audience"], pattern: /^за\s+что\s+платит\b/iu, includeSelf: false, capsOnly: false },
+  { keys: ["audience"], pattern: /^(?:кто\s+(?:наш|ваш)?\s*клиент\b|первый\s+клиент\b)/iu, includeSelf: false, capsOnly: false }
 ];
 
 function matchNaturalHeader(line, labels, byField) {
@@ -70,9 +74,10 @@ function matchNaturalHeader(line, labels, byField) {
   const title = labelText(raw);
   if (!title) return null;
   const isAllCaps = raw === raw.toUpperCase() && /\p{Lu}/u.test(raw);
-  for (const { key, pattern, includeSelf, capsOnly } of naturalHeaders) {
+  for (const { keys, pattern, includeSelf, capsOnly } of naturalHeaders) {
     if (capsOnly && !isAllCaps) continue;
-    if (byField.has(key) && pattern.test(title)) {
+    const key = keys.find(name => byField.has(name));
+    if (key && pattern.test(title)) {
       return { key, title, includeSelf };
     }
   }
@@ -128,8 +133,19 @@ export function joinLines(parts) {
   return parts.reduce((text, part) => text + (continues(part) ? " " : "\n") + part);
 }
 
+// «Проблема и решение» одним блоком: делим только там, где автор сам начал рассказ о решении. Обе части дословные.
+const sharedTitles = new Set(["проблема и решение", "боль клиента и решение"]);
+const solutionStart = /^(?:решение|наш[еа]?\s|мы\s|сервис|приложение|платформа|продукт)/iu;
+
+function splitShared(byField, title, lines) {
+  if (!byField.has("solution") || !sharedTitles.has(labelKey(title))) return 0;
+  const at = lines.findIndex((line, index) => index > 0 && solutionStart.test(line.trim()));
+  return Math.max(0, at);
+}
+
 function recordMatch(byField, labels, key, title, value, source, lineNumber, endLine = lineNumber, truncated = false) {
-  const trimmed = value.replace(/[^\S\n]+/gu, " ").trim();
+  // Ячейки таблицы разделяем чертой, иначе строка сравнения слипнется.
+  const trimmed = value.replace(/ *\t+ */gu, " | ").replace(/[^\S\n]+/gu, " ").trim();
   const normalized = clean(trimmed);
   const { numbers, captions, ...document } = source;
   if (!normalized || captions?.has(runningKey(normalized))) return;
@@ -219,7 +235,8 @@ function collectPage(lines, labels, byField, source) {
     let start = i + 1;
     // Допускаем максимум одну пустую строку между заголовком и значением (как в PDF-анкетах).
     if (start < lines.length && !lines[start].trim()) start += 1;
-    const nextMissing = start >= lines.length || !lines[start].trim() || isKnownHeader(lines[start], labels, byField, source.page);
+    const absorbs = line => labels.absorbs.get(headerKey).has(labelKey(matchInlineHeader(line, labels)?.title ?? ""));
+    const nextMissing = start >= lines.length || !lines[start].trim() || (!absorbs(lines[start]) && isKnownHeader(lines[start], labels, byField, source.page));
     if (nextMissing) {
       if (natural?.includeSelf) {
         recordMatch(byField, labels, headerKey, natural.title, clean(line), source, i + 1, i + 1);
@@ -242,7 +259,7 @@ function collectPage(lines, labels, byField, source) {
     // Ответ идёт до пустой строки, следующего вопроса или конца страницы.
     while (end + 1 < lines.length) {
       const next = lines[end + 1].trim();
-      if (!next || isKnownHeader(next, labels, byField, source.page) || /[:：?]$/u.test(next)) break;
+      if (!next || (!absorbs(next) && isKnownHeader(next, labels, byField, source.page)) || /[:：?]$/u.test(next)) break;
       if (numbered && /^\d+[.)]\s/u.test(next)) break;
       const addsLine = !continues(next);
       if ((addsLine && logicalLines === MAX_LINES) || parts.length >= MAX_LINES * 2) {
@@ -255,7 +272,12 @@ function collectPage(lines, labels, byField, source) {
     }
 
     const startLine = natural?.includeSelf ? i + 1 : start + 1;
-    recordMatch(byField, labels, headerKey, natural ? natural.title : labelText(line), joinLines(parts), source, startLine, end + 1, truncated);
+    const title = natural ? natural.title : labelText(line);
+    const at = splitShared(byField, title, parts);
+    if (at) {
+      recordMatch(byField, labels, headerKey, title, joinLines(parts.slice(0, at)), source, startLine, startLine + at - 1);
+      recordMatch(byField, labels, "solution", title, joinLines(parts.slice(at)), source, startLine + at, end + 1, truncated);
+    } else recordMatch(byField, labels, headerKey, title, joinLines(parts), source, startLine, end + 1, truncated);
     i = end;
   }
 }

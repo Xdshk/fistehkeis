@@ -1,11 +1,12 @@
 // Презентация из подтверждённых фактов. Что и где стоит на слайдах, описано в pitch-templates/.
 // Файл собирается в браузере. На слайды попадает только то, что подтвердил или вписал автор.
-import { sheetIntro } from "./outputs.mjs?v=20261225n";
-import { sameTitle } from "./application.mjs?v=20261225n";
-import { zip, escapeXml, relations, XML_HEAD } from "./zip.mjs?v=20261225n";
-import { chartXml, chartWorkbook } from "./chart.mjs?v=20261225n";
-import { buildScene } from "./scene.mjs?v=20261225n";
-import { richRuns, splitBullet, plain } from "./text-fit.mjs?v=20261225n";
+import { sheetIntro } from "./outputs.mjs?v=20261225o";
+import { autoBlock } from "./auto-block.mjs?v=20261225o";
+import { sameTitle } from "./application.mjs?v=20261225o";
+import { zip, escapeXml, relations, XML_HEAD } from "./zip.mjs?v=20261225o";
+import { chartXml, chartWorkbook } from "./chart.mjs?v=20261225o";
+import { buildScene } from "./scene.mjs?v=20261225o";
+import { richRuns, splitBullet, plain } from "./text-fit.mjs?v=20261225o";
 
 const titled = (title, text) => title + ":" + (text.includes("\n") ? "\n" : " ") + text;
 
@@ -16,60 +17,43 @@ export function withoutName(facts) {
     key === "name" || !name ? (text ?? "").trim() : (text ?? "").split("\n").filter(line => !sameTitle(line, name)).join("\n").trim()]));
 }
 
-// Куда относится кусок ответа, решает подпись, под которой он стоял в документе.
-const places = {
-  problem: [
-    ["solution", /^(?:решение|наше решение|итоговое решение|наш продукт|что мы делаем|как мы решаем|ценностное)/u],
-    ["product", /^(?:описание продукта|о продукте|продукт и решение|как это работает|как работает продукт)/u]
-  ],
-  audience: [
-    ["market", /рын/u],
-    ["business", /^(?:бизнес-модель|монетизация|за что платит)/u]
-  ]
-};
-
 /**
- * facts: подтверждённые поля. parts: { problem, audience } — [{ title, value }] тех же ответов с подписями из документа.
- * economy: строки краткого итога, если автор добавил расчёт.
- * Возвращает { ключ поля: { text, note } }. note объясняет, чего не хватает. Остальные поля шаблонов пустые.
+ * facts: подтверждённые поля. economy: строки краткого итога, если автор добавил расчёт.
+ * Возвращает { ключ поля: { text, note, block, rest } }. text: ответ целиком. block: тот же ответ карточками, таблицей или графиком,
+ * rest: что рядом с блоком остаётся текстом. note объясняет, чего не хватает. Поля, которых здесь нет, у автора пустые.
  */
-export function draftPitch(source, { parts = {}, economy = null } = {}) {
+export function draftPitch(source, { economy = null } = {}) {
   const facts = withoutName(source);
   const value = key => facts[key] ?? "";
-  const found = { problem: [], solution: [], product: [], audience: [], market: [], business: [] };
-  for (const key of ["problem", "audience"]) {
-    if (!value(key)) continue;
-    const list = parts[key]?.length ? parts[key] : [{ title: "", value: value(key) }];
-    for (const { title = "", value: text } of list) {
-      const place = places[key].find(([, pattern]) => pattern.test(title ?? ""))?.[0] ?? key;
-      const cleaned = withoutName({ name: facts.name, text }).text;
-      if (cleaned) found[place].push(cleaned);
-    }
-  }
-  const join = key => found[key].join("\n");
-  const problem = join("problem");
-  const audience = join("audience");
-  // Общее поле «Проблема и решение» не делим сами: угадать границу нельзя.
-  const isShared = problem && !found.solution.length;
-  const plain = text => ({ text, note: "" });
+  // main становится блоком, tail: [подпись, ответ] идут под ним строками.
+  const slide = (main, tail = [], { note = "", ...options } = {}) => {
+    const rest = tail.filter(([, text]) => text).map(([title, text]) => (title ? titled(title, text) : text));
+    const auto = main ? autoBlock(main, options) : null;
+    return { text: [main, ...rest].filter(Boolean).join("\n"), note, block: auto?.block ?? null, rest: auto ? [auto.rest, ...rest].filter(Boolean).join("\n") : "" };
+  };
+  const { problem, solution, audience } = Object.fromEntries(["problem", "solution", "audience"].map(key => [key, value(key)]));
 
   return {
-    name: plain(value("name")),
-    about: plain(sheetIntro(facts).intro),
+    name: slide(value("name")),
+    about: { ...slide(value("about") || sheetIntro({ problem: solution || problem }).intro), block: null },
     problem: {
       // Подпись «Для кого» стоит последней: при повторной загрузке файла она не отрывает текст от заголовка.
-      text: [problem, audience && titled("Для кого", audience)].filter(Boolean).join("\n"),
-      note: !problem && audience ? "Есть только аудитория. Допишите саму проблему." : "",
+      ...slide(problem, [["Для кого", audience]], { note: !problem && audience ? "Есть только аудитория. Допишите саму проблему." : "" }),
       thin: !problem
     },
-    solution: { text: join("solution"), note: isShared ? "В листе проблема и решение записаны вместе и стоят в «Проблеме» шаблона «Физтех.Идея». Впишите сюда часть о решении." : "" },
-    product: plain(join("product")),
-    market: plain(join("market")),
-    business: plain(join("business")),
-    finance: { text: (economy ?? []).join("\n"), note: economy ? "" : "Можно вписать вручную или добавить расчёт на вкладке «Лист»: «Рассчитать экономику»." },
-    roadmap: plain(value("ask")),
-    team: plain(value("team")),
-    progress: plain(value("stage"))
+    solution: slide(solution, [], { note: problem && !solution ? "Решение на «Сверке» пустое. Если оно записано вместе с проблемой, перенесите его в поле «Решение»." : "" }),
+    product: slide(value("product")),
+    technology: slide(value("technology")),
+    market: slide(value("market"), [], { accent: 2 }),
+    business: slide(value("business"), [["Каналы привлечения", value("channels")]], { accent: 0 }),
+    competitors: slide(value("competitors"), [["Преимущества", value("advantages")]]),
+    finance: slide(value("finance"), [["", (economy ?? []).join("\n")]], { chart: true, note: economy ? "" : "Можно вписать вручную или добавить расчёт на вкладке «Лист»: «Рассчитать экономику»." }),
+    roadmap: slide(value("roadmap"), [["Запрос", value("ask")]], { accent: 0 }),
+    team: slide(value("team")),
+    // Имена для титула берём, только если команда записана ровно: «Имя — роль».
+    authors: { ...slide((autoBlock(value("team"))?.block.cards?.items ?? []).map(item => item.value).join("\n")), block: null },
+    progress: slide(value("results"), [["Стадия", value("stage")]], { accent: 0 }),
+    contacts: { ...slide(value("contacts")), block: null }
   };
 }
 

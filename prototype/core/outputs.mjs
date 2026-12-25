@@ -1,22 +1,43 @@
 // Результат шага 3. Факты вставляются дословно, от нас только подписи и связки.
-// facts: { name, problem, audience, stage, team, ask }, пустое поле означает «неизвестно».
+// facts: ответы по ключам из forms.mjs, пустое поле означает «неизвестно».
 
 // Эти подписи сервис узнаёт сам, поэтому сохранённый лист читается при следующем обновлении.
+// extra: в лист на одну страницу не выводим, но в тексте листа ответ остаётся.
 const sections = [
-  ["problem", "Проблема и решение"],
+  ["about", "Краткое описание", "extra"],
+  ["problem", "Проблема"],
+  ["solution", "Решение"],
   ["audience", "Для кого"],
-  ["stage", "Стадия и результат"],
+  ["stage", "Стадия"],
+  ["results", "Подтверждённые результаты"],
+  ["product", "Продукт", "extra"],
+  ["technology", "Технология", "extra"],
+  ["market", "Рынок", "extra"],
+  ["competitors", "Конкуренты", "extra"],
+  ["advantages", "Преимущества перед конкурентами", "extra"],
+  ["business", "Бизнес-модель"],
+  ["channels", "Каналы привлечения", "extra"],
+  ["finance", "Финансовые показатели", "extra"],
+  ["roadmap", "Дорожная карта", "extra"],
   ["team", "Команда"],
-  ["ask", "Запрос и следующий шаг"]
+  ["ask", "Запрос и следующий шаг"],
+  ["contacts", "Контакты"]
 ];
 
 const value = (facts, key) => (facts[key] ?? "").trim();
 const oneLine = text => text.trim().replace(/([.;,!?:])?\s*\n\s*/gu, (_, sign) => (sign ?? ";") + " ").replace(/\s+/gu, " ");
 
-export function buildSheet(facts) {
+// Несколько ответов в одном поле: если их больше одного, каждый со своей подписью.
+function joined(facts, parts) {
+  const filled = parts.map(([key, title]) => [title, value(facts, key)]).filter(([, text]) => text);
+  if (filled.length < 2) return filled[0]?.[1] ?? "";
+  return filled.map(([title, text]) => (title ? title + ":" + (text.includes("\n") ? "\n" : " ") : "") + text).join("\n");
+}
+
+export function buildSheet(facts, { full = false } = {}) {
   return {
     name: value(facts, "name"),
-    sections: sections
+    sections: sections.filter(([, , extra]) => full || !extra)
       .map(([key, title]) => ({ key, title, value: value(facts, key) }))
       .filter(section => section.value)
   };
@@ -27,6 +48,8 @@ export function buildSheet(facts) {
 const INTRO_LIMIT = 160;
 
 export function sheetIntro(facts) {
+  const about = value(facts, "about");
+  if (about && about.length <= INTRO_LIMIT) return { intro: about, complete: false };
   const problem = value(facts, "problem");
   if (problem.length <= INTRO_LIMIT) return { intro: problem, complete: true };
   const first = problem.split("\n")[0].match(/^.+?[.!?](?=\s|$)|^.+$/u)?.[0].trim() ?? "";
@@ -34,7 +57,7 @@ export function sheetIntro(facts) {
 }
 
 export function sheetText(facts, checkedOn) {
-  const { name, sections: filled } = buildSheet(facts);
+  const { name, sections: filled } = buildSheet(facts, { full: true });
   return [
     name && "Название проекта: " + oneLine(name),
     ...filled.map(section => section.title + "\n" + section.value),
@@ -43,18 +66,19 @@ export function sheetText(facts, checkedOn) {
 }
 
 // Клиенту важны задача и результат, инвестору ещё рынок и команда, чату — суть и запрос на тесты или поиск в команду.
+const proof = ["stage", "results"];
 const messageOrder = {
-  client: [["problem", ""], ["stage", "Что уже есть"], ["ask", "Следующий шаг"]],
-  investor: [["problem", ""], ["audience", "Для кого"], ["stage", "Что уже есть"], ["team", "Команда"], ["ask", "Запрос"]],
-  community: [["problem", "Что делаем"], ["audience", "Для кого"], ["stage", "Что уже готово"], ["ask", "Кого ищу на тест / в команду"]],
-  teammate: [["problem", "О проекте"], ["stage", "Что уже сделано"], ["team", "Кто уже в команде"], ["ask", "Кого ищу в команду"]]
+  client: [["problem", ""], ["solution", "Как решаем"], [proof, "Что уже есть"], ["ask", "Следующий шаг"]],
+  investor: [["problem", ""], ["solution", "Как решаем"], ["audience", "Для кого"], [proof, "Что уже есть"], ["business", "Бизнес-модель"], ["team", "Команда"], ["ask", "Запрос"]],
+  community: [["problem", "Какую проблему решаем"], ["solution", "Что делаем"], ["audience", "Для кого"], [proof, "Что уже готово"], ["ask", "Кого ищу на тест / в команду"]],
+  teammate: [["problem", "Какую проблему решаем"], ["solution", "Что делаем"], [proof, "Что уже сделано"], ["team", "Кто уже в команде"], ["ask", "Кого ищу в команду"]]
 };
 
 export function buildMessage(facts, recipient, checkedOn) {
   const order = messageOrder[recipient];
   if (!order) throw new RangeError("Неизвестный получатель: " + recipient);
   const parts = order.flatMap(([key, title]) => {
-    const text = value(facts, key);
+    const text = joined(facts, [key].flat().map(name => [name, ""]));
     if (!text) return [];
     if (!title) return [text];
     return [title + ":" + (text.includes("\n") ? "\n" : " ") + text];
@@ -69,18 +93,27 @@ export function buildMessage(facts, recipient, checkedOn) {
   return [opening, ...parts, "Данные на " + checkedOn + "."].join("\n\n");
 }
 
-// Поля заявок, которые называются иначе, но спрашивают о том же.
-const sameFact = { goal: "ask", annotation: "problem", market: "audience" };
+// Из каких ответов складывается поле заявки. Подписи появляются, только если ответов несколько.
+const sources = {
+  problem: [["problem", "Проблема"], ["solution", "Решение"]],
+  stage: [["stage", ""], ["results", "Результаты"]],
+  goal: [["ask", ""]],
+  annotation: [["about", ""], ["problem", "Проблема"], ["solution", "Решение"]],
+  market: [["audience", "Клиенты"], ["market", "Рынок"], ["competitors", "Конкуренты"], ["advantages", "Преимущества"]],
+  commercialization: [["business", "Бизнес-модель"], ["channels", "Каналы привлечения"], ["finance", "Финансовые показатели"], ["economy", "Прогноз за месяц"]]
+};
 
-export function buildApplication(form, facts) {
-  const fields = form.fields.map(({ key, label }) => ({ key, label, value: value(facts, sameFact[key] ?? key) }));
+/** economy: строки расчёта, если автор добавил его кнопкой. */
+export function buildApplication(form, facts, { economy = null } = {}) {
+  const all = { ...facts, economy: (economy ?? []).join("\n") };
+  const fields = form.fields.map(({ key, label }) => ({ key, label, value: joined(all, sources[key] ?? [[key, ""]]) }));
   const text = fields.map(({ label, value: answer }) => label + (answer ? ": " + answer : ":")).join("\n");
   return { fields, text };
 }
 
 // Одна строка для Офиса. Без стадии обновлять нечего.
 export function buildOfficeRow(facts, date) {
-  const stage = oneLine(value(facts, "stage"));
+  const stage = oneLine(value(facts, "stage") || value(facts, "results"));
   if (!stage) return null;
   const cells = [oneLine(value(facts, "name")), stage, oneLine(value(facts, "ask")), date];
   // Табуляция раскладывает строку по ячейкам Excel. Знак в начале не должен стать формулой.
@@ -90,9 +123,22 @@ export function buildOfficeRow(facts, date) {
 
 // Страница, с которой удобнее искать ответ руками. Это подсказка места, ответ она не заполняет.
 const signals = {
-  problem: /проблем|боль|теря|сложно|вручную|решени|уходит|трат[ия]т|наугад/giu,
-  audience: /кому|для кого|клиент|аудитори|сегмент|рынок|рынк|покупател|селлер|подписк|монетизац|\bsam\b|\btam\b/giu,
-  stage: /платят|платящ|пилот|выручк|продаж|прототип|mvp|результат|проверен|регистрац|аккаунт|сделан|₽|руб/giu,
+  about: /помога|сервис|платформ|приложени|проект/giu,
+  problem: /проблем|боль|теря|сложно|вручную|уходит|трат[ия]т|наугад/giu,
+  solution: /решени|помога|вместо|автоматич|сервис|быстрее/giu,
+  audience: /кому|для кого|клиент|аудитори|сегмент|покупател|селлер/giu,
+  stage: /прототип|mvp|пилот|стади|этап|запущен|иде[яи]|продаж/giu,
+  results: /платят|платящ|пилот|выручк|продаж|результат|проверен|регистрац|аккаунт|сделан|интервью|₽|руб/giu,
+  product: /продукт|функци|экран|кабинет|приложени|как работает/giu,
+  technology: /технолог|алгоритм|модел|точност|патент|api|данны/giu,
+  market: /рынок|рынк|\btam\b|\bsam\b|\bsom\b|млрд|рост/giu,
+  competitors: /конкурент|аналог|excel|сравнени/giu,
+  advantages: /преимуществ|лучше|отлич|быстрее|дешевле/giu,
+  business: /подписк|тариф|монетизац|комисси|платит|цена/giu,
+  channels: /канал|реклам|привлеч|рассылк|выставк|партн[её]р/giu,
+  finance: /выручк|прибыл|расход|маржин|cac|ltv|окупаем/giu,
+  roadmap: /дорожн|план|квартал|январ|феврал|март|апрел|202[67]/giu,
+  contacts: /контакт|@|телеграм|telegram|почт|телефон/giu,
   team: /команд|основател|разработчик|кто мы|кто делает|сооснов|опыт/giu,
   ask: /ищем|ищу|нужн|запрос|инвестици|раунд|предлага|дальше|этап|бюджет/giu
 };

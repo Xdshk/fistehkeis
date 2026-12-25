@@ -3,7 +3,7 @@
 
 export const DEFAULT_AI_PROXY = "";
 const STORAGE_KEY = "odna-zayavka:ai-proxy";
-const FIELD_KEYS = ["name", "problem", "audience", "stage", "team", "ask"];
+const FIELD_KEYS = ["name", "about", "problem", "solution", "audience", "product", "technology", "market", "competitors", "advantages", "business", "channels", "finance", "stage", "results", "team", "roadmap", "ask"];
 
 export function isValidProxyUrl(value) {
   if (typeof value !== "string" || !value.trim()) return false;

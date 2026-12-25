@@ -364,7 +364,8 @@ const pilotPattern = /пилот|регистрац|аккаунт|пользо�
 const mvpPattern = /\bmvp\b|прототип|рабоч\p{L}*\s+продукт|работающ\p{L}*\s+продукт|бета|демо|сайт|бот|приложен|сервис|сборщик/iu;
 
 export function detectProfile(facts = {}) {
-  const stageText = String(facts.stage ?? "").trim();
+  // Стадию подтверждают и сами слова автора, и его результаты.
+  const stageText = [facts.stage, facts.results].map(text => String(text ?? "").trim()).filter(Boolean).join("\n");
   const fullText = Object.values(facts).map(v => String(v ?? "")).join("\n");
 
   const explicitlyNoSales = noSalesPattern.test(stageText);
@@ -428,7 +429,7 @@ export function diagnoseGaps(facts = {}, profile = detectProfile(facts)) {
   const val = key => String(facts[key] ?? "").trim();
   const problem = val("problem");
   const audience = val("audience");
-  const stage = val("stage");
+  const stage = [val("stage"), val("results")].filter(Boolean).join("\n");
   const team = val("team");
   const ask = val("ask");
 
@@ -491,7 +492,7 @@ export function diagnoseGaps(facts = {}, profile = detectProfile(facts)) {
   if (!problem) {
     gaps.push({
       field: "problem",
-      title: "Не заполнена проблема и решение",
+      title: "Не заполнена проблема",
       detail: "Сформулируйте в 2–3 предложениях, какую задачу клиент решает сейчас дорого или долго и что меняет ваш продукт."
     });
   }
@@ -586,11 +587,68 @@ export function buildNextSteps(facts = {}, profile = detectProfile(facts), rawTe
   return (byStage[profile.stage] ?? byStage.idea).filter(Boolean).slice(0, 4);
 }
 
-export function recommendOpportunities(facts = {}, { rawText = "", now = Date.now() } = {}) {
-  const hasFacts = Object.values(facts).some(value => String(value ?? "").trim());
-  const profile = detectProfile(facts);
+// Требования, которые прямо видны в описании программы. Остальное честно отправляем проверять на официальную страницу.
+const hints = [
+  [/студент|аспирант/iu, "Участник учится: студент или аспирант", facts => (/студент|аспирант|бакалавр|магистр|учусь/iu.test(facts) ? "В ваших фактах учёба упомянута, проверьте, подходит ли вуз и форма." : "В ваших фактах об учёбе ничего нет.")],
+  [/(\d+)[–-](\d+)\s+лет/iu, "Возраст", () => "Возраст в фактах не хранится, сверьте сами."],
+  [/из\s+\d+-\d+\s+человек/iu, "Размер команды", () => "Сверьте с числом людей в вашей команде."],
+  [/18\+/u, "Участие с 18 лет", () => "Возраст в фактах не хранится, сверьте сами."],
+  [/компани/iu, "Может понадобиться юрлицо", facts => (/\bооо\b|\bип\b|юрлиц|самозанят/iu.test(facts) ? "Статус в ваших фактах есть, сверьте его с условиями." : "О статусе (самозанятый, ИП, ООО) в ваших фактах ничего нет.")],
+  [/участник\p{L}*\s+проекта|резидент/iu, "Может понадобиться статус участника или резидента", () => "Уточните, выдаётся ли он до подачи."],
+  [/москв|кластер «ломоносов»|физтех\.клуб|очн/iu, "Очное участие", () => "Город проекта в фактах не хранится: проверьте, сможете ли приехать."],
+  [/петербург/iu, "Финал в Санкт-Петербурге", () => "Заложите дорогу."]
+];
+const factTitles = { name: "название", problem: "проблема", solution: "решение", audience: "для кого", stage: "стадия", results: "результаты", team: "команда", ask: "запрос", market: "рынок", business: "бизнес-модель" };
 
-  const active = opportunities.filter(item => !item.expiresAt || now < Date.parse(item.expiresAt));
+/**
+ * Почему программа попала в подборку: только совпадения по словам каталога и фактам автора, без процентов.
+ * needed: ключи фактов, которые понадобятся для заявки. Поля каталога requirements, documents, benefits (списки строк) показываем как есть, когда они появятся.
+ */
+export function explainOpportunity(item, facts, profile, needed = ["name", "problem", "solution", "stage", "team"]) {
+  const text = Object.values(facts).join("\n");
+  const about = item.title + ". " + item.summary;
+  const hasStage = Boolean(profile.isStageKnown || String(facts.stage ?? "").trim() || String(facts.results ?? "").trim());
+  const matched = [];
+  const check = [];
+  if (!hasStage) check.push("Стадия в фактах не указана, поэтому подбор приблизительный.");
+  else if (item.stages.includes(profile.stage)) matched.push("Стадия: " + stageLabels[profile.stage]);
+  else check.push("Программа для другой стадии: " + item.stages.map(key => stageLabels[key]).join(", ") + ".");
+  const domains = item.domains.filter(key => key !== "all" && profile.domains.includes(key));
+  if (domains.length) matched.push("Направление: " + domains.map(key => domainLabels[key]).join(", "));
+  else if (item.domains.includes("all")) matched.push("Направление: берут любые проекты");
+  else check.push("Направление программы: " + item.domains.map(key => domainLabels[key]).join(", ") + ". В ваших фактах совпадения не нашлось.");
+  // Цель считаем совпавшей, только если автор сам её назвал в запросе.
+  const goals = String(facts.ask ?? "").trim() ? item.goals.filter(key => profile.goals.includes(key)) : [];
+  if (goals.length) matched.push("Ваша задача: " + goals.map(key => goalLabels[key].toLowerCase()).join(", "));
+  else if (!String(facts.ask ?? "").trim()) check.push("Запрос не заполнен: неизвестно, что вам нужно сейчас.");
+  if (/работающ\p{L}*\s+mvp|прототип/iu.test(about) && profile.stage === "idea") check.push("Нужен работающий прототип, а в фактах его нет.");
+  if (Array.isArray(item.requirements)) check.push(...item.requirements);
+  else {
+    for (const [pattern, title, answer] of hints) if (pattern.test(about)) check.push(title + ". " + answer(text));
+    check.push("Полные требования в каталоге не записаны. Сверьте их на официальной странице.");
+  }
+  const missing = needed.filter(key => !String(facts[key] ?? "").trim()).map(key => factTitles[key] ?? key);
+  return {
+    matched, check, missing,
+    documents: Array.isArray(item.documents) ? item.documents : null,
+    benefits: Array.isArray(item.benefits) ? item.benefits : [item.summary],
+    next: missing.length ? "Допишите на «Сверке»: " + missing.join(", ") + "."
+      : item.applyFormId ? "Откройте поля заявки, проверьте черновик и перенесите его в форму на сайте программы."
+        : item.messageRecipient ? "Соберите пост, поправьте под себя и отправьте в чат."
+          : "Откройте официальную страницу и проверьте срок и условия."
+  };
+}
+
+export function recommendOpportunities(facts = {}, { rawText = "", now = Date.now(), known = {}, items: catalog = opportunities } = {}) {
+  const hasFacts = Object.values(facts).some(value => String(value ?? "").trim());
+  // known: стадия и темы, которые автор выбрал в профиле. Они важнее догадок по тексту.
+  const found = detectProfile(facts);
+  const domains = [...new Set([...(known.domains ?? []), ...found.domains])];
+  const stage = known.stage ?? found.stage;
+  const profile = { ...found, stage, stageLabel: stageLabels[stage], domains, domainLabels: domains.map(key => domainLabels[key]), isStageKnown: Boolean(known.stage),
+    ...(known.goals?.length ? { goals: known.goals, goalLabels: known.goals.map(key => goalLabels[key]) } : {}) };
+
+  const active = catalog.filter(item => !item.expiresAt || now < Date.parse(item.expiresAt));
   const evaluated = active.map(item => {
     const specificDomains = item.domains.filter(domain => domain !== "all");
     const matchedDomains = specificDomains.filter(domain => profile.domains.includes(domain));

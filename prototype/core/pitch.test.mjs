@@ -6,9 +6,11 @@ import { draftPitch, buildPitch, withoutName } from "./pitch.mjs";
 import { buildScene, startCards, startTable } from "./scene.mjs";
 import { plain, richRuns, joinRuns, BOLD, ACCENT } from "./text-fit.mjs";
 import { pitchTemplates } from "./pitch-templates/index.mjs";
-import { emptyChart, parseNumber, readChart, chartXml, labelSide } from "./chart.mjs";
+import { autoBlock } from "./auto-block.mjs";
+import { emptyChart, parseNumber, parseTable, chartWorkbook, readChart, chartXml, labelSide } from "./chart.mjs";
 import { readDocument } from "../ui/extract.mjs";
 import { economySummary, whyNotOwn } from "../ui/economy-form.mjs";
+import { calculate, calculateScenarios } from "../ui/economy.mjs";
 
 const facts = {
   name: "СменаПлан", problem: "Расписание ведут вручную\nСобираем смены за 5 минут", audience: "Сети кофеен",
@@ -33,16 +35,16 @@ test("Слайды заполняются только подтверждённ�
   assert.deepEqual(Object.keys(draft).filter(key => !keys.has(key)), []);
 });
 
-test("Подписи документа раскладывают ответ по слайдам, расчёт попадает только явно", () => {
+test("Каждый заголовок документа попадает на свой слайд, расчёт только явно", () => {
   const pages = ["Проблема\nДолго", "Решение\nБыстро", "Рынок\n10 тыс. кофеен", "Бизнес-модель\nПодписка", "ЦА\nКофейни"];
   const review = reviewDocuments(forms[0].fields, [{ name: "x", pages }]);
-  const pick = key => review.find(field => field.key === key).options.at(-1);
-  const answer = key => pick(key).labelled ?? pick(key).value;
-  const draft = draftPitch({ problem: answer("problem"), audience: answer("audience") }, { parts: { problem: pick("problem").parts, audience: pick("audience").parts }, economy: ["Прибыль: +1 ₽"] });
+  const answers = Object.fromEntries(review.filter(field => field.options.length).map(field => [field.key, field.options[0].labelled ?? field.options[0].value]));
+  const draft = draftPitch(answers, { economy: ["Прибыль: +1 ₽"] });
+  assert.equal(draftPitch(answers).finance.text, "");
   assert.equal(draft.solution.text, "Быстро");
   assert.equal(draft.solution.note, "");
   assert.equal(draft.problem.text, "Долго\nДля кого: Кофейни");
-  assert.equal(draft.market.text, "Рынок: 10 тыс. кофеен");
+  assert.equal(draft.market.text, "10 тыс. кофеен");
   assert.equal(draft.business.text, "Подписка");
   assert.equal(draft.finance.text, "Прибыль: +1 ₽");
 });
@@ -72,7 +74,7 @@ test("Файл с одним названием при повторной заг
   const economy = ["Прибыль после налогов: +38 000 ₽", "Выручка: 150 000 ₽, расходы до налогов: 103 000 ₽", "Прогноз по цифрам автора, режим: НПД"];
   for (const template of pitchTemplates) for (const extra of [{}, { economy }]) {
     const { pages } = await readDocument(new File([buildPitch(template, { texts: textsOf(draftPitch({ name }, extra)) }, { images })], "x.pptx"));
-    assert.deepEqual(optionsOf(pages), { name: [name], problem: [], audience: [], stage: [], team: [], ask: [] }, template.id);
+    assert.deepEqual(Object.entries(optionsOf(pages)).filter(([, found]) => found.length), [["name", [name]]], template.id);
   }
 });
 
@@ -205,6 +207,8 @@ test("Слишком большая таблица даёт предупрежд
   assert.equal(node.fits, false);
 });
 
+const answered = review => Object.fromEntries(review.filter(field => field.options.length).map(field => [field.key, field.options.map(option => option.value)]));
+
 test("Название на каждом слайде не заполняет другие поля", () => {
   const rows = [["Проблема", "Не считают прибыль"], ["Для кого", "Селлеры"], ["Стадия", "Прототип"], ["Команда", "2 студента"], ["Запрос", "Ищем 5 селлеров"]];
   const layouts = {
@@ -214,15 +218,15 @@ test("Название на каждом слайде не заполняет д
   };
   for (const [where, layout] of Object.entries(layouts)) {
     const review = reviewDocuments(forms[0].fields, [{ name: "x", pages: ["ВыгодноЛи?\nСчитаем прибыль", ...rows.map(layout)] }]);
-    assert.deepEqual(review.map(field => field.options.map(option => option.value)), [["ВыгодноЛи?"], ...rows.map(([, text]) => [text])], where);
+    assert.deepEqual(answered(review), { name: ["ВыгодноЛи?"], problem: ["Не считают прибыль"], audience: ["Селлеры"], stage: ["Прототип"], team: ["2 студента"], ask: ["Ищем 5 селлеров"] }, where);
   }
   const [, problem] = reviewDocuments(forms[0].fields, [{ name: "x", pages: ["ВыгодноЛи?", "Проблема\nВыгодноЛи?\nНе считают", "Команда\nВыгодноЛи?"] }]);
   assert.equal(problem.options[0].sources[0].line, 3, "источник указывает на настоящую строку");
   const empty = reviewDocuments(forms[0].fields, [{ name: "x", pages: ["Название проекта: ВыгодноЛи?\nПроблема: ВыгодноЛи?\nКоманда\nВыгодноЛи?"] }]);
-  assert.deepEqual(empty.slice(1).map(field => field.state), Array(5).fill("missing"));
+  assert.deepEqual(empty.slice(1).map(field => field.state), Array(forms[0].fields.length - 1).fill("missing"));
   // Чужой колонтитул без названия тоже не ответ. Пример на двух документах не меняется.
   const footer = reviewDocuments(forms[0].fields, [{ name: "x", pages: ["Команда\nОтбор 2026", "Проблема\nДолго\nОтбор 2026", "Запрос\nПилот\nОтбор 2026"] }]);
-  assert.deepEqual(footer.map(field => field.options.map(option => option.value)), [[], ["Долго"], [], [], [], ["Пилот"]]);
+  assert.deepEqual(answered(footer), { problem: ["Долго"], ask: ["Пилот"] });
   assert.equal(reviewDocuments(forms[0].fields, demoDocuments).every(field => field.options.length), true);
 });
 
@@ -240,6 +244,51 @@ test("Итог экономики считается по тем же форму
 
 test("Итог экономики из листа не попадает в ответы при повторной загрузке", () => {
   const page = "Стадия и результат\nПрототип\nЗапрос и следующий шаг\nИщем пилот\nЭкономика проекта за месяц\nПрибыль после налогов: +38 000 ₽\nВыручка: 150 000 ₽, расходы до налогов: 103 000 ₽\nНазвание проекта: Икс";
-  const values = reviewDocuments(forms[0].fields, [{ name: "x", pages: [page] }]).map(field => field.options.map(option => option.value));
-  assert.deepEqual(values, [["Икс"], [], [], ["Прототип"], [], ["Ищем пилот"]]);
+  assert.deepEqual(answered(reviewDocuments(forms[0].fields, [{ name: "x", pages: [page] }])), { name: ["Икс"], stage: ["Прототип"], ask: ["Ищем пилот"] });
+});
+
+test("Ответ становится блоком, только если все строки ровные, слова не меняются", () => {
+  const cards = autoBlock("Анна — продукт\nБорис — разработка").block.cards;
+  assert.deepEqual(cards.items, [{ label: "", value: "Анна", text: "продукт" }, { label: "", value: "Борис", text: "разработка" }]);
+  assert.equal(autoBlock("Анна — продукт\nищем третьего"), null);
+  assert.deepEqual(autoBlock("А | Б\nВ | Г").block.table.rows, [["А", "Б"], ["В", "Г"]]);
+  assert.equal(autoBlock("А | Б\nВ"), null);
+  const { block, rest } = autoBlock("Выручка по месяцам\nОктябрь — 80 тыс. ₽\nНоябрь — 120 тыс. ₽\nДекабрь — 200 тыс. ₽\nБез инвестиций", { chart: true });
+  assert.deepEqual([block.chart.title, block.chart.unit, block.chart.rows.map(row => row.values[0]), rest], ["Выручка по месяцам", "тыс. ₽", ["80", "120", "200"], "Без инвестиций"]);
+  assert.equal(autoBlock("Октябрь — 80 тыс. ₽\nНоябрь — 120 шт\nДекабрь — 200 тыс. ₽", { chart: true }).block.type, "cards", "разные единицы не складываем в график");
+});
+
+test("Круг и воронка: неподходящие числа объясняются, книга хранит настоящие значения", () => {
+  const funnel = table([["Визиты", "150"], ["Заявки", "10"], ["Оплаты", "1"]], { type: "funnel", unit: "человек" });
+  const { data } = readChart(funnel);
+  assert.deepEqual(data.series[0].values, [150, 10, 1]);
+  assert.ok(chartXml(data, idea.chartStyle, [600, 300]).includes("<a:noFill/>"));
+  assert.ok(chartWorkbook(data).length > 0);
+  assert.ok(readChart({ ...funnel, rows: [...funnel.rows].reverse() }).problem);
+  const pie = table([["Подписка", "60"], ["Внедрение", "40"]], { type: "pie", unit: "%" });
+  const xml = chartXml(readChart(pie).data, idea.chartStyle, [600, 300]);
+  assert.ok(xml.includes("<c:pieChart>") && !xml.includes("<c:catAx>"));
+  assert.ok(readChart(table([["А", "-1"], ["Б", "2"]], { type: "pie" })).problem);
+  const axes = chartXml(readChart(table([["Окт", "1"], ["Ноя", "2"]], { type: "bar", axisX: "Месяц <2026>", axisY: "Рубли" })).data, idea.chartStyle, [600, 300]);
+  assert.ok(axes.includes("Месяц &lt;2026&gt;") && axes.includes("Рубли"));
+});
+
+test("Диапазон из Excel: заголовки, единицы, лишнее не теряется молча", () => {
+  assert.equal(parseTable("просто текст"), null);
+  assert.deepEqual(parseTable("Месяц\tВыручка\tРасходы\r\nОкт\t1 200,5\t900\r\nНоя\t1 500\t950\r\n"), { series: ["Выручка", "Расходы"], title: "", unit: "", rows: [{ label: "Окт", values: ["1 200,5", "900"] }, { label: "Ноя", values: ["1 500", "950"] }], lost: 0 });
+  assert.deepEqual(parseTable("Доля\t40%\nДругая\t60%"), { series: [""], title: "", unit: "%", rows: [{ label: "Доля", values: ["40"] }, { label: "Другая", values: ["60"] }], lost: 0 });
+  assert.equal(parseTable("Окт\t1\t2\t3\t4").lost, 1);
+});
+
+test("Метрики и сценарии совпадают с ручным расчётом", () => {
+  const x = { visits: 150, leads: 10, buyers: 1, ads: 90000, orders: 5, price: 40000, cost: 6000, fixed: 60000, repeats: 8, interval: 1, business: 100, manual: 0, regime: "ip" };
+  const base = calculate(x);
+  // Валовая 5 × 34 000. Безубыточность 150 000 ÷ 34 000. Окупаемость 90 000 ÷ 34 000.
+  assert.deepEqual([base.gross, base.grossShare, base.ratio.toFixed(2), base.breakEven.toFixed(2), base.paybackMonths.toFixed(2)], [170000, 0.85, "3.02", "4.41", "2.65"]);
+  assert.equal(calculate({ ...x, interval: null }).paybackMonths, null);
+  assert.equal(calculate({ ...x, cost: 40000 }).breakEven, null, "без маржи точки безубыточности нет");
+  const [low, same, high] = calculateScenarios(x, { low: { orders: -20, costs: 5 }, high: { orders: 40 } });
+  assert.equal(same.profit, base.profit);
+  // Пессимистичный: 4 × 40 000 − 4 × 6 300 − 90 000 − 63 000 = −18 200 до налога 9 600.
+  assert.deepEqual([low.revenue, low.profit, high.revenue], [160000, -27800, 280000]);
 });
