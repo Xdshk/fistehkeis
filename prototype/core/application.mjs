@@ -19,6 +19,9 @@ function labelText(text) {
 
 const labelKey = text => labelText(text).toLowerCase().replace(/ё/gu, "е");
 
+// Разделы, которых нет среди полей. Они заканчивают предыдущий ответ, сами ничего не заполняют.
+const otherSections = new Set(["экономика проекта за месяц"]);
+
 function indexForm(form) {
   if (!Array.isArray(form) || form.length === 0) {
     throw new TypeError("Укажите хотя бы одно поле формы");
@@ -112,7 +115,7 @@ function isKnownHeader(line, labels, byField, page = 0) {
   const trimmed = line.trim();
   if (!trimmed) return false;
   if (matchInlineHeader(trimmed, labels)) return true;
-  if (bareHeader(trimmed, labels, page) !== undefined) return true;
+  if (otherSections.has(labelKey(trimmed)) || bareHeader(trimmed, labels, page) !== undefined) return true;
   return byField ? matchNaturalHeader(trimmed, labels, byField) !== null : false;
 }
 
@@ -126,12 +129,14 @@ export function joinLines(parts) {
 function recordMatch(byField, labels, key, title, value, source, lineNumber, endLine = lineNumber, truncated = false) {
   const trimmed = value.replace(/[^\S\n]+/gu, " ").trim();
   const normalized = clean(trimmed);
-  if (!normalized) return;
+  const { numbers, captions, ...document } = source;
+  if (!normalized || captions?.has(runningKey(normalized))) return;
   // Регистр и пунктуация могут менять смысл ссылки или названия.
   const options = byField.get(key);
   if (!options.has(normalized)) options.set(normalized, { value: trimmed, sources: [] });
-  const place = { ...source, line: lineNumber };
-  if (endLine > lineNumber) place.endLine = endLine;
+  const at = number => numbers?.[number - 1] ?? number;
+  const place = { ...document, line: at(lineNumber) };
+  if (endLine > lineNumber) place.endLine = at(endLine);
   const option = options.get(normalized);
   option.sources.push(place);
   option.titles ??= new Set();
@@ -140,11 +145,52 @@ function recordMatch(byField, labels, key, title, value, source, lineNumber, end
   if (truncated) option.truncated = true;
 }
 
-function collectPage(text, labels, byField, source) {
-  const lines = text.split(/\r\n|[\r\n]/u);
+const splitLines = text => text.split(/\r\n|[\r\n]/u);
+
+// Номер слайда рядом с названием меняется: «СменаПлан | 3» и «4 СменаПлан» это одна и та же надпись.
+const runningKey = text => labelKey(text.replace(/^\s*\d+(?=[\s|/•·])[\s|/•·]*|[\s|/•·]+\d+\s*$/gu, ""));
+
+export const sameTitle = (a, b) => runningKey(a) === runningKey(b);
+
+// Название проекта и колонтитулы повторяются на слайдах и не отвечают на вопросы формы.
+// Колонтитулом считаем короткую надпись, которая стоит минимум на трёх страницах и на 60% документа.
+function repeatedCaptions(pages, labels, names) {
+  const counts = new Map();
+  for (const page of pages) {
+    const cells = new Set(splitLines(page).flatMap(line => line.split("\t")).map(runningKey));
+    for (const key of cells) counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const captions = new Set(names);
+  for (const [key, count] of counts) {
+    if (key && key.length <= 60 && count >= 3 && count >= pages.length * 0.6 && !labels.has(key)) captions.add(key);
+  }
+  return captions;
+}
+
+// Убирает повторяющиеся надписи, но помнит, какой строкой страницы был каждый оставшийся кусок.
+function withoutCaptions(text, captions) {
+  const lines = [];
+  const numbers = [];
+  splitLines(text).forEach((line, index) => {
+    const cells = line.split("\t");
+    const kept = cells.filter(cell => !captions.has(runningKey(cell)));
+    if (line.trim() && !kept.some(cell => cell.trim())) return;
+    lines.push(kept.length === cells.length ? line : kept.join("\t"));
+    numbers.push(index + 1);
+  });
+  return { lines, numbers };
+}
+
+function collectPage(lines, labels, byField, source) {
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
     if (!line.trim()) continue;
+
+    // Итог экономики из нашего листа не ответ: «Выручка: …» внутри него посчитана, а не достигнута.
+    if (otherSections.has(labelKey(line))) {
+      while (lines[i + 1]?.trim() && bareHeader(lines[i + 1], labels, source.page) === undefined && matchInlineHeader(lines[i + 1], labels)?.key !== "name") i += 1;
+      continue;
+    }
 
     // 1. Строка вида «Поле: значение» или «• Поле — значение».
     const inline = matchInlineHeader(line, labels);
@@ -219,7 +265,7 @@ function collectCoverTitle(pages, labels, byField, source) {
     option.sources.some(place => place.documentIndex === source.documentIndex)
   );
   if (alreadyHasName) return;
-  const lines = pages[0].split(/\r\n|[\r\n]/u);
+  const lines = splitLines(pages[0]);
   const index = lines.findIndex(line => line.trim());
   if (index < 0) return;
   const first = lines[index].trim();
@@ -241,6 +287,7 @@ function withCombined(options, documentCount) {
       value: own.map(option => option.value).join("\n"),
       sources: own.flatMap(option => option.sources.filter(source => source.documentIndex === index)),
       combined: true,
+      parts: own.map(option => ({ title: [...option.titles][0], value: option.labelled ?? option.value })),
       ...(own.some(option => option.labelled) && { labelled: own.map(option => option.labelled ?? option.value).join("\n") }),
       ...(own.some(option => option.truncated) && { truncated: true })
     });
@@ -260,7 +307,7 @@ export function reviewDocuments(form, documents) {
   }
   const byField = new Map(form.map(({ key }) => [key, new Map()]));
 
-  documents.forEach(({ name, date = null, pages }, documentIndex) => {
+  const sources = documents.map(({ name, date = null, pages }, documentIndex) => {
     if (typeof name !== "string" || !name.trim() || !Array.isArray(pages) ||
         pages.length === 0 || pages.some(page => typeof page !== "string")) {
       throw new TypeError("Для каждого документа нужны название и текст страниц");
@@ -268,17 +315,36 @@ export function reviewDocuments(form, documents) {
     if (date !== null && typeof date !== "string") {
       throw new TypeError("Передайте дату текстом или оставьте её пустой");
     }
-    const source = { documentIndex, name, date: date?.trim() || null };
-    pages.forEach((text, pageIndex) => {
-      collectPage(text, labels, byField, { ...source, page: pageIndex + 1 });
+    return { documentIndex, name, date: date?.trim() || null };
+  });
+
+  // Сначала ищем только название, по исходному тексту.
+  if (byField.has("name")) {
+    const nameOnly = new Map(form.map(({ key }) => [key, new Map()]));
+    documents.forEach(({ pages }, index) => {
+      pages.forEach((text, pageIndex) => collectPage(splitLines(text), labels, nameOnly, { ...sources[index], page: pageIndex + 1 }));
+      collectCoverTitle(pages, labels, nameOnly, sources[index]);
     });
-    collectCoverTitle(pages, labels, byField, source);
+    byField.set("name", nameOnly.get("name"));
+  }
+  const names = [...(byField.get("name")?.values() ?? [])].map(option => runningKey(option.value.split("\n")[0]))
+    .filter(key => key && !labels.has(key));
+
+  // Остальные поля читаем без названия и колонтитулов: само по себе название ничего не заполняет.
+  const facts = new Map(byField);
+  facts.set("name", new Map());
+  documents.forEach(({ pages }, index) => {
+    const captions = repeatedCaptions(pages, labels, names);
+    pages.forEach((text, pageIndex) => {
+      const { lines, numbers } = withoutCaptions(text, captions);
+      collectPage(lines, labels, facts, { ...sources[index], page: pageIndex + 1, numbers, captions });
+    });
   });
 
   return form.map(({ key, label, combine = false }) => {
     const found = [...byField.get(key).values()];
     const options = (combine ? withCombined(found, documents.length) : found)
-      .map(({ titles, ...option }) => option);
+      .map(({ titles, ...option }) => (titles && !option.parts ? { ...option, title: [...titles][0] } : option));
     let state = "missing";
     if (options.length === 1) state = "confirm";
     if (options.length > 1) state = "conflict";

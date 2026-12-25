@@ -6,39 +6,12 @@
 <title>Экономика проекта · Одна заявка</title>
 <meta name="theme-color" content="#0a0a0b">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=20261225j">
+<link rel="stylesheet" href="style.css?v=20261225k">
 <style>
 .brand{text-decoration:none;color:inherit}
 .back{margin-left:auto;font-size:14px}
-.calc{display:grid;grid-template-columns:minmax(0,1.32fr) minmax(0,1fr);gap:48px;align-items:start;margin-top:8px}
-.calc fieldset{border:0;margin:0;padding:28px 0;min-width:0;border-bottom:1px solid var(--rule)}
-.calc h2{font:400 26px/1.2 var(--serif);letter-spacing:-.01em;margin-bottom:14px}
-.calc fieldset p,details p{margin:0 0 14px;max-width:62ch;font-size:14px;color:var(--ash)}
-.calc label{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:6px 0;font-size:15px}
-.calc input{flex:none;width:132px;padding:9px 12px;text-align:right;font-size:15px;font-variant-numeric:tabular-nums;color:var(--paper);background:var(--folio);border:1px solid var(--hairline-strong);border-radius:8px}
-.calc select{margin-bottom:14px;padding:11px 12px;font-size:15px;background:var(--folio);border-radius:8px}
-.calc input:hover,.calc select:hover{border-color:var(--ash)}
-.calc [aria-invalid=true]{border-color:var(--ink-diff);box-shadow:0 0 0 1px var(--ink-diff)}
-.calc details{padding:22px 0;font-size:14px;color:var(--ash)}
-.calc summary{cursor:pointer;margin-bottom:12px}
-.calc summary:hover{color:var(--paper)}
-.calc aside{position:sticky;top:84px;margin-top:28px;padding:28px;background:var(--folio);border:1px solid var(--frame);border-radius:10px}
-.calc aside h2{margin:0;font:400 14px/1.4 var(--sans);letter-spacing:0;color:var(--ash)}
-#verdict{margin-top:10px;font:400 26px/1.2 var(--serif)}
-#profit{margin-top:4px;font:400 clamp(34px,3.8vw,46px)/1.2 var(--sans);letter-spacing:-.02em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.is-plus #profit{color:#8fd3b0}.is-minus #profit{color:#eb9c90}
-#warn{margin-top:10px;padding-left:12px;border-left:2px solid var(--ink-diff);font-size:14.5px}
-#warn:empty,#profit:empty{display:none}
-.calc fieldset .field-error{margin:4px 0 10px;color:#eb9c90;font-size:14px}
-#metrics{margin-top:18px}
-.metric{display:flex;justify-content:space-between;gap:16px;padding:8px 0;font-size:14.5px;color:var(--ash)}
-.metric b{font-weight:500;color:var(--paper);text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.calc hr{border:0;border-top:1px solid var(--rule);margin:12px 0}
-.terms p{margin-top:12px;font-size:13.5px;color:var(--ash)}.terms strong{font-weight:500;color:var(--paper)}
-@media(max-width:900px){.calc{grid-template-columns:minmax(0,1fr);gap:8px}.calc aside{position:static;margin-top:16px}}
 @media(max-width:820px){.top-inner{padding-bottom:12px;flex-wrap:nowrap}.top-inner .brand-group{width:auto}}
-@media(max-width:600px){.calc input{width:116px}.calc aside{padding:22px 18px}}
-@media(pointer:coarse){.calc input,.calc select{font-size:16px}.calc summary,.back{padding-block:10px}}
+@media(pointer:coarse){.back{padding-block:10px}}
 </style>
 </head>
 <body>
@@ -50,125 +23,11 @@
 <div class="section-head"><div>
 <h1>Экономика проекта</h1>
 <p class="section-sub">Пример за один месяц. Подставьте свои данные в рублях.</p>
-</div><button type="reset" form="inputs" class="secondary">Вернуть пример</button></div>
-<div class="calc">
-<form id="inputs" novalidate>
-<fieldset id="funnel"><h2>Воронка привлечения</h2></fieldset>
-<fieldset id="sales"><h2>Продажи и расходы</h2><p>Все заказы за месяц, включая повторные. В расходах на заказ учтите себестоимость, доставку и комиссии.</p></fieldset>
-<fieldset id="taxes"><h2>Налоги за 2026 год</h2>
-<select id="regime" aria-label="Режим налогообложения"><option value="npd">Самозанятость · НПД</option><option value="ip">ИП без работников · УСН 6%</option><option value="manual">Другой режим · ввести сумму</option></select>
-<p id="note"></p>
-</fieldset>
-<details><summary>Как считаем и где проверить ставки</summary>
-<p>Прогноз для 12 одинаковых месяцев. НПД без остатка налогового бонуса. УСН «Доходы» для ИП весь год без работников, доход за 2025 год до 20 млн ₽, без НДС и льгот. Взносы за себя 57 390 ₽ плюс 1% дохода сверх 300 000 ₽ (доплата до 321 818 ₽). Уменьшаем УСН на эти взносы в том же году до нуля. Годовые суммы делим на 12. При иных условиях используйте ручной ввод.</p>
-<a class="inline-link" href="https://npd.nalog.ru/">НПД</a> · <a class="inline-link" href="https://www.nalog.gov.ru/rn77/promo/new2026/">ФНС 2026</a> · <a class="inline-link" href="https://www.nalog.gov.ru/rn91/ifns/ifns7/info/16594708/">Взносы</a></details>
-</form>
-<aside id="result">
-<h2>Прогноз за месяц после налогов</h2>
-<div role="status"><p id="verdict"></p><p id="profit"></p><p id="warn"></p></div>
-<div id="metrics"></div>
-<div class="terms"><hr><p><strong>CAC</strong>: стоимость привлечения одного нового платящего клиента. Делим расходы на привлечение на число новых покупателей.</p>
-<p><strong>LTV по марже</strong>: вклад клиента за всё время до налогов, привлечения и постоянных затрат. Умножаем маржу заказа на ожидаемое количество покупок за весь срок.</p></div>
-</aside>
-</div>
+</div><button type="reset" form="eco-inputs" class="secondary">Вернуть пример</button></div>
+<div class="calc" id="calc"></div>
 </main>
 <script type="module">
-import {calculate} from "./economy.mjs?v=20261225j";
-const byId=id=>document.getElementById(id);
-const form=byId("inputs");
-const controls=[
- ["funnel","visits","Уникальные посетители",2000],
- ["funnel","leads","Оставили заявку",200],
- ["funnel","buyers","Впервые оплатили",40],
- ["funnel","ads","Реклама и работа отдела продаж",24000],
- ["sales","orders","Всего оплаченных заказов",60],
- ["sales","price","Средний чек",2500],
- ["sales","cost","Расходы на заказ",1100],
- ["sales","fixed","Прочие постоянные расходы",30000],
- ["sales","repeats","Покупок за жизнь клиента, включая первую",3],
- ["taxes","business","Доля выручки от компаний и ИП, %",20],
- ["taxes","manual","Все налоги и взносы за месяц, ₽",0]
-];
-for(const [group,key,label,value] of controls){
- const row=document.createElement("label");
- const input=document.createElement("input");
- input.type="number";input.id=key;input.name=key;input.required=true;
- input.defaultValue=value;input.min=key==="repeats"?1:0;
- input.max=key==="business"?100:1e10;
- input.step=["visits","leads","buyers","orders"].includes(key)?1:"any";
- row.append(label,input);byId(group).append(row);
-}
-const rub=n=>n===null?"—":n.toLocaleString("ru-RU",{maximumFractionDigits:2}).replace("-","−")+" ₽";
-// Знак виден всегда: прибыль и убыток не различаются одним цветом.
-const signed=n=>(n>0?"+":"−")+rub(Math.abs(n));
-const percent=n=>n===null?"—":(100*n).toLocaleString("ru-RU",{maximumFractionDigits:2})+"%";
-const labelOf=key=>"«"+controls.find(control=>control[1]===key)[2]+"»";
-// Текст ошибки стоит и у поля: на телефоне карточка с расчётом далеко внизу.
-const fieldError=document.createElement("p");
-fieldError.id=fieldError.className="field-error";
-// Первая ошибка словами и поля, которые её вызвали.
-function findProblem(x){
- for(const [,key] of controls){
-   const input=byId(key),rules=input.validity;
-   if(input.disabled||rules.valid)continue;
-   const need=rules.rangeOverflow?"не больше "+Number(input.max).toLocaleString("ru-RU"):rules.rangeUnderflow?"не меньше "+input.min:rules.stepMismatch?"целое число":"число";
-   return {keys:[key],text:"Проверьте поле "+labelOf(key)+": нужно "+need+"."};
- }
- if(x.leads>x.visits)return {keys:["visits","leads"],text:"Заявок больше, чем посетителей. Проверьте "+labelOf("visits")+" и "+labelOf("leads")+"."};
- if(x.buyers>x.leads)return {keys:["leads","buyers"],text:"Новых покупателей больше, чем заявок. Проверьте "+labelOf("leads")+" и "+labelOf("buyers")+"."};
- if(x.orders<x.buyers)return {keys:["buyers","orders"],text:"Заказов меньше, чем новых покупателей. Проверьте "+labelOf("buyers")+" и "+labelOf("orders")+"."};
- return null;
-}
-function update(){
- const regime=byId("regime").value;
- for(const [key,mode] of [["business","npd"],["manual","manual"]]){
-   byId(key).disabled=byId(key).parentElement.hidden=regime!==mode;
- }
- byId("note").textContent={
- npd:"4% с физлиц и 6% с организаций и ИП. Для собственной продукции и услуг без работников. Перепродажа чужих товаров исключена.",
- ip:"Считаем взносы ИП и уменьшаем на них налог. Допущения под формой.",
- manual:"Укажите общую нагрузку с учётом НДС, взносов и вычетов. Исключите эти суммы из остальных расходов."
- }[regime];
- const x={regime};
- for(const [,key] of controls)x[key]=byId(key).valueAsNumber;
- const metrics=byId("metrics");
- metrics.replaceChildren();
- const show=(verdict,tone,amount,warning)=>{
-   byId("verdict").textContent=verdict;byId("result").className=tone;
-   byId("profit").textContent=amount;byId("warn").textContent=warning;
- };
- const problem=findProblem(x);
- for(const [,key] of controls){
-   const bad=Boolean(problem?.keys.includes(key));
-   if(bad){byId(key).setAttribute("aria-invalid","true");byId(key).setAttribute("aria-describedby","field-error");}
-   else{byId(key).removeAttribute("aria-invalid");byId(key).removeAttribute("aria-describedby");}
- }
- fieldError.textContent=problem?.text??"";
- if(problem)byId(problem.keys.at(-1)).parentElement.after(fieldError);else fieldError.remove();
- if(problem){show("Расчёт остановлен","","",problem.text);return;}
- const r=calculate(x);
- const profit=r.profit===null?null:Math.round(r.profit*100)/100;
- if(profit===null)show("Прибыль не посчитана","","",r.warning);
- else if(profit>0)show("Прибыль","is-plus",signed(profit),"");
- else if(profit<0)show("Убыток","is-minus",signed(profit),"");
- else show("Выход в ноль","",rub(0),"");
- function row(label,value){
-   const line=document.createElement("div");line.className="metric";
-   const amount=document.createElement("b");amount.textContent=value;
-   line.append(label,amount);metrics.append(line);
- }
- row("Выручка",rub(r.revenue));row("Расходы до налогов",rub(r.expenses));
- if(!r.warning){
-   row(regime==="manual"?"Налоги и взносы":"Налог",rub(r.tax));
-   if(r.insurance)row("Взносы ИП",rub(r.insurance));
- }
- metrics.append(document.createElement("hr"));
- row("Посетитель → заявка",percent(r.leadRate));
- row("Заявка → оплата",percent(r.paidRate));
- row("Общая конверсия",percent(r.conversion));
- row("CAC",rub(r.cac));row("LTV по марже",rub(r.margin));
- row("LTV / CAC",r.cac>0?(r.margin/r.cac).toLocaleString("ru-RU",{maximumFractionDigits:2}).replace("-","−")+"×":"—");
-}
-form.oninput=update;form.onreset=()=>setTimeout(update);form.onsubmit=e=>e.preventDefault();update();
+import { mountCalculator } from "./economy-form.mjs?v=20261225k";
+mountCalculator(document.getElementById("calc"));
 </script>
 </body></html>
