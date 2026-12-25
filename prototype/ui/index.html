@@ -6,8 +6,9 @@
   <meta name="theme-color" content="#0a0a0b">
   <title>Одна заявка</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=20261225events">
-  <script type="module" src="app.mjs?v=20261225events"></script>
+  <link rel="stylesheet" href="style.css?v=20261225h">
+  <script type="module" src="wave.mjs?v=20261225h"></script>
+  <script type="module" src="app.mjs?v=20261225h"></script>
 </head>
 <body>
   <header class="top">
@@ -31,6 +32,7 @@
           </ol>
         </nav>
       </div>
+      <a class="economy-nav" href="economy.html" target="_blank" rel="noopener">Экономика ↗</a>
       <p class="privacy-note" id="privacy-note">Файлы не покидают браузер</p>
     </div>
   </header>
@@ -146,6 +148,11 @@
           <p class="section-sub" id="result-lead"></p>
         </div>
         <button type="button" class="secondary" data-step="review">Исправить факты</button>
+      </div>
+      <div class="economic-strip">
+        <canvas aria-hidden="true" width="1000" height="220"></canvas>
+        <div><h2>Экономика проекта</h2><p>Воронка, CAC, LTV и прибыль после налогов</p></div>
+        <a href="economy.html" target="_blank" rel="noopener">Рассчитать экономику ↗</a>
       </div>
       <div id="result">
         <div class="segments" role="group" aria-label="Вид результата">

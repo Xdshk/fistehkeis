@@ -1,10 +1,10 @@
 // Одна версия на все файлы: GitHub Pages кэширует их по отдельности. Меняем вместе с index.html.
-import { reviewDocuments, buildDraft, joinLines } from "../core/application.mjs?v=20261225events";
-import { forms, demoDocuments as exampleDocuments } from "../core/forms.mjs?v=20261225events";
-import { buildSheet, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261225events";
-import { recommendOpportunities, goalLabels } from "../core/opportunities.mjs?v=20261225events";
-import { getProxyUrl, setProxyUrl, analyzeViaProxy } from "./ai.mjs?v=20261225events";
-import { readDocument, FileProblem } from "./extract.mjs?v=20261225events";
+import { reviewDocuments, buildDraft, joinLines } from "../core/application.mjs?v=20261225h";
+import { forms, demoDocuments as exampleDocuments } from "../core/forms.mjs?v=20261225h";
+import { buildSheet, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261225h";
+import { recommendOpportunities, goalLabels } from "../core/opportunities.mjs?v=20261225h";
+import { getProxyUrl, setProxyUrl, analyzeViaProxy } from "./ai.mjs?v=20261225h";
+import { readDocument, FileProblem } from "./extract.mjs?v=20261225h";
 
 const $ = id => document.getElementById(id);
 const PROJECT_KEY = "odna-zayavka:project";
