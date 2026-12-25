@@ -61,7 +61,7 @@ test("Подсказка страницы выбирает место, свеж�
 });
 
 test("Версия в адресах файлов одна, иначе браузер смешает старый и новый код", () => {
-  const text = ["index.html", "app.mjs", "economy.html", "economy-form.mjs", "pitch-editor.mjs", "slide-view.mjs", "../core/pitch.mjs", "../core/scene.mjs", "../core/chart.mjs", "../core/pitch-templates/index.mjs"].map(name => readFileSync(new URL("../ui/" + name, import.meta.url), "utf8")).join("\n");
+  const text = ["index.html", "app.mjs", "economy.html", "economy-form.mjs", "pitch-editor.mjs", "slide-view.mjs", "../core/pitch.mjs", "slide-canvas.mjs", "../core/scene.mjs", "../core/arrange.mjs", "../core/text-fit.mjs", "../core/chart.mjs", "../core/pitch-templates/index.mjs"].map(name => readFileSync(new URL("../ui/" + name, import.meta.url), "utf8")).join("\n");
   const versions = [...text.matchAll(/(?:\?v=|VERSION = ")([\w-]+)/gu)].map(match => match[1]);
   assert.ok(versions.length >= 6);
   assert.equal(new Set(versions).size, 1);

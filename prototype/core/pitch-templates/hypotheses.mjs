@@ -35,7 +35,7 @@ const rows = [
   ["barriers", "Барьеры", "Что мешает перейти к следующему шагу."]
 ];
 
-const cards = (accent, ...items) => ({ cards: { accent, items: items.map(([label, value, text]) => ({ label, value, text })) } });
+const cards = (accent, ...items) => ({ cards: { accent, items: items.map(([label, value, text, labelHint]) => ({ label, value, text, labelHint })) } });
 
 export const hypotheses = {
   id: "hypotheses",
@@ -45,6 +45,16 @@ export const hypotheses = {
   images: {},
   chartStyle: { colors: ["8A52BC", "4C8F0A", "1F6FB8"], tint: "D9C8EA", ink: INK, muted: "5B616E", grid: "DADCE2", font: "Arial" },
   cards: { font: "Arial", fill: "F3EEF8", dark: INK, ink: INK, muted: "5B616E", accent: "7B45AD", onDark: "FFFFFF", mutedOnDark: "C9CCD3", accentOnDark: LIME },
+  blank: {
+    id: "blank",
+    title: "Новый слайд",
+    fill: "FFFFFF",
+    decor: bar("blank"),
+    heading: head("Новый слайд"),
+    area: [36, 126, 888, 366],
+    side: 290,
+    fields: [{ key: "blank", label: "Текст слайда", hint: "Одна мысль и доказательство к ней.", box: [36, 126, 888, 366], style: BODY, sizes: [18, ...SIZES], gap: 0.6 }]
+  },
   slides: [
     {
       id: "cover",
@@ -113,6 +123,7 @@ export const hypotheses = {
       ],
       area: [36, 126, 888, 366],
       side: 290,
+      startWithText: true,
       start: cards(3, ["ВЫРУЧКА", "Сумма в месяц", "Из чего складывается"], ["РАСХОДЫ", "Сумма в месяц", "Главные статьи"], ["CAC И LTV", "Привлечение и доход", "Факт или гипотеза"], ["ОСТАЁТСЯ", "Прибыль", "При каком условии"])
     },
     {
@@ -134,7 +145,9 @@ export const hypotheses = {
       heading: head("Команда"),
       area: [36, 126, 760, 366],
       side: 250,
-      start: cards(-1, ["РОЛЬ", "Имя", "Опыт и за что отвечает"], ["КОГО ИЩЕМ", "Роль", "Какие задачи закроет"]),
+      start: cards(-1, ["", "Имя", "Опыт и за что отвечает", "Роль"], ["", "Имя", "Опыт и за что отвечает", "Роль"], ["КОГО ИЩЕМ", "Роль", "Какие задачи закроет"]),
+      startWithText: true,
+      noChart: true,
       fields: [{ key: "team", label: "Команда и роли", hint: "Кто в команде, роль и опыт каждого. Фото добавьте в PowerPoint.", box: [36, 126, 720, 370], style: BODY, sizes: [18, ...SIZES], gap: 0.6 }]
     },
     {

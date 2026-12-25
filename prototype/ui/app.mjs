@@ -1,13 +1,13 @@
 // Одна версия на все файлы: GitHub Pages кэширует их по отдельности. Меняем вместе с index.html.
-import { reviewDocuments, buildDraft, joinLines, sameTitle } from "../core/application.mjs?v=20261225m";
-import { forms, demoDocuments as exampleDocuments } from "../core/forms.mjs?v=20261225m";
-import { buildSheet, sheetIntro, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261225m";
-import { recommendOpportunities, goalLabels } from "../core/opportunities.mjs?v=20261225m";
-import { withoutName } from "../core/pitch.mjs?v=20261225m";
-import { mountPitchEditor, forgetPitch } from "./pitch-editor.mjs?v=20261225m";
-import { mountCalculator } from "./economy-form.mjs?v=20261225m";
-import { getProxyUrl, setProxyUrl, analyzeViaProxy } from "./ai.mjs?v=20261225m";
-import { readDocument, FileProblem } from "./extract.mjs?v=20261225m";
+import { reviewDocuments, buildDraft, joinLines, sameTitle } from "../core/application.mjs?v=20261225n";
+import { forms, demoDocuments as exampleDocuments } from "../core/forms.mjs?v=20261225n";
+import { buildSheet, sheetIntro, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261225n";
+import { recommendOpportunities, goalLabels } from "../core/opportunities.mjs?v=20261225n";
+import { withoutName } from "../core/pitch.mjs?v=20261225n";
+import { mountPitchEditor, forgetPitch } from "./pitch-editor.mjs?v=20261225n";
+import { mountCalculator } from "./economy-form.mjs?v=20261225n";
+import { getProxyUrl, setProxyUrl, analyzeViaProxy } from "./ai.mjs?v=20261225n";
+import { readDocument, FileProblem } from "./extract.mjs?v=20261225n";
 
 const $ = id => document.getElementById(id);
 const PROJECT_KEY = "odna-zayavka:project";

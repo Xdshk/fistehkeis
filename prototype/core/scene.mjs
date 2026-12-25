@@ -1,42 +1,7 @@
 // Слайд как список готовых элементов: из него строятся и превью, и файл PowerPoint. Размеры в пунктах, слайд 960×540.
-import { readChart } from "./chart.mjs?v=20261225m";
-
-/* Текст с выделением. Служебные знаки включают и выключают жирный и акцентный цвет, автор их не видит. */
-export const BOLD = "\uE001";
-export const ACCENT = "\uE002";
-export const plain = text => text.replace(/[\uE001\uE002]/gu, "");
-
-/** Куски одной строки: [{ text, bold, accent }]. */
-export function richRuns(line) {
-  const runs = [];
-  let bold = false;
-  let accent = false;
-  for (const part of line.split(/([\uE001\uE002])/u)) {
-    if (part === BOLD) bold = !bold;
-    else if (part === ACCENT) accent = !accent;
-    else if (part) runs.push({ text: part, bold, accent });
-  }
-  return runs;
-}
-export const joinRuns = runs => runs.map(({ text, bold, accent }) => (bold ? BOLD : "") + (accent ? ACCENT : "") + text + (accent ? ACCENT : "") + (bold ? BOLD : "")).join("");
-
-/** «• пункт» и «✓ пункт» в начале строки: маркер отдельно, текст отдельно. */
-export function splitBullet(line) {
-  const match = /^([\uE001\uE002]*)([•✓])\s*/u.exec(line);
-  return match ? { bullet: match[2], line: match[1] + line.slice(match[0].length) } : { bullet: "", line };
-}
-
-/* Размер текста: считаем строки по средней ширине букв Arial, чтобы текст не вылез за своё место. */
-const linesOf = (text, size, width, bold) => text.split("\n").reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length * size * (bold ? 0.58 : 0.54) / width)), 0);
-const heightOf = (text, size, width, gap = 0, bold = false) => linesOf(text, size, width, bold) * size * 1.17 + (text.split("\n").length - 1) * size * gap + 7.2;
-
-export function fitText({ sizes, gap = 0, heading, style = {} }, [, , boxWidth, height], raw) {
-  const text = plain(raw);
-  const width = boxWidth - 15;
-  const longest = Math.max(...text.split(/\s+/u).map(word => word.length)) * (style.bold ? 0.63 : 0.56);
-  const size = sizes.find(size => heightOf(text, size, width, gap, style.bold) <= height + 1 && (longest * size <= width || (!heading && size === sizes.at(-1))));
-  return { size: size ?? sizes.at(-1), fits: size !== undefined };
-}
+import { readChart } from "./chart.mjs?v=20261225n";
+import { plain, heightOf, fitText, tableHeights, TABLE_SIZES } from "./text-fit.mjs?v=20261225n";
+import { applyLayout } from "./arrange.mjs?v=20261225n";
 
 /* Блок слайда: карточки, таблица, график или картинка. Автор может переключать вид, данные других видов остаются в черновике. */
 
@@ -82,7 +47,7 @@ export function readyBlock(slide, block) {
 export function editBlock(slide, block, hasText) {
   if (!slide.area) return null;
   if (!block) {
-    if (hasText || !slide.start) return null;
+    if ((hasText && !slide.startWithText) || !slide.start) return null;
     const type = Object.keys(slide.start)[0];
     return editBlock(slide, { type, cards: startCards(slide), table: startTable(slide) });
   }
@@ -99,7 +64,7 @@ export const sizeKey = (template, slide, id) => template.id + "/" + slide.id + "
  * data: { texts, blocks, sizes }. edit: показать подсказки в пустых местах.
  * Элементы: { type: "text" | "rect" | "table" | "chart" | "image" | "blank", box, … }. У текста автора есть id.
  */
-export function buildScene(template, slide, { texts = {}, blocks = {}, sizes = {} }, { edit = false } = {}) {
+export function buildScene(template, slide, { texts = {}, blocks = {}, sizes = {}, layout = {} }, { edit = false } = {}) {
   const nodes = [];
   const look = template.cards;
   const textOf = key => clean(texts[key]);
@@ -153,7 +118,7 @@ export function buildScene(template, slide, { texts = {}, blocks = {}, sizes = {
     if (note && (textOf(note.key) || edit)) field(note);
   }
   labels.forEach(label);
-  return nodes;
+  return applyLayout(template, slide, nodes, { layout, sizes, edit });
 
   function addBlock(block, box) {
     if (block.type === "cards") return addCards(block, box);
@@ -165,7 +130,7 @@ export function buildScene(template, slide, { texts = {}, blocks = {}, sizes = {
   function addCards({ items, accent }, [x, y, w, h]) {
     const hints = slide.start?.cards?.items ?? [];
     const has = part => edit || items.some(item => clean(item[part]));
-    const hintOf = ({ index }, part) => (part === "label" ? "Подпись" : hints[index]?.[part] ?? (part === "value" ? "Цифра или суть" : "Пояснение"));
+    const hintOf = ({ index }, part) => (part === "label" ? hints[index]?.labelHint ?? "Подпись" : hints[index]?.[part] ?? (part === "value" ? "Цифра или суть" : "Пояснение"));
     const styles = isDark => ({
       label: { font: look.font, color: isDark ? look.mutedOnDark : look.muted, accent: isDark ? look.accentOnDark : look.accent, bold: true },
       value: { font: look.font, color: isDark ? look.onDark : look.ink, accent: isDark ? look.accentOnDark : look.accent, bold: true },
@@ -180,7 +145,7 @@ export function buildScene(template, slide, { texts = {}, blocks = {}, sizes = {
       const isDark = accent === 0;
       const height = Math.min(h, 112);
       const style = styles(isDark);
-      nodes.push({ type: "rect", box: [x, y, w, height], fill: isDark ? look.dark : look.fill, radius: 9 });
+      nodes.push({ type: "rect", unit: "card:" + item.index, isWide: true, box: [x, y, w, height], fill: isDark ? look.dark : look.fill, radius: 9 });
       const left = has("value") ? w * 0.42 : 0;
       const top = has("label") ? 24 : 0;
       if (top) put(item, "label", [x + left + 14, y + 10, w - left - 32, 24], style.label, [11, 10, 9], "ctr");
@@ -207,7 +172,7 @@ export function buildScene(template, slide, { texts = {}, blocks = {}, sizes = {
       const isDark = index === accent;
       const style = styles(isDark);
       const left = x + index * (width + gap);
-      nodes.push({ type: "rect", box: [left, y, width, height], fill: isDark ? look.dark : look.fill, radius: 9 });
+      nodes.push({ type: "rect", unit: "card:" + item.index, box: [left, y, width, height], fill: isDark ? look.dark : look.fill, radius: 9 });
       let top = y + 10;
       if (labelHeight) put(item, "label", [left + 11, top, inner, labelHeight], style.label, [11, 10, 9], "ctr");
       top += labelHeight;
@@ -224,9 +189,10 @@ export function buildScene(template, slide, { texts = {}, blocks = {}, sizes = {
     const unit = w / (first + columns - 1);
     const widths = rows[0].map((_, index) => (index ? unit : unit * first));
     const own = sizes[sizeKey(template, slide, "cell:0:0")];
-    const heights = size => rows.map(row => Math.max(22, ...row.map((cell, index) => heightOf(plain(clean(cell)), size, widths[index] - 15, 0, true) + 5)));
+    const cells = rows.map(row => row.map(clean));
+    const heights = size => tableHeights(cells, widths, size);
     const total = size => heights(size).reduce((sum, height) => sum + height, 0);
-    const size = own ?? [14, 13, 12, 11, 10, 9].find(size => total(size) <= h) ?? 9;
+    const size = own ?? TABLE_SIZES.find(size => total(size) <= h) ?? 9;
     const natural = heights(size);
     // Строки немного дышат, если место есть, но не растягиваются на весь слайд.
     const stretch = Math.min(1.7, Math.max(1, h / total(size)));

@@ -17,13 +17,15 @@ const inner = (key, heading, hint, lead, start) => ({
   lift: 46,
   drop: 30,
   start,
+  startWithText: ["finance", "roadmap", "team"].includes(key),
+  noChart: ["roadmap", "team"].includes(key),
   fields: [
     { key: key + "-lead", role: "lead", label: "Тезис", hint: lead, box: [65.5, 137, 791, 40], style: { font: "Arial", color: BLUE, accent: ACCENT, bold: true }, sizes: [24, 21, 18, 16], anchor: "ctr" },
     { key, label: "Текст слайда", hint, box: [65.5, 187, 704, 216], style: { ...BODY, accent: ACCENT }, sizes: [18, 16, 14, 12], gap: 0.55 },
     { key: key + "-note", role: "note", label: "Источник", hint: "Источник цифр и дата", box: [65.5, 409, 791, 26], style: { font: "Arial", color: MUTED, accent: ACCENT }, sizes: [10, 9], anchor: "ctr" }
   ]
 });
-const cards = (accent, ...items) => ({ cards: { accent, items: items.map(([label, value, text]) => ({ label, value, text })) } });
+const cards = (accent, ...items) => ({ cards: { accent, items: items.map(([label, value, text, labelHint]) => ({ label, value, text, labelHint })) } });
 
 export const fiztechIdea = {
   id: "fiztech-idea",
@@ -33,6 +35,7 @@ export const fiztechIdea = {
   images: { cover: "cover.jpg", slide: "slide.jpg" },
   chartStyle: { colors: ["2D4CD8", "12A0C4", "D9772B"], tint: "BCC8F4", ink: BLUE, muted: MUTED, grid: "D5DAE8", font: "Arial" },
   cards: { font: "Arial", fill: "ECF0FB", dark: BLUE, ink: BLUE, muted: MUTED, accent: ACCENT, onDark: "FFFFFF", mutedOnDark: "B8C4F2", accentOnDark: "9DB2FF" },
+  blank: inner("blank", "НОВЫЙ СЛАЙД", "Одна мысль и доказательство к ней.", "Главная мысль слайда"),
   slides: [
     {
       id: "cover",
@@ -73,7 +76,7 @@ export const fiztechIdea = {
       cards(0, ["СДЕЛАНО", "Даты", "Что уже готово"], ["ЦЕЛЬ", "Срок", "Что сделаете и в какой цифре видно"], ["ЦЕЛЬ", "Срок", "Что сделаете и в какой цифре видно"], ["ЦЕЛЬ", "Срок", "Что сделаете и в какой цифре видно"])),
     inner("team", "Команда проекта", "Кто сейчас в команде, роль и опыт каждого. Кого не хватает и как закроете потребность.",
       "Почему справится эта команда",
-      cards(-1, ["РОЛЬ", "Имя", "Опыт и за что отвечает"], ["КОГО ИЩЕМ", "Роль", "Какие задачи закроет"])),
+      cards(-1, ["", "Имя", "Опыт и за что отвечает", "Роль"], ["", "Имя", "Опыт и за что отвечает", "Роль"], ["КОГО ИЩЕМ", "Роль", "Какие задачи закроет"])),
     inner("progress", "Динамика за акселератор", "Результаты проверки гипотез, разработки и тестов: только то, что уже получено.",
       "Что изменили после первых тестов",
       cards(0, ["", "Цифра", "Что измеряли"], ["", "Цифра", "Что измеряли"], ["", "Цифра", "Что измеряли"], ["", "Цифра", "Что измеряли"])),

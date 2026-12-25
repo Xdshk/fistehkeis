@@ -1,10 +1,11 @@
 // Презентация из подтверждённых фактов. Что и где стоит на слайдах, описано в pitch-templates/.
 // Файл собирается в браузере. На слайды попадает только то, что подтвердил или вписал автор.
-import { sheetIntro } from "./outputs.mjs?v=20261225m";
-import { sameTitle } from "./application.mjs?v=20261225m";
-import { zip, escapeXml, relations, XML_HEAD } from "./zip.mjs?v=20261225m";
-import { chartXml, chartWorkbook } from "./chart.mjs?v=20261225m";
-import { buildScene, richRuns, splitBullet, plain } from "./scene.mjs?v=20261225m";
+import { sheetIntro } from "./outputs.mjs?v=20261225n";
+import { sameTitle } from "./application.mjs?v=20261225n";
+import { zip, escapeXml, relations, XML_HEAD } from "./zip.mjs?v=20261225n";
+import { chartXml, chartWorkbook } from "./chart.mjs?v=20261225n";
+import { buildScene } from "./scene.mjs?v=20261225n";
+import { richRuns, splitBullet, plain } from "./text-fit.mjs?v=20261225n";
 
 const titled = (title, text) => title + ":" + (text.includes("\n") ? "\n" : " ") + text;
 
@@ -142,15 +143,17 @@ export function containBox([x, y, w, h], width, height) {
   return [x + (w - width * scale) / 2, y + (h - height * scale) / 2, width * scale, height * scale];
 }
 
+// Связи слайда: rId1 макет, потом график, если он есть, и картинки по порядку.
 function slideXml(nodes, template) {
   let id = 2;
+  let picture = nodes.some(({ type }) => type === "chart") ? 3 : 2;
   const shapes = nodes.map(node => {
     if (node.type === "rect") return panel(id++, node);
     if (node.type === "table") return tableXml(id++, node, template.chartStyle.grid);
     if (node.type === "chart") return graphic(id++, "График", node.box, "chart", '<c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rId2"/>', node.data.title);
-    if (node.type === "image") return `<p:pic><p:nvPicPr><p:cNvPr id="${id++}" name="Картинка"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${frame(containBox(node.box, node.width, node.height))}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
+    if (node.type === "image") return `<p:pic><p:nvPicPr><p:cNvPr id="${id++}" name="Картинка"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId${picture++}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${frame(containBox(node.box, node.width, node.height))}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
     const ph = node.ph === "title" ? titlePh : node.ph ? bodyPh(node.ph) : "";
-    return shape(id++, node.label, ph, node.box, node.anchor, node.text ? paragraphs(node.text, node.style, node.size, node.gap) : "");
+    return shape(id++, node.label, ph, node.box, node.anchor, node.text ? paragraphs(node.text, node.style, node.size, node.gap, node.align) : "");
   }).join("");
   return XML_HEAD + `<p:sld ${NS}><p:cSld>${tree(shapes)}</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
 }
@@ -181,18 +184,18 @@ function themeXml({ title, chartStyle: { colors: [first, second, third], ink, gr
 const bytesOf = dataUrl => Uint8Array.from(atob(dataUrl.slice(dataUrl.indexOf(",") + 1)), char => char.charCodeAt(0));
 
 /**
- * draft: { texts, blocks, sizes } — то же, что показывает редактор. images: { ключ картинки шаблона: JPEG в Uint8Array }.
+ * draft: { texts, blocks, sizes, layout } — то же, что показывает редактор. images: { ключ картинки шаблона: JPEG в Uint8Array }.
  * Возвращает готовый .pptx.
  */
 export function buildPitch(template, draft, { images = {}, savedAt = new Date() } = {}) {
   const { texts = {} } = draft;
   const slides = template.slides.map(slide => {
     const nodes = buildScene(template, slide, draft);
-    return { nodes, image: slide.image, chart: nodes.find(({ type }) => type === "chart"), picture: nodes.find(({ type }) => type === "image") };
+    return { nodes, image: slide.image, chart: nodes.find(({ type }) => type === "chart"), pictures: nodes.filter(({ type }) => type === "image") };
   });
   const numbers = slides.map((_, index) => index + 1);
   const withChart = slides.filter(slide => slide.chart);
-  const withPicture = slides.filter(slide => slide.picture);
+  const pictures = slides.flatMap(slide => slide.pictures);
   const chartNumber = slide => withChart.indexOf(slide) + 1;
   const type = (path, kind) => `<Override PartName="/${path}" ContentType="application/vnd.openxmlformats-officedocument.${kind}+xml"/>`;
   const stamp = savedAt.toISOString().replace(/\.\d+Z$/u, "Z");
@@ -213,7 +216,7 @@ export function buildPitch(template, draft, { images = {}, savedAt = new Date() 
     ["ppt/slideMasters/slideMaster1.xml", masterXml(slides.length, template.chartStyle.ink)],
     ["ppt/slideMasters/_rels/slideMaster1.xml.rels", relations([...numbers.map(n => ["slideLayout", `../slideLayouts/slideLayout${n}.xml`]), ["theme", "../theme/theme1.xml"]])],
     ...Object.keys(template.images).map(key => [`ppt/media/${key}.jpg`, images[key]]),
-    ...withPicture.map((slide, index) => [`ppt/media/picture${index + 1}.jpg`, bytesOf(slide.picture.src)]),
+    ...pictures.map((picture, index) => [`ppt/media/picture${index + 1}.jpg`, bytesOf(picture.src)]),
     ...withChart.flatMap((slide, index) => [
       [`ppt/charts/chart${index + 1}.xml`, chartXml(slide.chart.data, template.chartStyle, slide.chart.box.slice(2))],
       [`ppt/charts/_rels/chart${index + 1}.xml.rels`, relations([["package", `../embeddings/chart${index + 1}.xlsx`]])],
@@ -223,7 +226,7 @@ export function buildPitch(template, draft, { images = {}, savedAt = new Date() 
       [`ppt/slideLayouts/slideLayout${index + 1}.xml`, layoutXml(template.slides[index])],
       [`ppt/slideLayouts/_rels/slideLayout${index + 1}.xml.rels`, relations([["slideMaster", "../slideMasters/slideMaster1.xml"], ...(slide.image ? [["image", `../media/${slide.image}.jpg`]] : [])])],
       [`ppt/slides/slide${index + 1}.xml`, slideXml(slide.nodes, template)],
-      [`ppt/slides/_rels/slide${index + 1}.xml.rels`, relations([["slideLayout", `../slideLayouts/slideLayout${index + 1}.xml`], ...(slide.chart ? [["chart", `../charts/chart${chartNumber(slide)}.xml`]] : slide.picture ? [["image", `../media/picture${withPicture.indexOf(slide) + 1}.jpg`]] : [])])]
+      [`ppt/slides/_rels/slide${index + 1}.xml.rels`, relations([["slideLayout", `../slideLayouts/slideLayout${index + 1}.xml`], ...(slide.chart ? [["chart", `../charts/chart${chartNumber(slide)}.xml`]] : []), ...slide.pictures.map(picture => ["image", `../media/picture${pictures.indexOf(picture) + 1}.jpg`])])]
     ])
   ]);
 }

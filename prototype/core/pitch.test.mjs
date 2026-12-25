@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { reviewDocuments } from "./application.mjs";
 import { forms, demoDocuments } from "./forms.mjs";
 import { draftPitch, buildPitch, withoutName } from "./pitch.mjs";
-import { buildScene, startCards, startTable, richRuns, joinRuns, BOLD, ACCENT } from "./scene.mjs";
+import { buildScene, startCards, startTable } from "./scene.mjs";
+import { plain, richRuns, joinRuns, BOLD, ACCENT } from "./text-fit.mjs";
 import { pitchTemplates } from "./pitch-templates/index.mjs";
 import { emptyChart, parseNumber, readChart, chartXml, labelSide } from "./chart.mjs";
 import { readDocument } from "../ui/extract.mjs";
@@ -170,6 +171,15 @@ test("Заготовки карточек и таблиц без ответов 
   cards.items[1].value = "5 млн ₽";
   const [, , , , , page] = await pagesOf(idea, { market: { type: "cards", cards } });
   assert.ok(page.includes("SAM\n5 млн ₽") && !page.includes("TAM") && !page.includes("Доступная часть"));
+});
+
+test("Команда, дорожная карта и финансы показывают заготовку и рядом с текстом из фактов", () => {
+  for (const id of ["team", "roadmap", "finance"]) {
+    const slide = idea.slides.find(slide => slide.id === id);
+    const ids = edit => buildScene(idea, slide, { texts: { [id]: "Текст" } }, { edit }).map(({ id }) => id);
+    assert.ok(ids(true).includes("card:0:value") && ids(true).includes("field:" + id), id);
+    assert.ok(!ids(false).some(id => id?.startsWith("card:")), id);
+  }
 });
 
 test("Все блоки остаются внутри своей области слайда", () => {

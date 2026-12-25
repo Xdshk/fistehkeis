@@ -1,9 +1,11 @@
 // Превью слайда: рисует ту же раскладку, что уходит в файл, и даёт писать прямо на слайде.
-import { buildScene, richRuns, joinRuns, splitBullet, plain } from "../core/scene.mjs?v=20261225m";
-import { containBox } from "../core/pitch.mjs?v=20261225m";
-import { chartFrame, chartScale, formatValues, labelSide } from "../core/chart.mjs?v=20261225m";
+import { buildScene } from "../core/scene.mjs?v=20261225n";
+import { richRuns, joinRuns, splitBullet, plain } from "../core/text-fit.mjs?v=20261225n";
+import { unitOf } from "../core/arrange.mjs?v=20261225n";
+import { containBox } from "../core/pitch.mjs?v=20261225n";
+import { chartFrame, chartScale, formatValues, labelSide } from "../core/chart.mjs?v=20261225n";
 
-const VERSION = "20261225m";
+const VERSION = "20261225n";
 export const imageUrl = (template, key) => new URL("./pitch/" + template.images[key] + "?v=" + VERSION, import.meta.url).href;
 
 const make = (tag, className = "") => Object.assign(document.createElement(tag), { className });
@@ -162,7 +164,7 @@ function flatten(node) {
   return node.rows.flatMap((row, r) => {
     let left = x;
     const cells = row.map((cell, c) => {
-      const item = { ...cell, type: "text", isCell: true, box: [left, top, node.widths[c], node.rowHeights[r]], size: node.size, fits: node.fits, anchor: "ctr" };
+      const item = { ...cell, type: "text", unit: "table", isCell: true, box: [left, top, node.widths[c], node.rowHeights[r]], size: node.size, fits: node.fits, anchor: "ctr" };
       left += node.widths[c];
       return item;
     });
@@ -175,7 +177,15 @@ export const sceneOf = (template, slide, data, options) => buildScene(template, 
 
 const lookOf = ({ style, size }) => ({ fontFamily: style.font + ", sans-serif", fontWeight: style.bold ? 700 : 400, color: "#" + style.color, fontSize: size / 9.6 + "cqw" });
 
-function itemNode(item, template, { edit, onPage }) {
+const alignOf = item => ({ ctr: "center", r: "right" })[item.align] ?? "";
+
+function itemNode(item, template, options) {
+  const node = drawItem(item, template, options);
+  if (options.edit) node.dataset.unit = unitOf(item);
+  return node;
+}
+
+function drawItem(item, template, { edit, onPage }) {
   if (item.type === "rect") {
     const node = placed(make("i"), item.box);
     Object.assign(node.style, { background: "#" + item.fill, borderRadius: item.radius / 9.6 + "cqw" });
@@ -190,7 +200,7 @@ function itemNode(item, template, { edit, onPage }) {
     return node;
   }
   const node = placed(make("div", "slide-text anchor-" + item.anchor + (item.isCell ? " slide-cell" : "") + (item.isCell && !item.left ? " is-center" : "")), item.box);
-  Object.assign(node.style, lookOf(item));
+  Object.assign(node.style, lookOf(item), { textAlign: alignOf(item) });
   if (item.isCell) Object.assign(node.style, { background: item.fill ? "#" + item.fill : "", borderBottomColor: "#" + template.chartStyle.grid });
   const words = make("div", "slide-words");
   writeRich(words, item.text, item);
@@ -230,9 +240,8 @@ export function moveSlide(node, scene) {
   const items = [...node.querySelector(".slide-layer").children];
   if (items.length !== scene.length || scene.some((item, i) => (item.id ?? "") !== (items[i].dataset.id ?? ""))) return false;
   scene.forEach((item, i) => {
-    if (item.type === "chart" || item.type === "image") return;
-    placed(items[i], item.box);
-    if (item.id) items[i].style.fontSize = item.size / 9.6 + "cqw";
+    placed(items[i], item.type === "image" ? containBox(item.box, item.width, item.height) : item.box);
+    if (item.id) Object.assign(items[i].style, { fontSize: item.size / 9.6 + "cqw", textAlign: alignOf(item) });
   });
   return true;
 }
