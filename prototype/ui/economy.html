@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Экономика проекта · Одна заявка</title>
+<link rel="stylesheet" href="style.css">
+<style>
+body{min-width:0;margin:auto;max-width:1070px;padding:24px;color:var(--paper);font:16px/1.45 "Golos Text",sans-serif}
+a{color:var(--ink-a);text-decoration:underline}
+h1{font:normal clamp(38px,6vw,67px)/1.08 Georgia,serif;margin:32px 0}
+h2{font-size:20px;margin:0 0 16px}
+.grid{display:grid;grid-template-columns:1.15fr 1fr;gap:6%;align-items:start}
+fieldset{border:0;padding:0 0 22px;margin:0 0 20px;min-width:0;border-bottom:1px solid var(--hairline-strong)}
+label,.metric{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:9px 0;font-size:15px}
+input,select{font:inherit;color:var(--paper);background:var(--ledge);border:1px solid var(--hairline-strong);border-radius:7px;padding:9px}
+input{width:125px;text-align:right}select{width:100%;margin-bottom:10px}
+aside{background:var(--paper);color:#18181c;padding:26px;border-radius:12px;position:sticky;top:15px}
+#profit{font:normal clamp(30px,4vw,47px)/1.3 Georgia,serif;overflow-wrap:anywhere}
+.metric b{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right}
+hr{border:0;border-top:1px solid #ccc9c0;margin:20px 0}
+p,details{font-size:14px;line-height:1.5;margin:12px 0}form p,details{color:var(--ash)}
+summary{cursor:pointer}#warn{color:#982f18}button{background:none;border:0;padding:0;color:var(--ink-a);text-decoration:underline;cursor:pointer}
+[hidden]{display:none!important}
+@media(max-width:760px){.grid{display:flex;flex-direction:column;gap:20px}form,aside{width:100%}aside{position:static}body{padding:16px}input{width:108px;min-width:0;font-size:16px}}
+</style>
+</head>
+<body>
+<a href="./">← Одна заявка</a>
+<h1>Экономика проекта</h1>
+<div class="grid">
+<form id="inputs">
+<p>Пример за один месяц. Подставьте свои данные в рублях. <button type="reset">Вернуть пример</button></p>
+<fieldset id="funnel"><h2>Воронка привлечения</h2></fieldset>
+<fieldset id="sales"><h2>Продажи и расходы</h2><p>Все заказы за месяц, включая повторные. В расходах на заказ учтите себестоимость, доставку и комиссии.</p></fieldset>
+<fieldset id="taxes"><h2>Налоги за 2026 год</h2>
+<select id="regime" aria-label="Режим налогообложения"><option value="npd">Самозанятость · НПД</option><option value="ip">ИП без работников · УСН 6%</option><option value="manual">Другой режим · ввести сумму</option></select>
+<p id="note"></p>
+</fieldset>
+<details><summary>Как считаем и где проверить ставки</summary>
+<p>Прогноз для 12 одинаковых месяцев. НПД без остатка налогового бонуса. УСН «Доходы» для ИП весь год без работников, доход за 2025 год до 20 млн ₽, без НДС и льгот. Взносы за себя 57 390 ₽ плюс 1% дохода сверх 300 000 ₽ (доплата до 321 818 ₽). Уменьшаем УСН на эти взносы в том же году до нуля. Годовые суммы делим на 12. При иных условиях используйте ручной ввод.</p>
+<a href="https://npd.nalog.ru/">НПД</a> · <a href="https://www.nalog.gov.ru/rn77/promo/new2026/">ФНС 2026</a> · <a href="https://www.nalog.gov.ru/rn91/ifns/ifns7/info/16594708/">Взносы</a></details>
+</form>
+<aside aria-live="polite">
+<h2>Прогноз прибыли за месяц</h2><div id="profit"></div><p id="warn"></p>
+<div id="metrics"></div>
+<hr><p><strong>CAC</strong> - стоимость привлечения одного нового платящего клиента. Делим расходы на привлечение на число новых покупателей.</p>
+<p><strong>LTV по марже</strong> - вклад клиента за всё время до налогов, привлечения и постоянных затрат. Умножаем маржу заказа на ожидаемое количество покупок за весь срок.</p>
+</aside>
+</div>
+<script type="module">
+import {calculate} from "./economy.mjs";
+const byId=id=>document.getElementById(id);
+const form=byId("inputs");
+const controls=[
+ ["funnel","visits","Уникальные посетители",2000],
+ ["funnel","leads","Оставили заявку",200],
+ ["funnel","buyers","Впервые оплатили",40],
+ ["funnel","ads","Реклама и работа отдела продаж",24000],
+ ["sales","orders","Всего оплаченных заказов",60],
+ ["sales","price","Средний чек",2500],
+ ["sales","cost","Расходы на заказ",1100],
+ ["sales","fixed","Прочие постоянные расходы",30000],
+ ["sales","repeats","Покупок за жизнь клиента, включая первую",3],
+ ["taxes","business","Доля выручки от компаний и ИП, %",20],
+ ["taxes","manual","Все налоги и взносы за месяц, ₽",0]
+];
+for(const [group,key,label,value] of controls){
+ const row=document.createElement("label");
+ const input=document.createElement("input");
+ input.type="number";input.id=key;input.name=key;input.required=true;
+ input.defaultValue=value;input.min=key==="repeats"?1:0;
+ input.max=key==="business"?100:1e10;
+ input.step=["visits","leads","buyers","orders"].includes(key)?1:"any";
+ row.append(label,input);byId(group).append(row);
+}
+const rub=n=>n===null?"—":n.toLocaleString("ru-RU",{maximumFractionDigits:2})+" ₽";
+const percent=n=>n===null?"—":(100*n).toLocaleString("ru-RU",{maximumFractionDigits:2})+"%";
+function update(){
+ const regime=byId("regime").value;
+ for(const [key,mode] of [["business","npd"],["manual","manual"]]){
+   byId(key).disabled=byId(key).parentElement.hidden=regime!==mode;
+ }
+ byId("note").textContent={
+ npd:"4% с физлиц и 6% с организаций и ИП. Для собственной продукции и услуг без работников. Перепродажа чужих товаров исключена.",
+ ip:"Считаем взносы ИП и уменьшаем на них налог. Допущения под формой.",
+ manual:"Укажите общую нагрузку с учётом НДС, взносов и вычетов. Исключите эти суммы из остальных расходов."
+ }[regime];
+ const x={regime};
+ for(const [,key] of controls)x[key]=byId(key).valueAsNumber;
+ const metrics=byId("metrics");
+ metrics.replaceChildren();
+ const profit=byId("profit");
+ profit.textContent="—";
+ const error=!form.checkValidity()?"Заполните поля допустимыми числами.":x.leads>x.visits||x.buyers>x.leads||x.orders<x.buyers?"Проверьте воронку. Посетителей должно быть не меньше, чем заявок, а заявок и заказов не меньше, чем новых покупателей.":"";
+ byId("warn").textContent=error;
+ if(error)return;
+ const r=calculate(x);
+ profit.textContent=rub(r.profit);
+ profit.style.color=r.profit<0?"#982f18":"#14624d";
+ byId("warn").textContent=r.warning;
+ function row(label,value){
+   const line=document.createElement("div");line.className="metric";
+   const amount=document.createElement("b");amount.textContent=value;
+   line.append(label,amount);metrics.append(line);
+ }
+ row("Выручка",rub(r.revenue));row("Расходы до налогов",rub(r.expenses));
+ if(!r.warning){
+   row(regime==="manual"?"Налоги и взносы":"Налог",rub(r.tax));
+   if(r.insurance)row("Взносы ИП",rub(r.insurance));
+ }
+ metrics.append(document.createElement("hr"));
+ row("Посетитель → заявка",percent(r.leadRate));
+ row("Заявка → оплата",percent(r.paidRate));
+ row("Общая конверсия",percent(r.conversion));
+ row("CAC",rub(r.cac));row("LTV по марже",rub(r.margin));
+ row("LTV / CAC",r.cac>0?(r.margin/r.cac).toLocaleString("ru-RU",{maximumFractionDigits:2})+"×":"—");
+}
+form.oninput=update;form.onreset=()=>setTimeout(update);form.onsubmit=e=>e.preventDefault();update();
+</script>
+</body></html>
