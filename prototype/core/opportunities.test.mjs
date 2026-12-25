@@ -73,3 +73,24 @@ test("Без заполненного проекта доступны все 14 
   assert.ok(needMoneyAndClients.profile.goals.includes("contacts"));
   assert.ok(needMoneyAndClients.items.some(item => item.id === "mipt-network-chat" && item.messageRecipient === "community"));
 });
+
+test("Для ранней идеи подсказывает интервью, конкурентов, рынок и юнит-экономику, но пропускает уже сделанное", () => {
+  const bareIdea = recommendOpportunities({
+    name: "Новая идея",
+    problem: "Студентам неудобно искать комнаты в общежитии",
+    stage: "Только идея"
+  });
+  assert.equal(bareIdea.profile.stage, "idea");
+  assert.equal(bareIdea.nextSteps.length, 4);
+  assert.ok(bareIdea.nextSteps.some(step => /юнит-экономик/iu.test(step.title)));
+  assert.ok(bareIdea.nextSteps.some(step => /конкурент/iu.test(step.title)));
+  assert.ok(bareIdea.nextSteps.some(step => /рынок/iu.test(step.title)));
+
+  const withDeck = recommendOpportunities(
+    { name: "Выгодно ли?", stage: "2 пилота, оплат пока нет" },
+    { rawText: "АНАЛИЗ РЫНКА TAM SAM\nАНАЛИЗ КОНКУРЕНТОВ\nЮНИТ-ЭКОНОМИКА LTV CAC" }
+  );
+  assert.ok(!withDeck.nextSteps.some(step => /юнит-экономик/iu.test(step.title)));
+  assert.ok(!withDeck.nextSteps.some(step => /рынк/iu.test(step.title)));
+  assert.ok(withDeck.nextSteps.some(step => /оплат/iu.test(step.title)));
+});
