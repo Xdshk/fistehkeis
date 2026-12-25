@@ -1,10 +1,10 @@
 // Демобаза кабинета МФТИ. Все команды, люди, компании и цифры вымышлены и не описывают настоящие результаты МФТИ.
 // Ничего случайного: строки ниже разворачиваются в ленты обновлений одинаково при каждом открытии.
-import { metrics, needLabels, noConsent, shareGroups } from "./profile.mjs?v=20261225p";
-import { domainLabels } from "./opportunities.mjs?v=20261225p";
-import { demoProfile, demoDocuments } from "./forms.mjs?v=20261225p";
-import { DEMO_DAY } from "./dates.mjs?v=20261225p";
-import { addDays } from "./office-model.mjs?v=20261225p";
+import { metrics, needLabels, noConsent, shareGroups } from "./profile.mjs?v=20261226a";
+import { domainLabels } from "./opportunities.mjs?v=20261226a";
+import { demoProfile, demoDocuments } from "./forms.mjs?v=20261226a";
+import { DEMO_DAY } from "./dates.mjs?v=20261226a";
+import { addDays } from "./office-model.mjs?v=20261226a";
 
 export const cohorts = [
   { id: "demo-autumn-26", program: "Физтех.Идея+", title: "Физтех.Идея+, осень 2026 (демо)", year: 2026, applied: 412, applyFrom: "2026-08-20", selectedAt: "2026-09-16", startedAt: "2026-09-21", demoDayAt: "2026-12-12", finishedAt: "2026-12-14", months: ["2026-09", "2026-10", "2026-11", "2026-12"] },
@@ -100,6 +100,17 @@ const autumn25 = `Штрих|ai,b2b|Читает чертежи и собира�
 Ритм города|student,games|Городские квесты о науке|team|iimm-zz---------|1|
 Эталон-софт|b2b|Электронный паспорт прибора|clients|mmppsss-sssssgg-|23|DPMG`;
 
+// Внешние проекты: пришли сами, в программах МФТИ пока не участвовали.
+const outside = { id: "demo-external", program: "", startedAt: "2026-09-01", applyFrom: "2026-10-01", months: ["2026-10", "2026-11", "2026-12"] };
+const external = `Агроскоп|hardware,ai|Определяет влажность зерна в хранилище без вскрытия мешков|contacts|mpp|40|PG
+Речевик|medtech,ai|Домашние занятия для восстановления речи после инсульта|contacts|rmm|6|
+Ткань-тест|hardware,b2b|Быстрая проверка состава ткани на складе|clients|-mp|22|P
+Сводка смены|b2b|Собирает записи мастеров участка в один журнал|clients|-ms|9|PM
+Лот-поиск|ecom,b2b|Находит закупки по описанию товара поставщика|money|--m|7|
+Гербарий|edtech|Определитель растений для школьных экспедиций|team|--i|1|`;
+const vuzy = ["Северный университет (вымышлен)", "Приборостроительный институт (вымышлен)", "Южный университет (вымышлен)"];
+const ways = ["friends", "channel", "event", "", "university"];
+
 const stageOf = { i: "idea", r: "prototype", m: "mvp", p: "pilot", s: "sales", g: "growth" };
 const people = ["Алина К.", "Тимур С.", "Вера Л.", "Глеб Н.", "Дарья М.", "Илья Ф.", "Ксения Р.", "Марк Т.", "Нина Б.", "Павел Г.", "Роман Ж.", "София Е.", "Фёдор А.", "Юлия В.", "Ян П."];
 const trackers = ["demo-tr-1", "demo-tr-2", "demo-tr-3", "demo-tr-4"];
@@ -140,14 +151,14 @@ function unfold(cohort, text, offset) {
         teamSize: 2 + n % 4, monthlyRevenue: customers * Number(price) * 1000, activeUsers: isBuilt && users !== null ? Math.round(users * 1.18 ** step) : null, payingCustomers: customers, pilots,
         investments: marks.includes("V") ? (step >= path.length * .6 ? 2500000 + (n % 3) * 750000 : 0) : n % 7 === 3 ? null : 0,
         grants: marks.includes("G") ? (step >= Math.min(path.length - 1, 2 + n % 3) ? (n % 2 ? 1000000 : 500000) : 0) : 0,
-        needs: isStopped ? [] : [needLabels[need]], programs: [cohort.program], details: { problem: "", solution: "", audience: "", business: "", team: "" }, contacts: sections.includes("contacts") ? "demo" + (n + 1) + "@example.com" : "", sheet: "", applications: [],
+        needs: isStopped ? [] : [needLabels[need]], programs: cohort.program ? [cohort.program] : [], details: { problem: "", solution: "", audience: "", business: "", team: "" }, contacts: sections.includes("contacts") ? "demo" + (n + 1) + "@example.com" : "", sheet: "", applications: [],
         sections, updatedAt: cohort.months[step] + "-" + String(day).padStart(2, "0") + "T09:00:00.000Z", consent
       };
       if (hidesMoney) for (const key of shareGroups.money.keys) update[key] = null;
       return [update];
     });
     const isDropped = marks.includes("N");
-    return { id, origin: "demo", name, founder: people[n % people.length], university: n % 6 === 5 ? "Другой вуз" : "МФТИ", cohortId: cohort.id, createdAt: cohort.applyFrom,
+    return { id, origin: "demo", name, founder: people[n % people.length], university: n % 6 === 5 ? vuzy[Math.floor(n / 6) % 3] : "МФТИ", source: n % 6 === 5 ? ways[Math.floor(n / 6) % 5] : "", cohortId: cohort.id, createdAt: cohort.applyFrom,
       part: { appliedAt: addDays(cohort.applyFrom, n % 18), started: true, finished: !isDropped, demoDay: marks.includes("D") && !isDropped }, updates };
   });
 }
@@ -159,10 +170,13 @@ const sphere = {
   part: { appliedAt: "2026-08-27", started: true, finished: true, demoDay: true },
   updates: demoProfile.history.slice(1, 3).map((record, index) => ({ details: { problem: sphereText["Проблема"], solution: sphereText["Решение"], audience: "", business: sphereText["Бизнес-модель"] ?? "", team: sphereText["Команда"] ?? "" }, contacts: "", sheet: "", applications: [], ...demoProfile.lastSent, sections: ["about", "growth", "details"], name: "Сфера", description: sphereText["Краткое описание"], stage: record.stage, ...Object.fromEntries(metrics.map(({ key }) => [key, shareGroups.growth.keys.includes(key) ? record[key] : null])), updatedAt: index ? demoProfile.lastSent.updatedAt : "2026-10-31T10:00:00.000Z" }))
 };
-export const projects = [sphere, ...unfold(cohorts[0], autumn26, 0), ...unfold(cohorts[1], spring26, 50), ...unfold(cohorts[2], autumn25, 80)];
+export const projects = [sphere, ...unfold(cohorts[0], autumn26, 0), ...unfold(cohorts[1], spring26, 50), ...unfold(cohorts[2], autumn25, 80),
+  ...unfold(outside, external, 100).map((project, index) => ({ ...project, cohortId: null, createdAt: project.updates[0].updatedAt.slice(0, 10), university: [vuzy[0], "", vuzy[1], vuzy[1], "", vuzy[2]][index], notStudent: [1, 4].includes(index), source: ways[index % 5],
+    // Двое уже подали заявку, но поток ещё не собран.
+    part: { 0: { appliedAt: "2026-12-21", started: false, finished: false, demoDay: false }, 3: { appliedAt: "2026-12-15", started: false, finished: false, demoDay: false } }[index] ?? null }))];
 const idOf = name => projects.find(project => project.name === name).id;
 
-export const care = projects.map((project, index) => ({ id: project.id, trackerId: project.name === "Сфера" || index % 11 === 6 ? null : trackers[index % 4], archived: false, nextContact: index % 8 === 2 ? "2026-12-" + (26 + index % 5) : null, stageMarks: [] }));
+export const care = projects.map((project, index) => ({ id: project.id, trackerId: project.name === "Сфера" || index % 11 === 6 ? null : trackers[index % 4], archived: false, nextContact: index % 8 === 2 && project.updates.at(-1).status !== "closed" ? "2026-12-" + (26 + index % 5) : null, stageMarks: [] }));
 export const tasks = [
   { id: "demo-task-1", projectId: idOf("Диалект"), title: "Познакомить с заказчиком расшифровки", due: "2026-12-23", done: false },
   { id: "demo-task-2", projectId: idOf("Партитура"), title: "Узнать, почему команда на паузе", due: "2026-12-28", done: false },
@@ -180,13 +194,14 @@ export const touches = [
 export const requests = [
   ["Диалект", "clients", "Нужны 2–3 компании, которые готовы дать записи совещаний для пилота", "2026-12-19"], ["Криостат", "grant", "Помогите выбрать грант на изготовление первого образца", "2026-12-21"],
   ["Биомаркер", "legal", "Кому принадлежат права на код, написанный в лаборатории?", "2026-12-16"], ["Оптика-М", "pilot", "Ищем завод, где есть камеры на посту сварки", "2026-12-22"],
-  ["Глоссарий", "team", "Ищем разработчика мобильного приложения", "2026-12-08"], ["Штрих", "investments", "Готовим раунд, нужен взгляд на финансовую модель", "2026-12-11"], ["Гермес", "pitch", "Хотим отрепетировать питч для партнёра", "2026-12-04"]
+  ["Речевик", "expert", "Нужен врач-реабилитолог: проверить набор упражнений", "2026-12-23"], ["Агроскоп", "pilot", "Ищем элеватор для зимнего испытания", "2026-11-19"], ["Глоссарий", "team", "Ищем разработчика мобильного приложения", "2026-12-08"], ["Штрих", "investments", "Готовим раунд, нужен взгляд на финансовую модель", "2026-12-11"], ["Гермес", "pitch", "Хотим отрепетировать питч для партнёра", "2026-12-04"]
 ].map(([name, category, text, day], index) => ({ id: "demo-req-" + (index + 1), projectId: idOf(name), projectName: name, category, text, createdAt: day + "T10:00:00.000Z" }));
 export const answers = [
+  { id: "demo-req-6", status: "solved", solvedAt: "2026-12-22", assigneeId: "demo-ex-3", reply: "Познакомили с элеватором, испытание в январе.", programId: "", expertId: "demo-ex-3" },
   { id: "demo-req-3", status: "work", assigneeId: "demo-ex-2", reply: "", programId: "", expertId: "demo-ex-2" },
-  { id: "demo-req-5", status: "clarify", assigneeId: "demo-tr-3", reply: "Напишите, на чём сделан сервис сейчас и сколько часов в неделю нужно.", programId: "", expertId: "" },
-  { id: "demo-req-6", status: "work", assigneeId: "demo-ex-1", reply: "", programId: "", expertId: "demo-ex-1" },
-  { id: "demo-req-7", status: "solved", assigneeId: "demo-ex-5", reply: "Провели репетицию, запись отправили команде.", programId: "", expertId: "demo-ex-5" }
+  { id: "demo-req-7", status: "clarify", assigneeId: "demo-tr-3", reply: "Напишите, на чём сделан сервис сейчас и сколько часов в неделю нужно.", programId: "", expertId: "" },
+  { id: "demo-req-8", status: "work", assigneeId: "demo-ex-1", reply: "", programId: "", expertId: "demo-ex-1" },
+  { id: "demo-req-9", status: "solved", solvedAt: "2026-12-08", assigneeId: "demo-ex-5", reply: "Провели репетицию, запись отправили команде.", programId: "", expertId: "demo-ex-5" }
 ];
 export const partners = [
   { id: "demo-co-1", company: "Завод «Вектор» (вымышлен)", industry: "hardware", task: "Находить проблемы на испытательных стендах и насосах до остановки", technology: "датчики, вибрация, проверка логов, предупреждение о сбоях", stages: ["pilot", "sales", "growth"], pilot: "Работа без выхода данных в интернет", budget: null, due: "2027-02-15", ownerId: "demo-tr-2", status: "select", picked: [], results: [], createdAt: "2026-12-18" },
@@ -199,5 +214,5 @@ export const polygon = [
 ];
 for (const [expertId, name, at, text] of [["demo-ex-2", "Биомаркер", "2026-12-17", "Права на код: какие документы собрать"], ["demo-ex-1", "Штрих", "2026-12-14", "Разобрали допущения финансовой модели"], ["demo-ex-3", "Контур", "2026-12-09", "Условия пилота на заводе"], ["demo-ex-5", "Гермес", "2026-12-07", "Репетиция питча"]]) experts.find(({ id }) => id === expertId).consultations.push({ projectId: idOf(name), at, text });
 
-export const demoSeed = { cohorts, projects, care, tasks, notes, touches, requests, answers, partners, polygon, experts, programs: [], collections: [] };
+export const demoSeed = { cohorts, projects, care, tasks, notes, touches, requests, answers, partners, polygon, experts, programs: [], collections: [], queue: [] };
 export { noConsent, DEMO_DAY };

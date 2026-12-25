@@ -1,7 +1,7 @@
 // База экспертов и трекеров.
-import { skills } from "../core/office-model.mjs?v=20261225p";
-import { domainLabels } from "../core/opportunities.mjs?v=20261225p";
-import { el, button, link, empty, openDialog, formOf, dateText, projectsWord } from "./kit.mjs?v=20261225p";
+import { skills } from "../core/office-model.mjs?v=20261226a";
+import { domainLabels } from "../core/opportunities.mjs?v=20261226a";
+import { el, button, link, empty, openDialog, formOf, dateText, projectsWord } from "./kit.mjs?v=20261226a";
 
 export function renderExperts(app) {
   const { base } = app;

@@ -1,6 +1,6 @@
 // Отчёты: предпросмотр и те же данные в XLSX, CSV и PDF.
-import { reportKinds, buildReport, reportXlsx, reportCsv } from "../core/office-report.mjs?v=20261225p";
-import { el, button, empty, table, download, XLSX, dateText, printPage } from "./kit.mjs?v=20261225p";
+import { reportKinds, buildReport, reportXlsx, reportCsv } from "../core/office-report.mjs?v=20261226a";
+import { el, button, link, empty, table, download, XLSX, dateText, printPage } from "./kit.mjs?v=20261226a";
 
 const say = value => value === null ? "Нет данных" : typeof value === "number" ? value.toLocaleString("ru-RU") : value;
 
@@ -10,7 +10,7 @@ export function renderReports(app) {
   const report = buildReport(kind, app.filters(), period, app.base, { today: app.today(), isDemo: app.isDemo });
   const name = (app.isDemo ? "Демо, " : "") + report.title.replace("Отчёт: ", "Отчёт, ") + ", " + app.today();
   return [
-    el("div", { className: "view-head" }, el("div", {}, el("h1", {}, "Отчёты"), el("p", { className: "section-sub" }, "Выберите вид и период. В файлы попадёт то же, что на экране."))),
+    el("div", { className: "view-head" }, el("div", {}, el("h1", {}, "Отчёты"), el("p", { className: "section-sub" }, "Выберите вид и период. В файлы попадёт то же, что на экране.")), link("Сколько времени сэкономит кабинет", app.href("effect"))),
     el("div", { className: "signal-row", role: "group", "aria-label": "Вид отчёта" }, Object.entries(reportKinds).map(([key, title]) => button(title, "chip-btn", () => app.setParams({ kind: key === "all" ? "" : key }), { id: "kind-" + key, "aria-pressed": String(key === kind) }))),
     app.filterBar(["program", "cohort", "stage", "year", "industry", "university", "tracker"], true),
     report.projects.length ? [el("div", { className: "head-actions report-actions" }, button("Скачать Excel", "primary", () => download(name + ".xlsx", reportXlsx(report), XLSX), { id: "report-xlsx" }), button("Сохранить PDF", "secondary", () => printPage(name, page(report, true)), { id: "report-pdf" }), button("Скачать CSV", "secondary", () => download(name + ".csv", reportCsv(report), "text/csv;charset=utf-8"), { id: "report-csv" }), el("p", { className: "small" }, "PDF: в окне печати выберите «Сохранить как PDF».")), el("article", { className: "report" }, page(report, false))]

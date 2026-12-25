@@ -1,5 +1,5 @@
 // Правки раскладки поверх шаблона: что автор подвинул, убрал и добавил, и порядок слайдов. Размеры в пунктах, слайд 960×540.
-import { plain, fitText, tableHeights, TABLE_SIZES } from "./text-fit.mjs?v=20261225p";
+import { plain, fitText, tableHeights, TABLE_SIZES } from "./text-fit.mjs?v=20261226a";
 
 /*
   layout: {

@@ -2543,6 +2543,7 @@ export function explainOpportunity(item, facts, profile, needed = ["name", "prob
 export function recommendOpportunities(facts = {}, { rawText = "", now = Date.now(), known = {}, items: catalog = opportunities } = {}) {
   const hasFacts = Object.values(facts).some(value => String(value ?? "").trim());
   // known: стадия и темы, которые автор выбрал в профиле. Они важнее догадок по тексту.
+  // isExternal: команда не из МФТИ. Программы ОСП ей не поднимаем выше других, внутренний трек диплома не предлагаем.
   const found = detectProfile(facts);
   const domains = [...new Set([...(known.domains ?? []), ...found.domains])];
   const stage = known.stage ?? found.stage;
@@ -2559,11 +2560,11 @@ export function recommendOpportunities(facts = {}, { rawText = "", now = Date.no
     const stageMatch = item.stages.includes(profile.stage);
     const domainMatch = allowsAll || matchedDomains.length > 0 || profile.domains.length === 0;
     const goalMatch = matchedGoals.length > 0;
-    const fitsProject = hasFacts && stageMatch && domainMatch && (item.category === "osp" || goalMatch || matchedDomains.length > 0);
+    const fitsProject = hasFacts && stageMatch && domainMatch && ((item.category === "osp" && !known.isExternal) || goalMatch || matchedDomains.length > 0) && !(known.isExternal && item.id === "mipt-startup-as-diploma");
     const paidPenalty = /^Платно/iu.test(item.cost ?? "") ? -22 : 0;
     const score =
       (fitsProject ? 100 : 0) +
-      (item.category === "osp" ? 30 : 0) +
+      (item.category === "osp" && !known.isExternal ? 30 : 0) +
       matchedGoals.length * 14 +
       matchedDomains.length * 12 +
       (statusBoost[statusOf(item, now)] ?? 0) +

@@ -1,19 +1,22 @@
 // Одна версия на все файлы: GitHub Pages кэширует их по отдельности. Меняем вместе с index.html.
-import { reviewDocuments, buildDraft, joinLines, sameTitle } from "../core/application.mjs?v=20261225p";
-import { forms, demoDocuments as exampleDocuments, demoEconomy, demoSlides } from "../core/forms.mjs?v=20261225p";
-import { buildSheet, sheetIntro, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261225p";
-import { recommendOpportunities, explainOpportunity, opportunities, goalLabels, statusLabels, categoryLabels } from "../core/opportunities.mjs?v=20261225p";
-import { createStore, mergeCatalog } from "../core/office-store.mjs?v=20261225p";
-import { matchesDates, byNearest } from "../core/tracker.mjs?v=20261225p";
-import { mountTracker } from "./tracker-view.mjs?v=20261225p";
-import { withMetrics } from "../core/profile.mjs?v=20261225p";
-import { todayMoscow, DEMO_DAY } from "../core/dates.mjs?v=20261225p";
-import { mountProfile } from "./profile-view.mjs?v=20261225p";
-import { withoutName } from "../core/pitch.mjs?v=20261225p";
-import { mountPitchEditor, forgetPitch } from "./pitch-editor.mjs?v=20261225p";
-import { mountCalculator } from "./economy-form.mjs?v=20261225p";
-import { getProxyUrl, setProxyUrl, analyzeViaProxy } from "./ai.mjs?v=20261225p";
-import { readDocument, FileProblem } from "./extract.mjs?v=20261225p";
+import { reviewDocuments, buildDraft, joinLines, sameTitle } from "../core/application.mjs?v=20261226a";
+import { forms, demoDocuments as exampleDocuments, demoEconomy, demoSlides } from "../core/forms.mjs?v=20261226a";
+import { buildSheet, sheetIntro, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261226a";
+import { recommendOpportunities, explainOpportunity, opportunities, goalLabels, statusLabels, categoryLabels } from "../core/opportunities.mjs?v=20261226a";
+import { createStore, mergeCatalog } from "../core/office-store.mjs?v=20261226a";
+import { matchesDates, byNearest } from "../core/tracker.mjs?v=20261226a";
+import { mountTracker } from "./tracker-view.mjs?v=20261226a";
+import { withMetrics, latest } from "../core/profile.mjs?v=20261226a";
+import { todayMoscow, dayOf, DEMO_DAY } from "../core/dates.mjs?v=20261226a";
+import { mountProfile } from "./profile-view.mjs?v=20261226a";
+import { withoutName } from "../core/pitch.mjs?v=20261226a";
+import { mountPitchEditor, forgetPitch } from "./pitch-editor.mjs?v=20261226a";
+import { mountCalculator } from "./economy-form.mjs?v=20261226a";
+import { getProxyUrl, setProxyUrl, analyzeViaProxy } from "./ai.mjs?v=20261226a";
+import { readDocument, FileProblem } from "./extract.mjs?v=20261226a";
+import { mountTour, currentTour, endTour } from "./tour.mjs?v=20261226a";
+import { mountResearch } from "./research-bar.mjs?v=20261226a";
+import { FOUNDER_DEMO_KEY as DEMO_KEY } from "../core/demo-tour.mjs?v=20261226a";
 
 const $ = id => document.getElementById(id);
 const PROJECT_KEY = "odna-zayavka:project";
@@ -44,6 +47,7 @@ let economy = null;          // строки краткого итога, тол
 let economyNumbers = null;   // { revenue, expenses } того же расчёта, для графика
 let pitch = null;            // редактор презентации
 let calculator = null;
+let research = null;         // запись проверки на участниках, только если она начата
 let saved = readSaved();     // { facts, date } последнего настоящего проекта из этого браузера
 let view = "programs";       // открытая вкладка результата
 let pending = null;          // { view, value } куда вернуться, когда появятся факты
@@ -80,6 +84,7 @@ function plural(count, one, few, many) {
 
 function show(step) {
   document.title = "Одна заявка";
+  research?.pass(step);
   for (const screen of document.querySelectorAll(".screen")) screen.hidden = screen.id !== step;
   updateSteps();
   window.scrollTo(0, 0);
@@ -216,7 +221,6 @@ function clearSaved() {
 
 /* Демопроект: отдельно от работы автора */
 
-const DEMO_KEY = "odna-zayavka:demo";
 // Переход в кабинет МФТИ и обратно не должен стирать правки в демо. Живёт до закрытия вкладки.
 addEventListener("pagehide", () => {
   if (!isDemo()) return;
@@ -370,7 +374,7 @@ function renderSlots(focusSlot = null) {
   }));
 
   const hasDocuments = slots.some(({ doc }) => doc);
-  $("start").textContent = hasDocuments ? "Разобрать проект" : "Загрузить файл";
+  $("start").querySelector("b").textContent = hasDocuments ? "Разобрать проект" : "Загрузить проект";
   $("start-files").hidden = !hasDocuments;
 
   const bar = $("compare-bar");
@@ -989,6 +993,7 @@ function renderResult() {
   const { name, sections } = buildSheet(facts);
   const isEmpty = !name && sections.length === 0;
   $("result").hidden = $("result-tabs").hidden = isEmpty;
+  if (!isEmpty) research?.result();
   applySheetTheme();
   renderSheet();
   renderMessage();
@@ -1067,6 +1072,7 @@ const project = mountProfile($("project"), {
     go(step);
     if (key) { if (extraKeys.has(key)) extrasOpen = true; $("own-" + key)?.focus(); }
   },
+  apply: item => openTarget(item.applyFormId ? { view: "form", value: item.applyFormId } : { view: "message", value: item.messageRecipient }),
   onChange: () => { if (!$("draft").hidden) renderResult(); },
   office, programs: catalogItems,
   // Контакты передаются отдельной отметкой, поэтому в листе для Офиса их нет. Даты проверки тоже нет: иначе лист «менялся» бы каждый день.
@@ -1274,8 +1280,13 @@ narrow.addEventListener("change", () => setSourceOpen(false));
 document.addEventListener("keydown", event => {
   if (event.key === "Escape" && $("source").classList.contains("open")) closeSource();
 });
-$("example").addEventListener("click", startDemo);
-$("leave-demo").addEventListener("click", () => { leaveDemo(); show("documents"); });
+$("materials").addEventListener("click", () => {
+  if (!Object.values(savedFacts()).some(Boolean)) { $("manual").click(); return; }
+  if (!review.length) openManual(saved.facts);
+  view = "pitch";
+  go("draft");
+});
+$("leave-demo").addEventListener("click", () => { endTour(); leaveDemo(); show("documents"); tour.draw(); });
 $("open-office").addEventListener("click", () => { go("project"); project.open("office"); });
 // Настоящий проект открывает рабочую базу кабинета, демо и пустой браузер: демобазу.
 $("role-office").addEventListener("click", event => { event.currentTarget.href = "../office/index.html?base=" + (!isDemo() && (saved || project.hasAny()) ? "work" : "demo"); });
@@ -1306,10 +1317,41 @@ if (new URLSearchParams(location.search).has("ai")) {
   url.searchParams.delete("ai");
   history.replaceState(null, "", url);
 }
+/* Показ для жюри: панель ведёт по этим же экранам, формы подтверждает человек */
+
+const put = (id, value) => { const node = $(id); node.value = value; node.dispatchEvent(new Event("input", { bubbles: true })); };
+const demoRequests = () => office().founderView(project.current().projectId).requests;
+const isMainFilled = () => review.length > 0 && review.every(({ key }) => extraKeys.has(key) || answers[key]?.trim());
+const tour = mountTour("founder", {
+  places: {
+    project: () => go("project"), documents: () => go("documents"), review: () => go("review"),
+    programs: () => { view = "programs"; go("draft"); }, pitch: () => { view = "pitch"; go("draft"); }, metrics: () => go("project"),
+    share: () => { go("project"); document.querySelector(".update-offer")?.scrollIntoView({ block: "start" }); },
+    ask: () => { go("project"); project.open("office"); $("ask-office").scrollIntoView({ block: "center" }); }
+  },
+  acts: {
+    documents: startReview,
+    // Где документы спорят, берём последний вариант: он из свежей презентации.
+    review: () => { confirmAgreed(); for (const field of $("fields").querySelectorAll(".field")) if (!field.querySelector("input[type=radio]:checked")) [...field.querySelectorAll(".option:not(.option-own) input[type=radio]")].at(-1)?.click(); },
+    metrics: () => { document.querySelector(".project-actions .primary").click(); for (const [key, value] of Object.entries({ monthlyRevenue: "240000", payingCustomers: "6", activeUsers: "18", pilots: "3", teamSize: "3", grants: "0" })) put("m-" + key, value); },
+    share: () => { if (!$("offer-send")) project.open("office"); ($("offer-send") ?? $("send-update")).click(); },
+    ask: () => { $("ask-office").click(); put("ask-category", "expert"); put("ask-text", "Нужен человек с опытом продаж заводам: проверить договор и цену подписки до 15 января."); }
+  },
+  isDone: {
+    documents: () => $("documents").hidden, review: isMainFilled, metrics: () => latest(project.current())?.date === DEMO_DAY,
+    share: () => dayOf(project.current().lastSent?.updatedAt ?? "") === DEMO_DAY, ask: () => demoRequests().length > 0
+  }
+});
+research = mountResearch({
+  stage: () => document.querySelector(".screen:not([hidden])").id,
+  measure: () => ({ isDemo: isDemo(), fixes: review.filter(({ key, options }) => options.length && choices[key] === "own").length, mismatches: review.filter(field => field.state === "conflict" && !complements(field)).length,
+    missed: review.length ? review.filter(({ key }) => !extraKeys.has(key) && !answers[key]?.trim()).length : null })
+});
+
 showView(view);
 renderSaved();
 renderSlots();
 updateSteps();
 // Есть проект: начинаем с него, а не с загрузки файла.
-if (new URLSearchParams(location.search).has("demo")) { history.replaceState(null, "", location.pathname); resumeDemo(); }
+if (new URLSearchParams(location.search).has("demo") || currentTour()?.step.side === "founder") { history.replaceState(null, "", location.pathname); resumeDemo(); tour.enter(); }
 else if (saved) go("project");

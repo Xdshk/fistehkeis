@@ -31,7 +31,7 @@ test("История идёт по датам, порядок ввода не в
 test("В обновление попадают только разрешённые группы, контактов нет", () => {
   const facts = { name: "Икс", description: "Описание" };
   const update = buildUpdate(profile, facts, { groups: ["about", "growth"] }, "2026-12-25T10:00:00.000Z");
-  assert.deepEqual(Object.keys(update), ["schemaVersion", "projectId", "name", "description", "industry", "stage", "status", "teamSize", "monthlyRevenue", "activeUsers", "payingCustomers", "pilots", "investments", "grants", "needs", "programs", "details", "contacts", "sheet", "applications", "sections", "updatedAt", "consent"]);
+  assert.deepEqual(Object.keys(update), ["schemaVersion", "projectId", "name", "description", "industry", "stage", "status", "teamSize", "monthlyRevenue", "activeUsers", "payingCustomers", "pilots", "investments", "grants", "needs", "programs", "details", "contacts", "sheet", "applications", "university", "notStudent", "source", "sections", "updatedAt", "consent"]);
   assert.deepEqual([update.stage, update.payingCustomers, update.pilots, update.activeUsers, update.monthlyRevenue], ["pilot", 8, 0, null, null]);
   assert.deepEqual([update.needs, update.programs, update.consent], [[], [], { office: true, experts: false, partners: false, partnerMoney: false }]);
   assert.ok(!JSON.stringify(update).includes("example.com"));

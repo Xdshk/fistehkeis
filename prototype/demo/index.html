@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a0a0b">
+  <title>Демо — Одна заявка</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../ui/style.css?v=20261226a">
+  <script type="module" src="demo.mjs?v=20261226a"></script>
+</head>
+<body class="demo-page">
+  <header class="top"><div class="top-inner"><a class="brand" href="../ui/index.html"><span class="brand-name">Одна заявка</span></a></div></header>
+  <main>
+    <h1 tabindex="-1" id="demo-title">Посмотреть демо</h1>
+    <p class="section-sub" id="demo-lead">Один проект на двух сторонах: основатель готовит материалы, сотрудник МФТИ помогает. Экраны настоящие, проекты, люди и цифры вымышлены.</p>
+    <ol class="entry" id="scenarios"></ol>
+    <section class="demo-reset" aria-labelledby="reset-title">
+      <h2 id="reset-title">Начать с чистого листа</h2>
+      <p class="small" id="reset-state" role="status"></p>
+      <button type="button" class="secondary" id="reset-all">Вернуть демо к началу</button>
+    </section>
+  </main>
+  <dialog class="export" id="reset-dialog" aria-labelledby="reset-question">
+    <h2 id="reset-question">Вернуть демо к началу?</h2>
+    <p>Исчезнут правки в демобазе и обновления «Сферы». Ваши настоящие проекты и рабочая база не изменятся.</p>
+    <div class="actions"><button type="button" class="primary" id="reset-yes">Вернуть</button><button type="button" class="text-btn" id="reset-no">Отмена</button></div>
+  </dialog>
+</body>
+</html>

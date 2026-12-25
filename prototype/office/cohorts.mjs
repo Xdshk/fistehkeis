@@ -1,7 +1,7 @@
 // Программы и потоки: путь команд, доли со знаменателем и сравнение потоков.
-import { cohortFunnel, share, checkpointSummary } from "../core/office-model.mjs?v=20261225p";
-import { el, button, link, empty, panel, openDialog, formOf, dateText, projectsWord } from "./kit.mjs?v=20261225p";
-import { compareCohorts } from "./overview.mjs?v=20261225p";
+import { cohortFunnel, share, checkpointSummary } from "../core/office-model.mjs?v=20261226a";
+import { el, button, link, empty, panel, openDialog, formOf, dateText, projectsWord } from "./kit.mjs?v=20261226a";
+import { compareCohorts } from "./overview.mjs?v=20261226a";
 
 export function renderCohorts(app, id) {
   const { base } = app;
@@ -28,7 +28,7 @@ function renderCohort(app, cohort) {
   };
   return [link("← Все потоки", app.href("cohorts"), "back"),
     el("div", { className: "view-head" }, el("div", {}, el("h1", {}, cohort.title), el("p", { className: "section-sub" }, "Старт " + dateText(cohort.startedAt) + (cohort.demoDayAt ? ", демо-день " + dateText(cohort.demoDayAt) : "") + (cohort.finishedAt ? ", завершение " + dateText(cohort.finishedAt) : ""))),
-      el("div", { className: "head-actions" }, button("Изменить поток", "secondary", () => editCohort(app, cohort), { id: "edit-cohort" }), link("Реестр потока", app.href("registry", { cohort: cohort.id }), "btn-compact"), link("Отчёт", app.href("reports", { kind: "cohort", cohort: cohort.id }), "btn-compact"))),
+      el("div", { className: "head-actions" }, button("Изменить поток", "secondary", () => editCohort(app, cohort), { id: "edit-cohort" }), link("До и после", app.href("progress", { cohort: cohort.id }), "btn-compact"), link("Реестр потока", app.href("registry", { cohort: cohort.id }), "btn-compact"), link("Отчёт", app.href("reports", { kind: "cohort", cohort: cohort.id }), "btn-compact"))),
     panel("Путь потока", "Длина полосы это доля от числа, указанного рядом.", el("ol", { className: "path-steps" }, steps.map(line))),
     panel("Продолжают работать", "Только те, кто ответил в срок. Про остальных данных нет.", el("ul", { className: "path-steps" }, later.map(item => el("li", {}, el("span", { className: "step-label" }, "Через " + item.label), item.due.length ? button(String(item.active.length), "step-count", () => app.showProjects("Работают через " + item.label, item.active), { disabled: !item.active.length }) : el("span", { className: "step-count" }, "—"), el("span", { className: "bar-track" }, item.answered.length ? bar(item.active.length / item.answered.length) : null),
       el("span", { className: "small" }, item.due.length ? share(item.active.length, item.answered.length) + " от " + item.answered.length + " ответивших, ответили " + item.answered.length + " из " + item.due.length : item.notYet.length ? "Срок ещё не наступил" : "Нет выпускников")))))];

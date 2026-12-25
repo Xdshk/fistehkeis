@@ -1,7 +1,7 @@
 // Обращения команд: ответственный, статус, ответ, программа или эксперт. Основатель видит только ответ и статус.
-import { statusOf } from "../core/opportunities.mjs?v=20261225p";
-import { requestStatuses, requestCategories, matchExperts } from "../core/office-model.mjs?v=20261225p";
-import { el, button, link, empty, openDialog, formOf, dateText } from "./kit.mjs?v=20261225p";
+import { statusOf } from "../core/opportunities.mjs?v=20261226a";
+import { requestStatuses, requestCategories, matchExperts } from "../core/office-model.mjs?v=20261226a";
+import { el, button, link, empty, openDialog, formOf, dateText } from "./kit.mjs?v=20261226a";
 
 export function renderRequests(app) {
   const { base } = app;
@@ -42,7 +42,7 @@ export function answerRequest(app, request) {
   openDialog(request.projectName + ": " + request.categoryLabel.toLowerCase(), [el("blockquote", {}, request.text), form.nodes], { onSave: () => {
     const { values } = form.read();
     if (["clarify", "solved"].includes(values.status) && !values.reply) return values.status === "clarify" ? "Напишите, что нужно уточнить." : "Напишите команде, чем закончилось.";
-    app.store.put("answers", { id: request.id, ...values });
+    app.store.put("answers", { id: request.id, ...values, solvedAt: values.status === "solved" ? (request.status === "solved" && request.solvedAt) || app.today() : null });
     // Консультация остаётся в истории эксперта, повторное сохранение её не удваивает.
     const expert = base.experts.find(({ id }) => id === values.expertId);
     if (expert && !expert.consultations.some(({ requestId }) => requestId === request.id)) app.store.put("experts", { ...expert, consultations: [...expert.consultations, { requestId: request.id, projectId: request.projectId, at: app.today(), text: "Предложен по запросу: " + request.categoryLabel.toLowerCase() }] });

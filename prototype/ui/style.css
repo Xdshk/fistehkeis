@@ -198,6 +198,7 @@ dialog.project-dialog { width: min(760px, calc(100vw - 24px)); max-width: none; 
 .form-row input[type="file"] { max-width: 100%; font-size: 13.5px; color: var(--ash); }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 20px; align-items: end; }
 .project-dialog .btn-compact { margin-top: 18px; }
+.project-dialog h3 { margin: 16px 0 2px; font-size: 15px; }
 .project-dialog .actions { position: sticky; bottom: 0; margin: 20px 0 0; padding: 14px 0 2px; background: inherit; }
 .project-dialog form { background: inherit; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; clear: both; }
@@ -457,6 +458,62 @@ dd.empty { font-size: 14px; color: var(--dim); }
 .checks li { font-size: 14.5px; }
 .checks strong { font-weight: 500; }
 .checks li p { margin-top: 2px; color: var(--ash); }
+
+/* Первый вход: три дела вместо длинного выбора */
+.entry { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-block: 1px solid var(--frame); }
+.entry li + li { border-left: 1px solid var(--hairline); }
+.entry button { display: grid; align-content: start; gap: 6px; width: 100%; height: 100%; padding: 22px 24px 26px; background: none; border: 0; text-align: left; cursor: pointer; transition: background .12s ease; }
+.entry li:first-child button { padding-left: 0; }
+.entry button:hover { background: var(--folio); }
+.entry b { font: 400 24px/1.25 var(--serif); letter-spacing: -.01em; }
+.entry button:hover b { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+.entry span { max-width: 34ch; font-size: 14px; color: var(--ash); }
+a.secondary { color: var(--paper); text-decoration: none; }
+
+/* Предложение обновить сведения */
+.update-offer { max-width: none; margin: 24px 0 32px; scroll-margin-top: 84px; }
+.update-offer .note-actions + .small { margin-top: 14px; }
+.update-offer h2 { font: 400 22px/1.3 var(--serif); letter-spacing: -.01em; }
+.update-offer .compare { margin: 14px 0 4px; }
+
+/* Демо по шагам */
+.has-tour { padding-bottom: 150px; }
+.tour { position: fixed; z-index: 30; inset: auto 0 0; display: grid; grid-template-columns: 240px minmax(0, 1fr) auto; align-items: center; gap: 10px 32px; padding: 16px 28px; background: var(--ledge); border-top: 1px solid var(--frame); }
+.tour-count { font-size: 13px; color: var(--ash); }
+.tour h2 { font: 400 20px/1.25 var(--serif); letter-spacing: -.01em; }
+.tour-text { max-width: 68ch; font-size: 15px; }
+.tour-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.demo-page .section-sub { max-width: 62ch; margin-bottom: 36px; }
+.demo-page a.brand { color: var(--paper); text-decoration: none; }
+.demo-reset { margin-top: 48px; }
+.demo-reset h2 { font: 400 24px/1.25 var(--serif); }
+.demo-reset .secondary { margin-top: 14px; }
+.demo-reset .secondary:disabled { color: var(--dim); cursor: default; }
+.research-bar { justify-content: flex-start; }
+.research-clock { margin: 14px 0 20px; font: 400 56px/1.1 var(--serif); font-variant-numeric: lining-nums tabular-nums; }
+.research-start { max-width: 860px; }
+.research-start .primary { display: block; margin-top: 20px; }
+.research-start h3 { margin: 0 0 4px; font-size: 15px; }
+.research-start .small + h3, .research-start .small + .small { margin-top: 16px; }
+.demo-page.office main { max-width: 1120px; margin: 0 auto; }
+@media (max-width: 1000px) {
+  .tour { grid-template-columns: minmax(0, 1fr) auto; padding: 14px 24px; }
+  .tour-text { grid-column: 1 / -1; grid-row: 2; }
+  .tour-actions { grid-column: 1 / -1; }
+  .has-tour { padding-bottom: 250px; }
+}
+@media (max-width: 720px) {
+  .entry { grid-template-columns: minmax(0, 1fr); }
+  .entry li + li { border-left: 0; border-top: 1px solid var(--hairline); }
+  .entry button, .entry li:first-child button { padding: 18px 0 20px; }
+  .tour { padding: 12px 16px; }
+  .tour h2 { font-size: 18px; }
+  .tour-text { font-size: 14px; }
+  .tour-actions { gap: 8px 14px; }
+  .tour-actions .primary { order: -1; flex: 1 1 100%; }
+  .update-offer { scroll-margin-top: 104px; }
+}
+@media print { .tour, .research-bar { display: none !important; } }
 
 /* Калькулятор: одинаковый на отдельной странице и внутри листа */
 .calc{display:grid;grid-template-columns:minmax(0,1.32fr) minmax(0,1fr);gap:48px;align-items:start;margin-top:8px}

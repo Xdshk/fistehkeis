@@ -1,10 +1,10 @@
 // «Мой проект»: профиль, показатели по датам и согласованные обновления для ОСП. Всё хранится в этом браузере.
-import { domainLabels } from "../core/opportunities.mjs?v=20261225p";
-import { demoProfile } from "../core/forms.mjs?v=20261225p";
-import { stages, projectStatuses, needLabels, metrics, shareGroups, audiences, noConsent, detailLabels, UPDATES_KEY, readMetric, sayMetric, emptyProfile, readProfile, timeline, latest, series, compareRecords, buildUpdate, buildRevocation, compareUpdates, appendUpdate, metricFacts, readiness, catalogStageOf } from "../core/profile.mjs?v=20261225p";
-import { requestCategories, requestStatuses } from "../core/office-model.mjs?v=20261225p";
-import { dayOf, stampNow } from "../core/dates.mjs?v=20261225p";
-import { drawLine } from "./line-chart.mjs?v=20261225p";
+import { demoProfile } from "../core/forms.mjs?v=20261226a";
+import { stages, projectStatuses, needLabels, metrics, shareGroups, audiences, noConsent, detailLabels, sources, notableChanges, changesMark, UPDATES_KEY, readMetric, sayMetric, emptyProfile, readProfile, timeline, latest, series, compareRecords, buildUpdate, buildRevocation, compareUpdates, appendUpdate, metricFacts, readiness, catalogStageOf } from "../core/profile.mjs?v=20261226a";
+import { requestCategories, requestStatuses, isExternal } from "../core/office-model.mjs?v=20261226a";
+import { domainLabels, explainOpportunity, recommendOpportunities } from "../core/opportunities.mjs?v=20261226a";
+import { dayOf, stampNow } from "../core/dates.mjs?v=20261226a";
+import { drawLine } from "./line-chart.mjs?v=20261226a";
 
 const PROFILES_KEY = "odna-zayavka:profiles";
 const tabs = { overview: "Обзор", growth: "Динамика", office: "Связь с МФТИ" };
@@ -23,10 +23,10 @@ const newId = () => crypto.randomUUID?.() ?? [...crypto.getRandomValues(new Uint
 
 /**
  * facts(): ответы автора. setFacts(patch): записать их в проект. go(step): открыть другой раздел.
- * onChange(): профиль изменился, подбор и документы нужно пересчитать.
+ * apply(программа): открыть поля заявки или сообщение, если они есть. onChange(): профиль изменился, подбор и документы нужно пересчитать.
  * office(): хранилище, общее с кабинетом МФТИ. papers(): { sheet, applications } для передачи Офису. programs(): каталог с правками Офиса.
  */
-export function mountProfile(root, { el, today, readableDate, isDemo, facts, setFacts, go, onChange, office, papers, programs }) {
+export function mountProfile(root, { el, today, readableDate, isDemo, facts, setFacts, go, apply, onChange, office, papers, programs }) {
   let list = readAll();
   let demo = null;
   let isKept = true;
@@ -67,8 +67,9 @@ export function mountProfile(root, { el, today, readableDate, isDemo, facts, set
     return stampNow(isDemo(), [profile.updatedAt, ...marks].filter(at => typeof at === "string").sort().at(-1));
   }
 
-  function save(profile, event = "") {
-    const now = stamp(profile);
+  // isQuiet: настройка экрана, дата обновления проекта от неё не меняется.
+  function save(profile, event = "", isQuiet = false) {
+    const now = isQuiet ? profile.updatedAt : stamp(profile);
     const next = { ...profile, updatedAt: now, log: event ? [...profile.log, { at: now, text: event }] : profile.log };
     if (isDemo()) demo = next;
     else {
@@ -108,6 +109,7 @@ export function mountProfile(root, { el, today, readableDate, isDemo, facts, set
       bar,
       el("p", { className: "hint", id: "project-message", role: "status" }, notice),
       ...renderOffers(),
+      ...(tab === "office" ? [] : renderUpdateOffer(shown)),
       el("div", { className: "project-view" }, ...{ overview: renderOverview, growth: renderGrowth, office: renderOffice }[tab](shown, own)),
       ...(isKept || isDemo() ? [] : [el("p", { className: "small" }, "Браузер запретил хранилище: профиль исчезнет, когда вы закроете вкладку.")]));
     if (tab === "growth") drawChart(shown);
@@ -155,6 +157,33 @@ export function mountProfile(root, { el, today, readableDate, isDemo, facts, set
         button("Оставить мой текст", "text-btn", () => { offers = offers.filter(offer => offer.key !== key); render(); }))));
   }
 
+  /** Мягкое предложение: появляется после существенных изменений, ничего не отправляет само. */
+  function renderUpdateOffer(profile) {
+    const changes = notableChanges(profile);
+    // Кто ещё ничего не передавал, увидит предложение только после второго обновления: первое нужно ему самому.
+    if (profile.offerOff || !changes.length || profile.offerLater === changesMark(changes) || (!profile.lastSent && profile.history.length < 2)) return [];
+    const sent = profile.lastSent;
+    const chosen = groups ?? profile.groups;
+    const hidden = Object.keys(shareGroups).filter(key => !chosen.includes(key));
+    const names = keys => keys.map(key => shareGroups[key].title.toLowerCase()).join(", ");
+    const stage = latest(profile).stage;
+    const benefit = changes.some(({ key }) => key === "stage") && stage ? "Офис увидит стадию «" + stages[stage] + "» и сможет подсказать программы под неё." : "Офис увидит свежие цифры, и вам не придётся пересказывать их в запросе или заявке.";
+    const set = (patch, text) => { save({ ...currentOrNew(), ...patch }, "", true); notice = text; render(); root.querySelector("#project-message")?.scrollIntoView({ block: "nearest" }); };
+    return [el("section", { className: "project-note update-offer", "aria-labelledby": "update-offer-title" },
+      el("h2", { id: "update-offer-title" }, "Вы обновили показатели проекта. Хотите обновить сведения в МФТИ?"),
+      el("p", { className: "small" }, sent ? "Последнее подтверждение: " + readableDate(dayOf(sent.updatedAt)) + "." : "Раньше вы ничего не передавали. Это необязательно: подбор, документы и история работают и без Офиса."),
+      el("table", { className: "compare" }, el("thead", {}, el("tr", {}, ...["Что изменилось", sent ? "Есть у Офиса" : "Раньше", "Сейчас"].map(text => el("th", { scope: "col" }, text)))),
+        el("tbody", {}, ...changes.map(({ label, before, after }) => el("tr", { className: "is-changed" }, el("th", { scope: "row" }, label), el("td", { "data-label": sent ? "Есть у Офиса" : "Раньше" }, before), el("td", { "data-label": "Сейчас" }, after))))),
+      el("dl", {}, el("div", {}, el("dt", {}, "Уйдёт в Офис"), el("dd", {}, chosen.length ? names(chosen) : "Пока ничего: сначала выберите данные")),
+        el("div", {}, el("dt", {}, "Останется у вас"), el("dd", {}, hidden.length ? names(hidden) : "Файлы, тексты анкет и расчёт экономики")), el("div", {}, el("dt", {}, "Зачем это вам"), el("dd", {}, benefit))),
+      el("div", { className: "note-actions" },
+        ...(chosen.length ? [button("Обновить сведения", "primary", () => confirmUpdate(profile), { id: "offer-send" })] : []),
+        button("Выбрать данные", chosen.length ? "secondary" : "primary", () => { open("office"); root.querySelector("#share-about").focus(); }, { id: "offer-choose" }),
+        button("Позже", "text-btn", () => set({ offerLater: changesMark(changes) }, "Хорошо. Напомним, когда показатели изменятся ещё раз."), { id: "offer-later" }),
+        button("Не предлагать автоматически", "text-btn", () => set({ offerOff: true }, "Больше не предлагаем. Включить обратно можно в разделе «Связь с МФТИ»."), { id: "offer-off" })),
+      el("p", { className: "small" }, "Перед отправкой покажем всё, что уйдёт. Без подтверждения ничего не передаётся."))];
+  }
+
   /* Обзор */
 
   function renderOverview(profile, own) {
@@ -163,7 +192,7 @@ export function mountProfile(root, { el, today, readableDate, isDemo, facts, set
     const unknown = metrics.filter(({ key }) => !record || record[key] === null);
     const ready = readiness(own, profile);
     const rows = [
-      ["Отрасль", profile.industry.join(", "), "industry"], ["Команда", own.team, "team"], ["Достижения", own.results, "results"],
+      ["Отрасль", profile.industry.join(", "), "industry"], ["Вуз", profile.notStudent ? "Не студенты" : profile.university, "university"], ["Команда", own.team, "team"], ["Достижения", own.results, "results"],
       ["Нужно сейчас", [profile.needs.map(key => needLabels[key]).join(", "), own.ask].filter(Boolean).join("\n"), "ask"],
       ["Пройденные программы", profile.programs.join("\n"), "programs"], ["Акселераторы", profile.accelerators.join("\n"), "accelerators"],
       ["Контакты", profile.contacts || own.contacts, "contacts"]
@@ -283,13 +312,32 @@ export function mountProfile(root, { el, today, readableDate, isDemo, facts, set
         el("p", {}, sent ? "Последнее обновление: " + readableDate(dayOf(sent.updatedAt)) + "." : "Вы ещё не передавали обновлений."),
         ...(sent ? [el("p", { className: "small" }, changed.length ? "С тех пор изменилось: " + changed.map(({ label }) => label.toLowerCase()).join(", ") + "." : "С тех пор ничего не изменилось.")] : []),
         ...(profile.consent.office ? [button("Отозвать согласие", "text-btn", () => revoke(profile), { id: "revoke" }),
-          el("p", { className: "small" }, "Отзыв добавит в журнал запись без сведений. Прежние записи останутся в истории, стереть их отсюда нельзя.")] : []),
+          el("p", { className: "small" }, "Можно и сузить согласие: снимите отметку и подтвердите обновление. Снятое сразу исчезнет из кабинета, графиков, отчётов и подборок.")] : []),
+        el("label", { className: "check" }, el("input", { type: "checkbox", id: "offer-on", checked: !profile.offerOff, onchange: event => { save({ ...currentOrNew(), offerOff: !event.target.checked, offerLater: "" }, "", true); notice = event.target.checked ? "Будем предлагать обновить сведения после важных изменений." : "Больше не предлагаем обновлять сведения."; render(); } }), el("span", {}, "Предлагать обновить сведения после важных изменений")),
         el("h3", {}, "Зачем это Офису"),
         el("p", {}, "После акселератора Офис теряет проекты из виду. По свежим данным он видит, кто дошёл до пилота или продаж и кому что нужно."),
         el("h3", {}, "Зачем это вам"),
         el("ul", {}, ...["Подбор программ идёт по текущей стадии", "Пустые места в презентации и заявках заполняются показателями", "Офис видит ваш запрос и может предложить помощь", "С вашего согласия проект может попасть в подборку для компаний"].map(text => el("li", {}, text))),
         el("p", { className: "small" }, "Поддержку или инвестиции это не гарантирует."))),
-      renderRequests(profile)];
+      ...renderPrograms(profile), renderRequests(profile)];
+  }
+
+  /** Программы ОСП под этот проект. Если ничего не подходит, так и говорим. */
+  function renderPrograms(profile) {
+    const own = facts();
+    const outside = isExternal(profile);
+    const record = latest(profile);
+    if (!record?.stage && !clean(own.about) && !clean(own.problem)) return [];
+    const { profile: found, allItems } = recommendOpportunities(own, { known: known(), items: programs().filter(({ category }) => category === "osp") });
+    const items = allItems.filter(item => item.recommended && item.status !== "closed").slice(0, 3);
+    return [el("section", { className: "asks" },
+      el("div", { className: "asks-head" }, el("h2", {}, "Программы ОСП для вашего проекта"), button("Предложить проект Офису", "secondary", () => askOffice(profile, true), { id: "offer-project" })),
+      el("p", { className: "small" }, (outside ? "Команда не из МФТИ: внутренний трек диплома не показываем. Берут ли внешних участников, проверьте на странице программы. " : "") + "Участие и передача сведений необязательны, остальные разделы работают без них."),
+      ...(items.length ? [el("ul", { className: "asks-list" }, ...items.map(item => { const { matched, check } = explainOpportunity(item, own, found); return el("li", {},
+        el("div", {}, el("a", { href: item.url, target: "_blank", rel: "noopener", className: "inline-link" }, item.title), el("p", { className: "small" }, item.statusLabel)),
+        el("div", {}, el("p", {}, matched.join(". ") + "."), ...(check.length ? [el("p", { className: "small" }, "Проверьте: " + check[0])] : [])),
+        el("p", { className: "asks-status" }, item.applyFormId || item.messageRecipient ? button(item.applyFormId ? "Открыть заявку" : "Собрать пост", "btn-compact", () => apply(item), { "aria-label": (item.applyFormId ? "Открыть заявку: " : "Собрать пост: ") + item.title }) : "")); }))]
+        : [el("p", {}, "Сейчас подходящих программ ОСП не нашлось. ", button("Посмотреть гранты и другие программы", "text-btn", () => go("programs")))]))];
   }
 
   /* Запросы в Офис: статус и ответ приходят из кабинета МФТИ. */
@@ -297,7 +345,7 @@ export function mountProfile(root, { el, today, readableDate, isDemo, facts, set
   function renderRequests(profile) {
     const { tracker, requests } = office().founderView(profile.projectId);
     const offered = id => programs().find(item => item.id === id);
-    return el("section", { className: "asks" },
+    return el("section", { className: "asks", id: "asks" },
       el("div", { className: "asks-head" }, el("h2", {}, "Запросы в Офис"), button("Написать запрос", "secondary", () => askOffice(profile), { id: "ask-office" })),
       ...(tracker ? [el("p", {}, "Ваш трекер: " + tracker.name + ". " + tracker.about + ".")] : []),
       ...(requests.length ? [el("ul", { className: "asks-list" }, ...requests.map(request => {
@@ -311,11 +359,11 @@ export function mountProfile(root, { el, today, readableDate, isDemo, facts, set
       }))] : [el("p", { className: "small" }, "Пока запросов нет. Можно попросить о клиентах, эксперте, гранте или подготовке к питчу.")]));
   }
 
-  function askOffice(profile) {
-    const category = pickOne("ask-category", Object.entries(requestCategories).map(([key, { label }]) => [key, label]), "clients");
-    const text = area("ask-text", "", 4);
+  function askOffice(profile, isIntro = false) {
+    const category = pickOne("ask-category", Object.entries(requestCategories).map(([key, { label }]) => [key, label]), isIntro ? "expert" : "clients");
+    const text = area("ask-text", isIntro ? "Хотим познакомиться с Офисом и понять, какая программа подойдёт проекту" + (firstLine(facts().name) ? " «" + firstLine(facts().name) + "»" : "") + "." : "", 4);
     openDialog("Запрос в Офис", [row("Тема", category), row("Что нужно", text, "Одна конкретная просьба: кого ищете, к какому сроку."),
-      el("p", { className: "small" }, "Запрос появится в кабинете МФТИ этого браузера вместе с названием проекта. Контакты сюда не добавляем.")], "Передать запрос", () => {
+      el("p", { className: "small" }, "Запрос появится в кабинете МФТИ этого браузера вместе с названием проекта. Остальные сведения передаются только по вашим отметкам выше.")], "Передать запрос", () => {
       if (clean(text.value).length < 10) { text.focus(); return "Опишите просьбу хотя бы одним предложением."; }
       try { office().addRequest({ projectId: profile.projectId, projectName: firstLine(facts().name) || profile.name || "Проект без названия", category: category.value, text: clean(text.value).slice(0, 1500) }); }
       catch (error) { return "Запрос не сохранён: " + error.message; }
@@ -367,10 +415,13 @@ export function mountProfile(root, { el, today, readableDate, isDemo, facts, set
   }
 
   function revoke(profile) {
-    openDialog("Отозвать согласие?", [el("p", {}, "Новые сведения передаваться не будут. В журнал добавится запись об отзыве, прежние записи останутся в истории.")], "Отозвать", () => {
+    openDialog("Отозвать согласие?", [el("p", {}, "Кабинет МФТИ сразу перестанет показывать ваши сведения."),
+      el("h3", {}, "Исчезнет у Офиса"), el("p", {}, "Описание, стадия, показатели, графики, лист, заявки и контакты: в карточке, поиске, отчётах, выгрузках и подборках для партнёров и экспертов."),
+      el("h3", {}, "Останется у Офиса"), el("p", {}, "Название с пометкой «Согласие отозвано», тексты ваших запросов и внутренние заметки сотрудников. Файлы, которые сотрудник скачал раньше, отозвать нельзя."),
+      el("h3", {}, "Останется у вас"), el("p", {}, "Вся ваша история и документы в этом браузере. Если снова дадите согласие, прежние сведения к Офису не вернутся: он увидит только новое обновление. Это прототип без сервера: старые записи журнала лежат в этом браузере, кабинет их не читает.")], "Отозвать", () => {
       const problem = writeUpdate(buildRevocation(profile.projectId, stamp(profile)));
       if (problem) return problem;
-      save({ ...profile, groups: [], consent: noConsent(), lastSent: null }, "Согласие на передачу в МФТИ отозвано");
+      save({ ...profile, groups: [], consent: noConsent(), lastSent: null, offerOff: true, offerLater: "" }, "Согласие на передачу в МФТИ отозвано");
       groups = allowed = null;
       notice = "Согласие отозвано. В кабинете МФТИ прежние сведения больше не показываются.";
       return "";
@@ -468,6 +519,10 @@ export function mountProfile(root, { el, today, readableDate, isDemo, facts, set
     const programs = area(id("programs"), profile.programs.join("\n"), 2);
     const accelerators = area(id("accelerators"), profile.accelerators.join("\n"), 2);
     const contacts = area(id("contacts"), profile.contacts || own.contacts, 2);
+    const university = el("input", { id: id("university"), value: profile.university, maxLength: 120, autocomplete: "off", "aria-describedby": id("university") + "-hint", disabled: profile.notStudent });
+    const notStudent = el("input", { type: "checkbox", id: id("not-student"), checked: profile.notStudent });
+    notStudent.addEventListener("change", () => { university.disabled = notStudent.checked; });
+    const source = pickOne(id("source"), [["", "Не указано"], ...Object.entries(sources)], profile.source);
     const set = (title, holder) => el("fieldset", { className: "form-row" }, el("legend", {}, title), holder);
     const fact = key => { const { label, hint } = factInputs.find(field => field.key === key); return row(label, texts[key], hint); };
     openDialog("Профиль проекта", [
@@ -476,6 +531,7 @@ export function mountProfile(root, { el, today, readableDate, isDemo, facts, set
       el("div", { className: "form-row" }, el("label", { htmlFor: file.id }, "Логотип"), preview, file, logoError),
       fact("about"), set("Отрасль", industry), row("Другая отрасль", otherIndustry), fact("team"), fact("results"), set("Какая помощь нужна", needs), fact("ask"),
       row("Пройденные программы", programs, "Каждая с новой строки."), row("Акселераторы", accelerators, "Где участвовали или участвуете."),
+      row("Вуз, необязательно", university, "Сервис работает для любых команд. В МФТИ уйдёт, только если вы отметите это отдельно."), el("label", { className: "check" }, notStudent, el("span", {}, "Мы не студенты")), row("Откуда узнали об ОСП, необязательно", source),
       row("Контакты", contacts, "Хранятся в этом браузере и попадают в ваши документы. В МФТИ уйдут, только если вы отметите это отдельно.")
     ], "Сохранить", () => {
       if (!clean(name.value) && list.length && !isDemo()) { name.focus(); return "Впишите название: по нему сервис находит историю проекта."; }
@@ -483,11 +539,11 @@ export function mountProfile(root, { el, today, readableDate, isDemo, facts, set
         .filter(([key, value]) => value !== (key === "name" ? firstLine(own.name) : clean(own[key]))));
       const next = { ...profile, name: firstLine(name.value), logo,
         industry: [...new Set([...picked(industry), ...otherIndustry.value.split(",").map(clean).filter(Boolean)])], needs: picked(needs),
-        programs: linesOf(programs.value), accelerators: linesOf(accelerators.value), contacts: clean(contacts.value) };
+        programs: linesOf(programs.value), accelerators: linesOf(accelerators.value), contacts: clean(contacts.value), university: notStudent.checked ? "" : clean(university.value), notStudent: notStudent.checked, source: source.value };
       const clash = !isDemo() && list.find(other => other.projectId !== profile.projectId && sameName(other.name, next.name));
       if (clash) { name.focus(); return "Проект с таким названием уже есть в этом браузере. Выберите другое."; }
-      const titles = { name: "название", about: "описание", team: "команда", results: "достижения", ask: "запрос", logo: "логотип", industry: "отрасль", needs: "потребности", programs: "программы", accelerators: "акселераторы", contacts: "контакты" };
-      const changed = [...Object.keys(patch), ...["logo", "industry", "needs", "programs", "accelerators", "contacts"].filter(key => JSON.stringify(next[key]) !== JSON.stringify(profile[key]))];
+      const titles = { name: "название", about: "описание", team: "команда", results: "достижения", ask: "запрос", logo: "логотип", industry: "отрасль", needs: "потребности", programs: "программы", accelerators: "акселераторы", contacts: "контакты", university: "вуз", notStudent: "отметка «не студенты»", source: "откуда узнали об ОСП" };
+      const changed = [...Object.keys(patch), ...["logo", "industry", "needs", "programs", "accelerators", "contacts", "university", "notStudent", "source"].filter(key => JSON.stringify(next[key]) !== JSON.stringify(profile[key]))];
       if (!changed.length) return "";
       if (Object.keys(patch).length) setFacts(patch);
       save(next, "Изменён профиль: " + changed.map(key => titles[key]).join(", "));
@@ -505,16 +561,17 @@ export function mountProfile(root, { el, today, readableDate, isDemo, facts, set
     return canvas.toDataURL("image/png");
   }
 
+  /** Что автор указал о стадии, темах и задачах: для подбора программ. */
+  function known() {
+    const profile = current();
+    if (!profile) return {};
+    const keys = Object.entries(domainLabels).filter(([, text]) => profile.industry.includes(text)).map(([key]) => key);
+    return { stage: catalogStageOf(profile) ?? undefined, domains: keys, goals: profile.needs, isExternal: isExternal(profile) };
+  }
+
   return {
-    render, open, current,
+    render, open, current, known,
     hasAny: () => list.length > 0,
-    /** Что автор указал о стадии, темах и задачах: для подбора программ. */
-    known() {
-      const profile = current();
-      if (!profile) return {};
-      const keys = Object.entries(domainLabels).filter(([, text]) => profile.industry.includes(text)).map(([key]) => key);
-      return { stage: catalogStageOf(profile) ?? undefined, domains: keys, goals: profile.needs };
-    },
     resetDemo() { demo = null; groups = allowed = null; offers = []; notice = ""; tab = "overview"; },
     restoreDemo(profile) { demo = readProfile(JSON.stringify(profile)); },
     /** Удаляет профиль вместе с проектом. Действующее согласие отзывается, иначе его потом не отозвать. */

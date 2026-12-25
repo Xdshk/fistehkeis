@@ -1,13 +1,13 @@
 // Хранилище обоих кабинетов. Экраны знают только эти функции: чтобы перейти на сервер, меняется adapter, а не интерфейс.
 // Сейчас данные лежат в браузере: это синхронизация вкладок одного устройства, а не многопользовательская система.
-import { UPDATES_KEY, appendUpdate, readUpdate } from "./profile.mjs?v=20261225p";
-import { requestCategories } from "./office-model.mjs?v=20261225p";
-import { DEMO_DAY, dayOf, stampNow } from "./dates.mjs?v=20261225p";
-import { demoSeed } from "./office-demo.mjs?v=20261225p";
+import { UPDATES_KEY, appendUpdate, readUpdate } from "./profile.mjs?v=20261226a";
+import { requestCategories } from "./office-model.mjs?v=20261226a";
+import { DEMO_DAY, dayOf, stampNow } from "./dates.mjs?v=20261226a";
+import { demoSeed } from "./office-demo.mjs?v=20261226a";
 
 export const REQUESTS_KEY = "osp:requests:v1";
 const VERSION = 1;
-const stateKey = base => "osp:office:" + base + ":v1";
+export const stateKey = base => "osp:office:" + base + ":v1";
 export const bases = { demo: "Демо", work: "Рабочая" };
 const emptySeed = Object.fromEntries(Object.keys(demoSeed).map(type => [type, []]));
 /** Вымышленные записи узнаются по идентификатору и никогда не попадают в рабочую базу, и наоборот. */

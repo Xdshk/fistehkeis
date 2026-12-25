@@ -1,6 +1,6 @@
 // «Мои заявки»: выбранные программы, статусы и сроки. Список живёт только в этом браузере.
-import { todayMoscow } from "../core/dates.mjs?v=20261225p";
-import { statuses, isDone, nearestDate, datesOf, daysLeft, byNearest, setStatus, readTracker, buildCalendar } from "../core/tracker.mjs?v=20261225p";
+import { todayMoscow } from "../core/dates.mjs?v=20261226a";
+import { statuses, isDone, nearestDate, datesOf, daysLeft, byNearest, setStatus, readTracker, buildCalendar } from "../core/tracker.mjs?v=20261226a";
 
 const TRACKER_KEY = "odna-zayavka:tracker";
 
