@@ -5,7 +5,7 @@ import { forms, demoDocuments } from "./forms.mjs";
 import { draftPitch, buildPitch, withoutName } from "./pitch.mjs";
 import { buildScene, startCards, startTable, richRuns, joinRuns, BOLD, ACCENT } from "./scene.mjs";
 import { pitchTemplates } from "./pitch-templates/index.mjs";
-import { emptyChart, parseNumber, readChart, chartXml } from "./chart.mjs";
+import { emptyChart, parseNumber, readChart, chartXml, labelSide } from "./chart.mjs";
 import { readDocument } from "../ui/extract.mjs";
 import { economySummary, whyNotOwn } from "../ui/economy-form.mjs";
 
@@ -139,6 +139,8 @@ test("Главное значение: выбор автора, иначе по�
   assert.deepEqual([accent({}), accent({ type: "hbar" }), accent({ accent: 0 })], [2, 1, 0]);
   const pair = table([["А", "1", "2"], ["Б", "3", "4"]], { series: ["Раз", "Два"] });
   assert.equal(readChart(pair).data.accent, -1);
+  const near = readChart({ ...pair, type: "line" }).data;
+  assert.deepEqual([labelSide(near, 0), labelSide(near, 1)], ["r", "t"], "подписи соседних линий стоят по разные стороны");
   assert.ok(readChart({ ...pair, type: "stack" }).data);
   assert.ok(readChart({ ...months, type: "stack" }).problem);
 });

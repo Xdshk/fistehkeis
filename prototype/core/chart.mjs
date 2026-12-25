@@ -64,7 +64,7 @@ export const formatValues = data => {
 
 /** Разметка графика в пунктах, общая для превью и файла. Подписи значений стоят у самих столбцов и точек, поэтому шкала нужна только длинной линии. */
 export function chartFrame(data, width, height) {
-  const isMany = data.type === "line" && data.labels.length > 6;
+  const isMany = data.type === "line" && (data.labels.length > 6 || data.series.length > 1);
   const hasLegend = data.series.length > 1;
   const top = (data.heading ? 42 : 24) + (hasLegend ? 24 : 0);
   const names = data.type === "hbar" ? Math.min(width * 0.36, Math.max(...data.labels.map(label => label.length)) * 7 + 14) : 0;
@@ -84,12 +84,22 @@ export function chartFrame(data, width, height) {
 // На длинной линии подписываем крайние, максимум и минимум, остальное читается по шкале.
 const labelledPoints = data => new Set(data.series.flatMap(({ values }) => data.series.length > 1 ? [values.length - 1] : [0, values.length - 1, values.indexOf(Math.max(...values)), values.indexOf(Math.min(...values))]));
 
+/** Где стоит подпись точки: t сверху, r справа, b снизу, l слева. У нескольких линий подписи расходятся, даже если концы рядом. */
+export function labelSide(data, s) {
+  if (data.series.length === 1) return "t";
+  const ends = data.series.map(({ values }) => values.at(-1));
+  const rank = ends.map((_, i) => i).sort((a, b) => ends[b] - ends[a] || a - b).indexOf(s);
+  if (rank < 2) return rank ? "r" : "t";
+  // Внизу у самой оси стоят подписи месяцев.
+  return ends[s] > Math.max(...data.series.flatMap(({ values }) => values)) * 0.2 ? "b" : "l";
+}
+
 /** Ровная шкала для превью. PowerPoint подбирает свою так же, поэтому в файл её не пишем: после правки чисел она пересчитается. */
-export function chartScale(data) {
+export function chartScale(data, height = 160) {
   const values = data.type === "stack" ? data.labels.map((_, i) => data.series.reduce((sum, { values }) => sum + values[i], 0)) : data.series.flatMap(({ values }) => values);
   const high = Math.max(0, ...values);
   const low = Math.min(0, ...values);
-  const rough = (high - low || 1) / 7;
+  const rough = (high - low || 1) / Math.min(7, Math.max(2, Math.floor(height / 22) - 1));
   const power = 10 ** Math.floor(Math.log10(rough));
   const step = [1, 2, 5, 10].find(part => part * power >= rough) * power;
   return { min: low ? -Math.ceil(-low * 1.05 / step) * step : 0, max: high ? Math.ceil(high * 1.05 / step) * step : low ? 0 : 1, step };
@@ -131,13 +141,13 @@ export function chartXml(data, style, [width, height] = [530, 300]) {
   const place = (x, y, w, h, inner = false) => `<c:layout><c:manualLayout>${inner ? '<c:layoutTarget val="inner"/>' : ""}<c:xMode val="edge"/><c:yMode val="edge"/><c:x val="${(x / width).toFixed(4)}"/><c:y val="${(y / height).toFixed(4)}"/>${w ? `<c:w val="${(w / width).toFixed(4)}"/><c:h val="${(h / height).toFixed(4)}"/>` : ""}</c:manualLayout></c:layout>`;
   const none = "<c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>";
   const flags = '<c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/>';
-  const position = `<c:dLblPos val="${isLine ? "t" : isStack ? "ctr" : "outEnd"}"/>`;
+  const position = s => `<c:dLblPos val="${isLine ? labelSide(data, s) : isStack ? "ctr" : "outEnd"}"/>`;
   const number = `<c:numFmt formatCode="${format}" sourceLinked="0"/>${none}`;
-  const labels = () => {
-    const accent = data.accent >= 0 ? `<c:dLbl><c:idx val="${data.accent}"/>${number}${font(16, style.ink, 1)}${position}${flags}</c:dLbl>` : "";
+  const labels = s => {
+    const accent = data.accent >= 0 ? `<c:dLbl><c:idx val="${data.accent}"/>${number}${font(16, style.ink, 1)}${position(s)}${flags}</c:dLbl>` : "";
     const hidden = view.labelled ? data.labels.map((_, i) => i).filter(i => !view.labelled.has(i) && i !== data.accent).map(i => [i, `<c:dLbl><c:idx val="${i}"/><c:delete val="1"/></c:dLbl>`]) : [];
     const list = [...hidden, ...(accent ? [[data.accent, accent]] : [])].sort(([a], [b]) => a - b).map(([, xml]) => xml).join("");
-    return `<c:dLbls>${list}${number}${font(isStack ? 12 : 13, isStack ? "FFFFFF" : data.accent >= 0 ? style.muted : style.ink, isStack ? 1 : 0)}${position}${flags}</c:dLbls>`;
+    return `<c:dLbls>${list}${number}${font(isStack ? 12 : 13, isStack ? "FFFFFF" : data.accent >= 0 ? style.muted : style.ink, isStack ? 1 : 0)}${position(s)}${flags}</c:dLbls>`;
   };
   const refs = ({ name, values }, i) => {
     const column = letter(i + 1);
@@ -151,10 +161,10 @@ export function chartXml(data, style, [width, height] = [530, 300]) {
     const color = style.colors[i];
     const { head, body } = refs(item, i);
     if (isLine) return `<c:ser>${head}<c:spPr><a:ln w="31750" cap="rnd">${fill(color)}<a:round/></a:ln></c:spPr>${ring(color, 9)}` +
-      (data.accent >= 0 ? `<c:dPt><c:idx val="${data.accent}"/>${ring(color, 13)}<c:bubble3D val="0"/></c:dPt>` : "") + labels() + body + '<c:smooth val="0"/></c:ser>';
+      (data.accent >= 0 ? `<c:dPt><c:idx val="${data.accent}"/>${ring(color, 13)}<c:bubble3D val="0"/></c:dPt>` : "") + labels(i) + body + '<c:smooth val="0"/></c:ser>';
     const base = data.accent >= 0 ? style.tint : color;
     return `<c:ser>${head}<c:spPr>${fill(base)}${isStack ? `<a:ln w="19050">${fill("FFFFFF")}</a:ln>` : ""}</c:spPr><c:invertIfNegative val="0"/>` +
-      (data.accent >= 0 ? `<c:dPt><c:idx val="${data.accent}"/><c:invertIfNegative val="0"/><c:bubble3D val="0"/><c:spPr>${fill(color)}</c:spPr></c:dPt>` : "") + labels() + body + "</c:ser>";
+      (data.accent >= 0 ? `<c:dPt><c:idx val="${data.accent}"/><c:invertIfNegative val="0"/><c:bubble3D val="0"/><c:spPr>${fill(color)}</c:spPr></c:dPt>` : "") + labels(i) + body + "</c:ser>";
   }).join("");
   const axes = '<c:axId val="111111111"/><c:axId val="222222222"/>';
   // Одна линия получает мягкую заливку: это вторая, площадная отрисовка того же столбца Excel.

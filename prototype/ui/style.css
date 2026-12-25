@@ -504,7 +504,11 @@ dd.empty { font-size: 14px; color: var(--dim); }
   .chart-fields { grid-template-columns: minmax(0, 1fr); }
   .pitch-foot { padding-bottom: max(16px, env(safe-area-inset-bottom)); gap: 10px; }
   .pitch-foot .primary { width: 100%; }
+  .pitch-templates { grid-template-columns: minmax(0, 1fr); }
+  /* Поле, куда встал курсор, не прячется под шапкой с панелью и под нижней плашкой. */
+  .pitch-main :is(.rich, input, select, button, summary) { scroll-margin: 150px 0 190px; }
   .chart-types { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pitch-tools { top: 92px; }
   .pitch-tools button { padding: 0 10px; min-height: 42px; }
   .pitch-block .chart-actions { gap: 10px; }
   .office-card { padding: 20px 16px; }

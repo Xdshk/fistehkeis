@@ -1,7 +1,7 @@
 // Превью слайда: рисует ту же раскладку, что уходит в файл, и даёт писать прямо на слайде.
 import { buildScene, richRuns, joinRuns, splitBullet, plain } from "../core/scene.mjs?v=20261225m";
 import { containBox } from "../core/pitch.mjs?v=20261225m";
-import { chartFrame, chartScale, formatValues } from "../core/chart.mjs?v=20261225m";
+import { chartFrame, chartScale, formatValues, labelSide } from "../core/chart.mjs?v=20261225m";
 
 const VERSION = "20261225m";
 export const imageUrl = (template, key) => new URL("./pitch/" + template.images[key] + "?v=" + VERSION, import.meta.url).href;
@@ -77,8 +77,8 @@ let gradients = 0;
 function chartNode({ data, box }, style) {
   const [, , width, height] = box;
   const view = chartFrame(data, width, height);
-  const { min, max, step } = chartScale(data);
   const [left, top, w, h] = view.plot;
+  const { min, max, step } = chartScale(data, h);
   const root = svg("svg", { viewBox: `0 0 ${width} ${height}`, class: "slide-chart", "font-family": style.font + ", sans-serif" });
   const say = formatValues(data);
   const color = name => "#" + name;
@@ -125,11 +125,13 @@ function chartNode({ data, box }, style) {
       root.append(wash, svg("polygon", { points: [center(0) + "," + y(0), ...values.map((value, i) => center(i) + "," + y(value)), center(values.length - 1) + "," + y(0)].join(" "), fill: `url(#${id})` }));
     }
     data.series.forEach(({ values }, s) => {
+      const side = labelSide(data, s);
+      const [dx, dy, align] = { t: [0, -12, "middle"], r: [11, 5, "start"], b: [0, 21, "middle"], l: [-11, 5, "end"] }[side];
       root.append(svg("polyline", { points: values.map((value, i) => center(i) + "," + y(value)).join(" "), fill: "none", stroke: color(style.colors[s]), "stroke-width": 2.5, "stroke-linejoin": "round", "stroke-linecap": "round" }));
       values.forEach((value, i) => {
         const isMain = i === data.accent;
         mark("circle", { cx: center(i), cy: y(value), r: isMain ? 6.5 : 4.5, fill: color(style.colors[s]), stroke: "#fff", "stroke-width": 2 }, data.labels[i] + ": " + say(value) + " " + data.unit);
-        if (!view.labelled || view.labelled.has(i) || isMain) text(center(i), y(value) - 12, say(value), { "font-size": isMain ? 16 : 13, "font-weight": isMain ? 700 : 400, fill: color(isMain || data.accent < 0 ? style.ink : style.muted) });
+        if (!view.labelled || view.labelled.has(i) || isMain) text(center(i) + dx, y(value) + dy, say(value), { "text-anchor": align, "font-size": isMain ? 16 : 13, "font-weight": isMain ? 700 : 400, fill: color(isMain || data.accent < 0 ? style.ink : style.muted) });
       });
     });
   } else {
