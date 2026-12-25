@@ -1,10 +1,10 @@
 // Одна версия на все файлы: GitHub Pages кэширует их по отдельности. Меняем вместе с index.html.
-import { reviewDocuments, buildDraft, joinLines } from "../core/application.mjs?v=20261225h";
-import { forms, demoDocuments as exampleDocuments } from "../core/forms.mjs?v=20261225h";
-import { buildSheet, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261225h";
-import { recommendOpportunities, goalLabels } from "../core/opportunities.mjs?v=20261225h";
-import { getProxyUrl, setProxyUrl, analyzeViaProxy } from "./ai.mjs?v=20261225h";
-import { readDocument, FileProblem } from "./extract.mjs?v=20261225h";
+import { reviewDocuments, buildDraft, joinLines } from "../core/application.mjs?v=20261225i";
+import { forms, demoDocuments as exampleDocuments } from "../core/forms.mjs?v=20261225i";
+import { buildSheet, sheetIntro, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261225i";
+import { recommendOpportunities, goalLabels } from "../core/opportunities.mjs?v=20261225i";
+import { getProxyUrl, setProxyUrl, analyzeViaProxy } from "./ai.mjs?v=20261225i";
+import { readDocument, FileProblem } from "./extract.mjs?v=20261225i";
 
 const $ = id => document.getElementById(id);
 const PROJECT_KEY = "odna-zayavka:project";
@@ -777,12 +777,32 @@ function renderResult() {
       ...sections.map(section => el("section", { className: "part-" + section.key }, el("h3", {}, section.title), el("p", {}, section.value)))),
     el("footer", {}, ...(name ? [el("p", {}, "Название проекта: " + name)] : []), el("p", {}, "Факты проверены автором " + checkedOn))
   );
+  renderBoard(facts, name, sections);
   renderMessage();
   renderApplication();
   renderOffice();
   renderCounts(facts);
   for (const id of ["sheet-message", "letter-message", "form-message", "office-message"]) $(id).textContent = "";
   $("copy-fallback").hidden = true;
+}
+
+// Экранный лист: те же факты, что и в PDF, пустые поля пропускаем.
+function renderBoard(facts, name, sections) {
+  const { intro, complete } = sheetIntro(facts);
+  const rows = sections.filter(({ key }) => key !== "problem" || !complete);
+  $("board-name").textContent = name;
+  $("board-name").hidden = !name;
+  $("board-name").classList.toggle("is-long", name.length > 24);
+  $("board-intro").textContent = intro;
+  $("board-intro").hidden = !intro;
+  $("board-facts").hidden = rows.length === 0;
+  $("board-facts").replaceChildren(...rows.map(({ title, value }) => el("div", {}, el("dt", {}, title), el("dd", {}, value))));
+}
+
+function showPreview(open) {
+  $("view-sheet").classList.toggle("show-preview", open);
+  $("toggle-preview").setAttribute("aria-expanded", String(open));
+  $("toggle-preview").textContent = open ? "Скрыть предпросмотр" : "Показать предпросмотр";
 }
 
 function renderMessage() {
@@ -840,6 +860,8 @@ function showView(next) {
   for (const button of document.querySelectorAll("[data-view]")) button.setAttribute("aria-pressed", String(button.dataset.view === view));
   for (const panel of document.querySelectorAll(".view")) panel.hidden = panel.id !== "view-" + view;
   $("copy-fallback").hidden = true;
+  // На листе заголовком служит название проекта.
+  $("draft").classList.toggle("is-sheet", view === "sheet" && !$("result").hidden);
   if (view === "message") grow($("letter"));
   if (view === "programs") mountCatalog("view-programs");
 }
@@ -915,7 +937,8 @@ for (const button of document.querySelectorAll("[data-mode]")) {
 $("build").addEventListener("click", () => go("draft"));
 for (const button of document.querySelectorAll("[data-view]")) button.addEventListener("click", () => showView(button.dataset.view));
 for (const input of document.querySelectorAll('input[name="recipient"]')) input.addEventListener("change", renderMessage);
-for (const input of document.querySelectorAll('input[name="sheet-theme"]')) input.addEventListener("change", applySheetTheme);
+for (const input of document.querySelectorAll('input[name="sheet-theme"]')) input.addEventListener("change", () => { applySheetTheme(); showPreview(true); });
+$("toggle-preview").addEventListener("click", () => showPreview(!$("view-sheet").classList.contains("show-preview")));
 $("letter").addEventListener("input", () => { messages[recipient()] = $("letter").value; grow($("letter")); });
 $("save-sheet").addEventListener("click", saveSheet);
 $("copy-sheet").addEventListener("click", event => copyText(sheetText(currentFacts(), checkedDate()), event.currentTarget, $("sheet-message"), "Текст листа скопирован."));

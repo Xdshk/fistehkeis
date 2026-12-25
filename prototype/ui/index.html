@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#0a0a0b">
   <title>Одна заявка</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=20261225h">
-  <script type="module" src="wave.mjs?v=20261225h"></script>
-  <script type="module" src="app.mjs?v=20261225h"></script>
+  <link rel="stylesheet" href="style.css?v=20261225i">
+  <script type="module" src="wave.mjs?v=20261225i"></script>
+  <script type="module" src="app.mjs?v=20261225i"></script>
 </head>
 <body>
   <header class="top">
@@ -149,11 +149,6 @@
         </div>
         <button type="button" class="secondary" data-step="review">Исправить факты</button>
       </div>
-      <div class="economic-strip">
-        <canvas aria-hidden="true" width="1000" height="220"></canvas>
-        <div><h2>Экономика проекта</h2><p>Воронка, CAC, LTV и прибыль после налогов</p></div>
-        <a href="economy.html" target="_blank" rel="noopener">Рассчитать экономику ↗</a>
-      </div>
       <div id="result">
         <div class="segments" role="group" aria-label="Вид результата">
           <button type="button" data-view="programs">Программы</button>
@@ -165,20 +160,47 @@
         <div class="view" id="view-programs"></div>
 
         <div class="view" id="view-sheet" hidden>
+          <div class="board-hero">
+            <canvas class="board-wave" id="wave" width="1500" height="560" aria-hidden="true"></canvas>
+            <p class="board-kind">Лист проекта</p>
+            <h2 id="board-name"></h2>
+            <p class="board-intro" id="board-intro"></p>
+          </div>
+          <div class="board-grid">
+            <div>
+              <dl class="board-facts" id="board-facts"></dl>
+              <div class="actions">
+                <button type="button" class="secondary" id="save-sheet">
+                  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2.5v9M5.5 8 9 11.5 12.5 8M3 15.5h12"/></svg>
+                  Скачать PDF
+                </button>
+                <button type="button" class="secondary" id="copy-sheet">Скопировать текст</button>
+                <button type="button" class="text-btn" data-step="review">Исправить факты</button>
+              </div>
+              <p class="hint" id="sheet-message" role="status"></p>
+            </div>
+            <section class="economy-card" aria-labelledby="economy-title">
+              <h2 id="economy-title">Экономика проекта</h2>
+              <p>Оцените прибыль, CAC и LTV</p>
+              <svg class="economy-chart" viewBox="0 0 420 130" fill="none" aria-hidden="true">
+                <defs><linearGradient id="chart-fill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f0efea" stop-opacity=".2"/><stop offset="1" stop-color="#f0efea" stop-opacity="0"/></linearGradient></defs>
+                <path d="M6 72C50 72 66 34 108 34S168 88 210 88 270 42 312 42 372 70 414 70V130H6Z" fill="url(#chart-fill)"/>
+                <path d="M6 72C50 72 66 34 108 34S168 88 210 88 270 42 312 42 372 70 414 70" stroke="#f0efea" stroke-width="1.6"/>
+                <g fill="#111114" stroke="#f0efea" stroke-width="1.6"><circle cx="6" cy="72" r="4"/><circle cx="108" cy="34" r="4"/><circle cx="210" cy="88" r="4"/><circle cx="312" cy="42" r="4"/><circle cx="414" cy="70" r="4"/></g>
+              </svg>
+              <a class="economy-go" href="economy.html" target="_blank" rel="noopener">Рассчитать экономику ↗</a>
+            </section>
+          </div>
           <div class="sheet-toolbar">
             <fieldset class="segments sheet-theme">
               <legend>Оформление PDF</legend>
               <label><input type="radio" name="sheet-theme" value="dark" checked> Тёмный лист</label>
               <label><input type="radio" name="sheet-theme" value="light"> Светлый для печати</label>
             </fieldset>
+            <button type="button" class="btn-compact" id="toggle-preview" aria-expanded="false" aria-controls="sheet">Показать предпросмотр</button>
           </div>
           <article class="paper" id="sheet" data-sheet-theme="dark"></article>
-          <div class="actions">
-            <button type="button" class="primary" id="save-sheet">Сохранить PDF</button>
-            <button type="button" class="secondary" id="copy-sheet">Скопировать текст</button>
-          </div>
-          <p class="hint" id="sheet-message" role="status"></p>
-          <p class="note">Откроется окно печати — выберите «Сохранить как PDF» и включите «Фоновая графика», чтобы сохранился тёмный фон. В следующий раз загрузите этот файл первым: сервис прочитает его и спросит, что изменилось.</p>
+          <p class="note">По кнопке «Скачать PDF» откроется окно печати — выберите «Сохранить как PDF» и включите «Фоновая графика», чтобы сохранился тёмный фон. В следующий раз загрузите этот файл первым: сервис прочитает его и спросит, что изменилось.</p>
         </div>
 
         <div class="view" id="view-message" hidden>

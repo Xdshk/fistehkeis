@@ -1,15 +1,29 @@
-const wave = document.querySelector(".economic-strip canvas");
+// Волна у названия проекта. Чистое украшение: ни данных, ни движения.
+const wave = document.getElementById("wave");
 const pen = wave.getContext("2d");
-const fade = pen.createLinearGradient(0, 0, wave.width, 0);
-fade.addColorStop(0, "transparent");
-fade.addColorStop(0.48, "rgba(255,255,255,0.82)");
-fade.addColorStop(1, "transparent");
+const { width, height } = wave;
+const LINES = 34;
+
+const fade = pen.createLinearGradient(0, 0, width, 0);
+fade.addColorStop(0.08, "rgba(240,239,234,0)");
+fade.addColorStop(0.34, "rgba(240,239,234,0.3)");
+fade.addColorStop(0.5, "rgba(240,239,234,0.75)");
+fade.addColorStop(0.86, "rgba(240,239,234,0.42)");
+fade.addColorStop(1, "rgba(240,239,234,0)");
 pen.strokeStyle = fade;
-pen.lineWidth = 1.3;
-for (let line = 0; line < 17; line++) {
-  const offset = line * 8;
+pen.lineWidth = 1.5;
+
+// Размах пучка меняет знак, поэтому линии сходятся и расходятся снова.
+// Небольшой сдвиг между линиями растягивает схождение, чтобы не было жёсткой точки.
+for (let line = 0; line < LINES; line++) {
+  const place = line / (LINES - 1) - 0.5;
   pen.beginPath();
-  pen.moveTo(0, 60 + offset);
-  pen.bezierCurveTo(405, 380 - offset * 1.7, 535, -240 + offset * 2.3, 1000, 160 - offset);
+  for (let step = 0; step <= 150; step++) {
+    const x = step / 150;
+    const phase = x - 0.46 + place * 0.16;
+    const y = (0.5 - 0.07 * Math.sin(x * Math.PI * 2) - 0.84 * place * Math.sin(phase * Math.PI * 1.15)) * height;
+    if (step) pen.lineTo(x * width, y);
+    else pen.moveTo(0, y);
+  }
   pen.stroke();
 }

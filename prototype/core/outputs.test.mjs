@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { reviewDocuments } from "./application.mjs";
 import { forms } from "./forms.mjs";
-import { buildSheet, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "./outputs.mjs";
+import { buildSheet, sheetIntro, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "./outputs.mjs";
 
 const fields = forms[0].fields;
 const facts = {
@@ -101,4 +101,12 @@ test("Сторителлинг-презентация без подписи «П
   assert.deepEqual(review.name, ["СменаПлан"]);
   assert.deepEqual(review.stage, ["5 тестовых аккаунтов и 2 пилота"]);
   assert.deepEqual(review.ask, ["От 150 000 ₽ на следующий этап\nЛимиты на данные и 10 пилотов"]);
+});
+
+test("Описание под названием берётся дословно, длинный текст не обрывается", () => {
+  assert.deepEqual(sheetIntro(facts), { intro: facts.problem, complete: true });
+  assert.deepEqual(sheetIntro({}), { intro: "", complete: true });
+  const tail = "Подробности. ".repeat(20).trim();
+  assert.deepEqual(sheetIntro({ problem: "Считаем прибыль 1.5 раза быстрее. " + tail }), { intro: "Считаем прибыль 1.5 раза быстрее.", complete: false });
+  assert.deepEqual(sheetIntro({ problem: "слово ".repeat(50).trim() }), { intro: "", complete: false });
 });

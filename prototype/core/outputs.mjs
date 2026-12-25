@@ -22,6 +22,17 @@ export function buildSheet(facts) {
   };
 }
 
+// Короткое описание под названием. Длинный текст не режем посреди фразы:
+// берём первую фразу целиком, а полный ответ остаётся среди фактов.
+const INTRO_LIMIT = 160;
+
+export function sheetIntro(facts) {
+  const problem = value(facts, "problem");
+  if (problem.length <= INTRO_LIMIT) return { intro: problem, complete: true };
+  const first = problem.split("\n")[0].match(/^.+?[.!?](?=\s|$)|^.+$/u)?.[0].trim() ?? "";
+  return { intro: first.length <= INTRO_LIMIT ? first : "", complete: false };
+}
+
 export function sheetText(facts, checkedOn) {
   const { name, sections: filled } = buildSheet(facts);
   return [
