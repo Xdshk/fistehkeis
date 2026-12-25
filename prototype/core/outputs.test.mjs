@@ -113,3 +113,12 @@ test("Описание под названием берётся дословно
   assert.deepEqual(sheetIntro({ problem: "Считаем прибыль 1.5 раза быстрее. " + tail }), { intro: "Считаем прибыль 1.5 раза быстрее.", complete: false });
   assert.deepEqual(sheetIntro({ problem: "слово ".repeat(50).trim() }), { intro: "", complete: false });
 });
+
+test("Анкеты программ берут решение, рынок и клиентов, а не только один ответ", () => {
+  const facts = { problem: "Долго", solution: "Быстро", audience: "Заводы", market: "Большой", competitors: "Ручной труд", business: "Подписка" };
+  const field = (id, key) => buildApplication(forms.find(form => form.id === id), facts).fields.find(item => item.key === key);
+  assert.equal(field("sprint-2", "summary").value, "Проблема: Долго\nРешение: Быстро");
+  assert.equal(field("sprint-2", "summary").maxChars, 500);
+  assert.equal(field("skolkovo-resident", "commercialization").value, "Клиенты: Заводы\nРынок: Большой\nКонкуренты: Ручной труд\nБизнес-модель: Подписка");
+  assert.equal(field("sber-student", "team").value, "");
+});

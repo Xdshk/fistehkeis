@@ -1,18 +1,18 @@
 // Одна версия на все файлы: GitHub Pages кэширует их по отдельности. Меняем вместе с index.html.
-import { reviewDocuments, buildDraft, joinLines, sameTitle } from "../core/application.mjs?v=20261225o";
-import { forms, demoDocuments as exampleDocuments, demoEconomy, demoSlides } from "../core/forms.mjs?v=20261225o";
-import { buildSheet, sheetIntro, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261225o";
-import { recommendOpportunities, explainOpportunity, opportunities, goalLabels } from "../core/opportunities.mjs?v=20261225o";
-import { createStore, mergeCatalog } from "../core/office-store.mjs?v=20261225o";
-import { matchesDates, byNearest } from "../core/tracker.mjs?v=20261225o";
-import { mountTracker } from "./tracker-view.mjs?v=20261225o";
-import { withMetrics } from "../core/profile.mjs?v=20261225o";
-import { mountProfile } from "./profile-view.mjs?v=20261225o";
-import { withoutName } from "../core/pitch.mjs?v=20261225o";
-import { mountPitchEditor, forgetPitch } from "./pitch-editor.mjs?v=20261225o";
-import { mountCalculator } from "./economy-form.mjs?v=20261225o";
-import { getProxyUrl, setProxyUrl, analyzeViaProxy } from "./ai.mjs?v=20261225o";
-import { readDocument, FileProblem } from "./extract.mjs?v=20261225o";
+import { reviewDocuments, buildDraft, joinLines, sameTitle } from "../core/application.mjs?v=20261225p";
+import { forms, demoDocuments as exampleDocuments, demoEconomy, demoSlides } from "../core/forms.mjs?v=20261225p";
+import { buildSheet, sheetIntro, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261225p";
+import { recommendOpportunities, explainOpportunity, opportunities, goalLabels, statusLabels, categoryLabels } from "../core/opportunities.mjs?v=20261225p";
+import { createStore, mergeCatalog } from "../core/office-store.mjs?v=20261225p";
+import { matchesDates, byNearest } from "../core/tracker.mjs?v=20261225p";
+import { mountTracker } from "./tracker-view.mjs?v=20261225p";
+import { withMetrics } from "../core/profile.mjs?v=20261225p";
+import { mountProfile } from "./profile-view.mjs?v=20261225p";
+import { withoutName } from "../core/pitch.mjs?v=20261225p";
+import { mountPitchEditor, forgetPitch } from "./pitch-editor.mjs?v=20261225p";
+import { mountCalculator } from "./economy-form.mjs?v=20261225p";
+import { getProxyUrl, setProxyUrl, analyzeViaProxy } from "./ai.mjs?v=20261225p";
+import { readDocument, FileProblem } from "./extract.mjs?v=20261225p";
 
 const $ = id => document.getElementById(id);
 const PROJECT_KEY = "odna-zayavka:project";
@@ -52,6 +52,9 @@ let dates = "all";           // фильтр по датам, см. matchesDates
 let order = "match";         // "match" | "date"
 let extrasOpen = null;       // открыты ли «Ещё о проекте»; null: решаем по находкам
 let beforeDemo = null;       // работа автора, которую демопроект временно отодвинул
+let statusFilter = "all";
+let categoryFilter = "all";
+let searchQuery = "";
 
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -818,7 +821,13 @@ function renderCatalog() {
   const { hasFacts, profile, items, allItems, gaps, nextSteps } = recommendOpportunities(facts, { rawText, known: project.known(), items: catalogItems() });
   const mode = hasFacts ? catalogMode ?? "mine" : "all";
   const pool = mode === "mine" ? items.filter(item => !item.isClosed) : allItems;
-  const shown = pool.filter(item => (goal === "all" || item.goals.includes(goal)) && matchesDates(item, dates));
+  const query = searchQuery.trim().toLowerCase();
+  const shown = pool.filter(item =>
+    (goal === "all" || item.goals.includes(goal)) && matchesDates(item, dates) &&
+    (statusFilter === "all" || item.status === statusFilter) &&
+    (categoryFilter === "all" || item.category === categoryFilter) &&
+    (!query || [item.title, item.organizer, item.summary, item.funding, item.cost, item.legal, item.dates, item.schedule].some(text => (text ?? "").toLowerCase().includes(query)))
+  );
   if (order === "date") shown.sort(byNearest(Date.now()));
   tracker.render();
 
@@ -833,9 +842,11 @@ function renderCatalog() {
     button.disabled = button.dataset.mode === "mine" && !hasFacts;
   }
   for (const button of $("goals").children) button.setAttribute("aria-pressed", String(button.dataset.goal === goal));
+  for (const button of $("statuses").children) button.setAttribute("aria-pressed", String(button.dataset.status === statusFilter));
+  $("category-filter").value = categoryFilter;
   $("catalog-count").textContent = shown.length
     ? plural(shown.length, "программа", "программы", "программ") + (shown.length < allItems.length ? " из " + allItems.length : "")
-    : dates !== "all" ? "С такими датами программ нет. Выберите «Любые даты»." : "Под эту задачу подходящих программ нет. Посмотрите режим «Все программы».";
+    : "По выбранным фильтрам программ нет. Сбросьте фильтр или переключитесь на «Все программы».";
   // Перерисовка из-за статуса не закрывает раскрытые пояснения.
   const opened = new Set([...$("programs-list").querySelectorAll("details[open]")].map(node => node.dataset.id));
   $("programs-list").replaceChildren(...shown.map(item => renderProgram(item, facts, profile, hasFacts, opened.has(item.id))));
@@ -854,7 +865,7 @@ function renderCatalog() {
     el("p", { className: "small" }, "Стадия: " + profile.stageLabel),
     adviceList(nextSteps));
   $("advice").hidden = $("checks").hidden && $("next-steps").hidden;
-  $("catalog-note").textContent = "Если срок не указан, проверьте его на официальной странице. Каталог из " +
+  $("catalog-note").textContent = "Проверено по первоисточникам 25 декабря 2026. Каталог из " +
     plural(allItems.length, "программы", "программ", "программ") + " обновляет сотрудник ОСП в кабинете МФТИ.";
 }
 
@@ -884,7 +895,9 @@ function actionOf(item) {
 }
 
 function explanation(item, facts, profile, isOpen) {
-  const { matched, check, missing, documents, benefits, next } = explainOpportunity(item, facts, profile, neededFor[item.applyFormId]);
+  const form = forms.find(({ id }) => id === item.applyFormId);
+  const needed = neededFor[form?.id] ?? (form ? [...new Set([...form.fields.map(({ key, from }) => from ?? key), "solution"])] : undefined);
+  const { matched, check, missing, documents, benefits, next } = explainOpportunity(item, facts, profile, needed);
   const part = (title, lines) => lines.length ? [el("h3", {}, title), el("ul", {}, ...lines.map(line => el("li", {}, line)))] : [];
   return el("details", { className: "why", "data-id": item.id, open: isOpen },
     el("summary", {}, item.recommended ? "Почему подходит и что проверить" : "Что совпало и что проверить"),
@@ -893,7 +906,7 @@ function explanation(item, facts, profile, isOpen) {
     ...part("Вопросы анкеты", item.questions ?? []),
     ...part("Проверьте сами", check),
     ...part("Не хватает в фактах", missing.length ? [missing.join(", ")] : []),
-    ...part("Документы", documents ?? ["В каталоге не указаны. Список смотрите на официальной странице."]),
+    ...part("Документы", documents ?? (form?.docs ? [form.docs] : null) ?? ["В каталоге не указаны. Список смотрите на официальной странице."]),
     ...part("Что получит проект", benefits),
     ...part("Следующий шаг", [next]));
 }
@@ -901,13 +914,18 @@ function explanation(item, facts, profile, isOpen) {
 function renderProgram(item, facts, profile, hasFacts, isOpen) {
   const action = actionOf(item);
   const foot = el("div", { className: "program-foot" },
-    el("p", { className: "program-when" + (item.dates || item.deadline || item.isClosed ? "" : " is-unknown") }, item.dates || item.deadline || item.eventDate || item.isClosed || item.openFrom ? tracker.when(item) : "Срок не указан"),
+    el("p", { className: "program-when" + (item.dates || item.deadline || item.eventDate ? "" : " is-unknown") }, tracker.when(item)),
     el("a", { href: item.url, target: "_blank", rel: "noopener", "aria-label": "Официальная страница: " + item.title }, "Официальная страница"));
   if (item.registrationUrl) foot.append(el("a", { href: item.registrationUrl, target: "_blank", rel: "noopener", "aria-label": "Регистрация: " + item.title }, "Регистрация"));
   foot.append(tracker.select(item), ...(action ? [action] : []));
+  const metaParts = [item.funding, item.cost, item.legal].filter(Boolean);
   return el("li", { className: "program" + (item.category === "osp" ? " is-osp" : "") },
+    el("div", { className: "program-head" },
+      ...(item.statusLabel ? [el("span", { className: "program-status is-" + item.status }, item.statusLabel)] : []),
+      el("span", { className: "program-cat" }, item.categoryLabel)),
     el("h2", {}, item.title),
-    el("p", { className: "program-by" }, item.organizer + (item.organizer.includes(item.categoryLabel) ? "" : ", " + item.categoryLabel.toLowerCase())),
+    el("p", { className: "program-by" }, item.organizer),
+    ...(metaParts.length ? [el("p", { className: "program-meta" }, metaParts.join(" · "))] : []),
     el("p", { className: "program-summary" }, item.summary),
     el("p", { className: "program-reason" }, item.reason),
     ...(hasFacts ? [explanation(item, facts, profile, isOpen)] : []),
@@ -1070,13 +1088,26 @@ function renderMessage() {
 }
 
 function renderApplication() {
-  const programs = opportunities.filter(item => item.applyFormId === $("form-select").value);
+  const form = applications.find(item => item.id === $("form-select").value) ?? applications[0];
+  const programs = opportunities.filter(item => item.applyFormId === form.id);
   // Среди программ с этой формой первой берём ту, которая её принимает, а не консультацию.
   const program = programs.find(item => item.category === "grant") ?? programs[0];
   $("form-note").replaceChildren("Это черновик по вашим фактам, а не официальная форма. Состав полей и требования сверьте на сайте программы",
     ...(program ? [": ", el("a", { className: "inline-link", href: program.url, target: "_blank", rel: "noopener" }, program.title)] : []), ".");
-  $("form-fields").replaceChildren(...application().fields.map(({ label, value }) =>
-    el("div", {}, el("dt", {}, label), el("dd", { className: value ? "" : "empty" }, value || "Допишите в самой заявке"))));
+  const meta = $("form-meta");
+  meta.hidden = !form.docs && !form.portalUrl;
+  meta.replaceChildren(
+    ...(form.docs ? [el("p", {}, form.docs)] : []),
+    ...(form.portalUrl ? [el("a", { href: form.portalUrl, target: "_blank", rel: "noopener" }, "Открыть официальную форму подачи")] : []));
+  $("form-fields").replaceChildren(...application().fields.map(({ label, value, maxChars, note }) => {
+    const over = Boolean(maxChars && value.length > maxChars);
+    const limit = maxChars
+      ? (value ? value.length + " из " + maxChars + " знаков" : "До " + maxChars + " знаков") + (over ? ", сократите перед подачей" : "")
+      : note ?? "";
+    return el("div", {},
+      el("dt", {}, label, ...(limit ? [el("span", { className: "field-limit" + (over ? " is-over" : "") }, limit)] : [])),
+      el("dd", { className: value ? "" : "empty" }, value || "Допишите в самой заявке"));
+  }));
 }
 
 function renderOffice() {
@@ -1259,6 +1290,14 @@ $("goals").append(...Object.entries(goalLabels).map(([key, label]) => {
   button.addEventListener("click", () => { goal = key; renderCatalog(); });
   return button;
 }));
+$("statuses").append(...Object.entries(statusLabels).map(([key, label]) => {
+  const button = el("button", { type: "button", "data-status": key }, label);
+  button.addEventListener("click", () => { statusFilter = key; renderCatalog(); });
+  return button;
+}));
+$("category-filter").replaceChildren(...Object.entries(categoryLabels).map(([key, label]) => el("option", { value: key }, label)));
+$("category-filter").addEventListener("change", event => { categoryFilter = event.target.value; renderCatalog(); });
+$("catalog-search").addEventListener("input", event => { searchQuery = event.target.value; renderCatalog(); });
 // Адрес прокси из ссылки уже запомнен, иначе «Отключить» не сработает.
 renderAi();
 if (new URLSearchParams(location.search).has("ai")) {

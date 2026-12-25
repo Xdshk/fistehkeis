@@ -142,21 +142,26 @@ export const forms = [
   {
     id: "phystech-idea",
     title: "Физтех.Идея, ОСП МФТИ",
+    portalUrl: "https://inc.mipt.ru/fi11",
+    docs: "Онлайн-заявка и презентация проекта (при наличии). Бесплатно, юрлицо не нужно.",
     fields: [
       {
         key: "name",
         label: "Название проекта",
+        required: true,
         aliases: ["Проект", "Название", "Название стартапа", "Стартап", "Продукт", "Наименование проекта"]
       },
       {
         key: "stage",
         label: "Стадия проекта",
+        required: true,
         aliases: ["Стадия", "Текущая стадия", "Статус", "Статус проекта", "Этап", "Этап развития", "Готовность", "Какая стадия проекта"]
       },
       {
         key: "problem",
         combine: true,
         label: "Проблема и решение",
+        required: true,
         aliases: ["Проблема", "Описание проблемы", "Решение", "Суть проекта", "Описание проекта", "Краткое описание проекта", "Описание", "Аннотация", "Идея", "О проекте", "Ценностное предложение"]
       },
       {
@@ -180,41 +185,149 @@ export const forms = [
   },
   {
     id: "student-startup",
-    title: "Студенческий стартап, ФСИ",
+    title: "Студенческий стартап, ФСИ (грант 1 млн ₽)",
+    portalUrl: "https://online.fasie.ru/",
+    docs: "Обязательно: PDF-справка из вуза о статусе студента (≤ 3 мес.). Рекомендуется: справка-согласие вуза по ИС, презентация, письма поддержки партнёров, сертификаты ПУТП.",
     fields: [
       {
         key: "name",
-        label: "Название проекта",
+        label: "Наименование проекта (без названия ООО)",
+        required: true,
         aliases: ["Проект", "Название", "Название стартапа", "Название темы", "Тема проекта", "Стартап"]
       },
       {
         key: "stage",
-        label: "Текущая стадия и задел",
+        label: "Текущая стадия, TRL и научно-технический задел",
+        required: true,
         aliases: ["Стадия", "Стадия проекта", "Текущая стадия", "Задел", "Научно-технический задел", "Статус", "Готовность"]
       },
       {
         key: "annotation",
         combine: true,
-        label: "Аннотация проекта",
+        label: "Аннотация и научно-техническое описание",
+        required: true,
+        maxChars: 1000,
+        note: "Ориентир АС «Фонд-М»: 500–1 000 симв.",
         aliases: ["Аннотация", "Суть проекта", "Описание проекта", "Краткое описание проекта", "Проблема", "Решение", "Проблема и решение", "О проекте", "Описание концепции"]
       },
       {
         key: "market",
         combine: true,
-        label: "Рынок, клиенты и конкуренты",
+        label: "Потребители, рынок (TAM/SAM/SOM) и конкуренты",
+        required: true,
         aliases: ["Рынок", "Рынок и конкуренты", "Конкуренты", "Целевая аудитория", "ЦА", "Клиенты", "Платящие клиенты", "Потребители", "Целевая аудитория и клиенты"]
       },
       {
         key: "commercialization",
         combine: true,
-        label: "План коммерциализации и выручка",
+        label: "План коммерциализации, календарный план (12 мес.) и смета",
+        required: true,
         aliases: ["Коммерциализация", "План коммерциализации", "Бизнес-модель", "Монетизация", "Выручка", "Выручка за месяц", "Продажи"]
       },
       {
         key: "team",
-        label: "Команда и квалификация",
+        label: "Команда, квалификация и опыт в ПУТП",
+        required: true,
         aliases: ["Команда", "Состав команды", "Команда проекта", "Квалификация", "Участники", "Основатели"]
       }
+    ]
+  },
+  {
+    id: "mik-academy",
+    title: "Академия инноваторов, МИК (11-й поток, до 25.01.2027)",
+    portalUrl: "https://i.moscow/academy",
+    docs: "24 поля анкеты участника в ЛК academy.i.moscow + презентация и мотивационное письмо (порог отбора 14/20 баллов). Участникам 14–17 лет — оригинал согласия родителя за 5 раб. дней.",
+    fields: [
+      { key: "name", label: "Название проекта (п. 2 Прил. 4)", from: "name", required: true },
+      { key: "problem", label: "Какую задачу решает продукт и выгода от внедрения (п. 9–10)", from: "problem", required: true },
+      { key: "audience", label: "Бизнес-модель, объём рынка (TAM/SAM/SOM) и конкуренты (п. 11–13)", from: "audience", required: true },
+      { key: "stage", label: "Стадия готовности, отрасль, технологии и наличие РИД (п. 3–6)", from: "stage", required: true },
+      { key: "team", label: "Команда проекта, вуз, опыт и контакты (п. 7, 14)", from: "team", required: true },
+      { key: "ask", label: "Мотивационное письмо и запрос на пилот / инвестиции (п. 15)", from: "ask", required: true }
+    ]
+  },
+  {
+    id: "skolkovo-resident",
+    title: "Сколково: анкета соискателя / Fast Track",
+    portalUrl: "https://lk.sk.ru/candidate-request/",
+    docs: "Обязательно: PDF-приложение к технологии (≤ 4 МБ), сканы паспортов и подписанные заявления ВСЕХ ключевых членов команды. Данные ЮЛ (ООО/АО) нужны только при подаче на статус участника (не для предэкспертизы).",
+    fields: [
+      { key: "name", label: "Название проекта (блок 2)", from: "name", required: true },
+      { key: "summary", label: "Краткое резюме проекта (блок 2)", from: "problem", required: true, maxChars: 500 },
+      { key: "technology", label: "Проблема, решение и базовые технологии (блоки 3–4)", from: "problem", required: true, maxChars: 20000 },
+      { key: "commercialization", label: "Коммерциализация, рынок и аналоги (блок 5)", from: "audience", required: true },
+      { key: "status_resources", label: "Текущий статус, динамика, гранты и лаборатория (блоки 7–8)", from: "stage", required: true },
+      { key: "team", label: "Ключевые члены проектной команды (блок 6)", from: "team", required: true },
+      { key: "goals", label: "Ключевые цели (не более 3) и дорожная карта (блок 8)", from: "ask", required: true }
+    ]
+  },
+  {
+    id: "sprint-2",
+    title: "Спринт 2.0, ФРИИ и Минцифры (старт январь 2027)",
+    portalUrl: "https://edu.iidf.ru/sprint",
+    docs: "Строго российское ЮЛ (УГТ ≥ 6, ≥ 2 чел. фулл-тайм). Пакет (п. 3.1.3 КД): заявка Прил. 2, подписанные согласия ПДн команды Прил. 3 (блокируют шаг), презентация, полномочия ЕИО, справка ФНС КНД 1160082 (долг ≤ 30 тыс. ₽).",
+    fields: [
+      { key: "name", label: "1.2 Название проекта", from: "name", required: true, maxChars: 500 },
+      { key: "summary", label: "1.4 Краткое описание сути проекта и 3.4 Суть решаемой проблемы", from: "problem", required: true, maxChars: 500 },
+      { key: "market", label: "3.3 Сегменты ЦА, 6.1–6.6 Конкуренты и 7.1–7.4 Объём рынка", from: "audience", required: true, maxChars: 500 },
+      { key: "traction", label: "1.7–1.8 УГТ (≥ 6) и стадия продаж, 4.1–4.7 Клиенты и выручка за 12 мес.", from: "stage", required: true, maxChars: 500 },
+      { key: "team", label: "5.1–5.6 Команда (≥ 2 постоянных участника, опыт разработки/продаж)", from: "team", required: true, maxChars: 500 },
+      { key: "goals", label: "1.14–1.16 Цели на 12 недель, замещаемый зарубежный аналог и заинтересованные компании", from: "ask", required: true, maxChars: 500 }
+    ]
+  },
+  {
+    id: "mts-startup-hub",
+    title: "MTS StartUp Hub (резидентство и пилоты)",
+    portalUrl: "https://startup.mts.ru/submit-application",
+    docs: "Обязательно: файл презентации до 150 МБ (PDF/PPTX/DOCX) с 8 блоками (проблема, решение, рынок, конкуренты, команда, результаты по месяцам, бизнес-модель, планы) + сайт и метрики (выручка, MAU).",
+    fields: [
+      { key: "name", label: "Название проекта", from: "name", required: true, maxChars: 200 },
+      { key: "product", label: "Опишите продукт/технологию («Мы компания X, помогаем Y решать P с помощью S...»)", from: "problem", required: true, maxChars: 1000 },
+      { key: "market", label: "Рынок, конкуренты и бизнес-модель (слайды 3, 4, 7)", from: "audience", required: true },
+      { key: "metrics", label: "Стадия готовности, годовая выручка (₽/год) и MAU", from: "stage", required: true },
+      { key: "team", label: "Состав команды, опыт и компетенции (слайд 5)", from: "team", required: true },
+      { key: "plans", label: "Планы развития и запрос к экосистеме МТС (слайд 8)", from: "ask", required: true }
+    ]
+  },
+  {
+    id: "sber-student",
+    title: "SberStudent / «Кофаундер» (Витрина стартапов)",
+    portalUrl: "https://cofounder-ai.ru/?login=gigaid",
+    docs: "Вход через GigaID или email (до 18 лет — согласие родителя). Карточка Витрины + 12-блочный питчдек и ссылка на прототип (ИНН опционально).",
+    fields: [
+      { key: "name", label: "Название стартапа и краткое позиционирование (блок 1)", from: "name", required: true },
+      { key: "description", label: "Описание проекта (2–3 предложения): проблема, решение, ценность (блоки 2, 3, 5)", from: "problem", required: true },
+      { key: "market", label: "Объём рынка (TAM/SAM/SOM), монетизация и конкуренты (блоки 4, 6, 8)", from: "audience", required: true },
+      { key: "traction", label: "Стадия проекта и первые результаты: выручка, пользователи, рост M/M (блок 7)", from: "stage", required: true },
+      { key: "team", label: "Состав команды и релевантный опыт (блок 9)", from: "team", required: true },
+      { key: "looking_for", label: "Что ищете (пилот / клиенты / грант / команда) и дорожная карта 12–18 мес. (блоки 10–11)", from: "ask", required: true }
+    ]
+  },
+  {
+    id: "rosmolodezh-grants",
+    title: "Росмолодёжь.Гранты (физлица до 1 млн ₽ и микрогранты до 300 тыс. ₽)",
+    portalUrl: "https://grants.myrosmol.ru/",
+    docs: "Профиль во ФГАИС «Молодёжь России» (Госуслуги, паспорт, СНИЛС). Только физлица 14–35 лет и социально значимые некоммерческие проекты. Письма поддержки партнёров повышают балл.",
+    fields: [
+      { key: "name", label: "Название проекта (вкладка «Общее»)", from: "name", required: true, maxChars: 300 },
+      { key: "short_info", label: "Краткая информация и описание проблемы с доказательной базой", from: "problem", required: true, maxChars: 2000 },
+      { key: "target_groups", label: "Основные целевые группы и география проекта", from: "audience", required: true },
+      { key: "experience", label: "Опыт успешной реализации и количественные/качественные результаты", from: "stage", required: true, maxChars: 2000 },
+      { key: "team", label: "Команда (роль и компетенции на участника — до 400 симв.)", from: "team", required: true, maxChars: 400 },
+      { key: "goal", label: "Основная цель проекта (до 500 симв.) и задачи (до 1 000 симв.)", from: "ask", required: true, maxChars: 500 }
+    ]
+  },
+  {
+    id: "startup-village-2027",
+    title: "Startup Village 2027 — заявка экспонента («Стартап-базар»)",
+    portalUrl: "https://startupvillage.ru/",
+    docs: "Онлайн-предрегистрация на startupvillage.ru: контакты, выбор пакета и зоны выставки, ссылка на сайт и на презентацию проекта (ИНН на этапе предрегистрации необязателен).",
+    fields: [
+      { key: "company", label: "Название Вашей компании / проекта", from: "name", required: true },
+      { key: "exhibit", label: "Описание экспоната, который хотите выставить", from: "problem", required: true },
+      { key: "audience", label: "Целевые заказчики и зона выставки", from: "audience", required: true },
+      { key: "stage", label: "Стадия готовности, сайт и ссылка на презентацию", from: "stage", required: true },
+      { key: "ask", label: "Запрос на «Технологический радар» (пилоты / инвестиции)", from: "ask", required: false }
     ]
   }
 ];

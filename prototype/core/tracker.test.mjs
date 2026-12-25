@@ -72,3 +72,12 @@ test("Объяснение опирается на факты: без стади
   assert.ok(rich.check.includes("Только ООО"));
   assert.deepEqual([rich.documents, rich.benefits], [["Анкета"], ["Грант"]]);
 });
+
+test("Сроки каталога читаются как написаны: приём, отбор и событие не путаются", () => {
+  const near = id => nearestDate(opportunities.find(item => item.id === id), Date.parse("2026-12-25T12:00:00+03:00"));
+  assert.deepEqual([near("alfa-future-grants").kind, near("alfa-future-grants").days], ["deadline", 37]);
+  assert.deepEqual([near("sk-micro").kind, near("sk-micro").days], ["deadline", 35]);
+  assert.deepEqual([near("mik-academy").kind, near("mik-academy").days], ["deadline", 31]);
+  assert.deepEqual([near("elka").kind, near("elka").days], ["event", 14], "итоги 8 января, а не 7-го");
+  assert.deepEqual([near("skolkovo-fast-track").kind, near("skolkovo-fast-track").days], ["event", 19], "считаем от начала потоков");
+});

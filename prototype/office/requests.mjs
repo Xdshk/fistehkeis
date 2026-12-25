@@ -1,6 +1,7 @@
 // Обращения команд: ответственный, статус, ответ, программа или эксперт. Основатель видит только ответ и статус.
-import { requestStatuses, requestCategories, matchExperts } from "../core/office-model.mjs?v=20261225o";
-import { el, button, link, empty, openDialog, formOf, dateText } from "./kit.mjs?v=20261225o";
+import { statusOf } from "../core/opportunities.mjs?v=20261225p";
+import { requestStatuses, requestCategories, matchExperts } from "../core/office-model.mjs?v=20261225p";
+import { el, button, link, empty, openDialog, formOf, dateText } from "./kit.mjs?v=20261225p";
 
 export function renderRequests(app) {
   const { base } = app;
@@ -31,7 +32,7 @@ export function answerRequest(app, request) {
   const found = matchExperts(request, project, base.experts, base.loadOf, app.today());
   const people = base.experts.filter(({ isArchived }) => !isArchived);
   const ordered = [...found.map(({ expert }) => expert), ...people.filter(expert => !found.some(item => item.expert.id === expert.id))];
-  const programs = base.catalog.filter(({ isArchived, isClosed }) => !isArchived && !isClosed);
+  const programs = base.catalog.filter(item => !item.isArchived && statusOf(item) !== "closed");
   const form = formOf([
     { key: "status", label: "Статус", type: "select", options: Object.entries(requestStatuses) }, { key: "assigneeId", label: "Ответственный", type: "select", options: [["", "Не назначен"], ...people.map(({ id, name }) => [id, name])] },
     { key: "expertId", label: "Предложить эксперта", type: "select", options: [["", "Не предлагать"], ...ordered.map(expert => [expert.id, expert.name + ": " + expert.skills.join(", ").toLowerCase()])], hint: found.length ? "Сверху те, чья компетенция или отрасль подходит: " + found.slice(0, 2).map(({ expert, reasons }) => expert.name + " (" + reasons[0].toLowerCase() + ")").join(", ") + "." : "Точного совпадения по компетенции нет." },

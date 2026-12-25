@@ -1,7 +1,7 @@
 // Мониторинг выпускников: контрольные сроки, напоминания и следующий контакт. Молчание не считаем закрытием.
-import { stages, projectStatuses } from "../core/profile.mjs?v=20261225o";
-import { checkpoints, checkpointOf, checkpointSummary, stateAt, reminderText, milestones, daysBetween, dayOf, addDays, share } from "../core/office-model.mjs?v=20261225o";
-import { el, button, link, empty, panel, table, openDialog, formOf, dateText, copy, projectsWord, portion } from "./kit.mjs?v=20261225o";
+import { stages, projectStatuses } from "../core/profile.mjs?v=20261225p";
+import { checkpoints, checkpointOf, checkpointSummary, stateAt, reminderText, milestones, daysBetween, dayOf, addDays, share } from "../core/office-model.mjs?v=20261225p";
+import { el, button, link, empty, panel, table, openDialog, formOf, dateText, copy, projectsWord, portion } from "./kit.mjs?v=20261225p";
 
 const signals = {
   "": ["Все выпускники", () => true], fresh: ["Обновились за 30 дней", ({ quiet }) => quiet !== null && quiet <= 30], silent: ["Молчат больше 60 дней", ({ quiet, status }) => status !== "closed" && (quiet === null || quiet > 60)],

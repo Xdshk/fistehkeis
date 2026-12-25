@@ -19,18 +19,18 @@ const say = ({ at, allDay }) => new Date(at).toLocaleString("ru-RU", { timeZone:
 
 /**
  * Срок подачи и дата события это разные вещи. Новые поля каталога, если они есть: deadline, eventDate (ISO), registrationUrl.
- * Пока их нет, читаем нынешние dates и expiresAt: «До …» это срок подачи, остальное дата события. Неизвестное остаётся null.
+ * Пока их нет, читаем нынешние dates и expiresAt: «до …» и «Отбор: …» это срок подачи, остальное дата события. Неизвестное остаётся null.
  */
 export function datesOf(item) {
   const deadline = moment(item.deadline);
   const event = moment(item.eventDate);
-  const found = { deadline: deadline && { ...deadline, text: say(deadline) }, event: event && { ...event, text: say(event) } };
+  const found = { deadline: deadline && { ...deadline, text: say(deadline) }, event: event && { ...event, text: deadline ? say(event) : item.dates ?? say(event) } };
   if (deadline || event || !item.dates || !item.expiresAt) return found;
   // expiresAt хранит миг, когда программа исчезает из каталога: полночь после последнего дня.
   const end = Date.parse(item.expiresAt);
   const isMidnight = (end + MOSCOW) % DAY === 0;
   const at = { at: isMidnight ? end - 1000 : end, allDay: isMidnight || !/\d{1,2}:\d{2}/u.test(item.dates), text: item.dates };
-  return /^до\s/iu.test(item.dates) ? { deadline: at, event: null } : { deadline: null, event: at };
+  return /(?:^|[\s(])до\s+\d|^отбор:/iu.test(item.dates) ? { deadline: at, event: null } : { deadline: null, event: at };
 }
 
 /** Ближайшая дата, которая ещё впереди: { kind: "deadline" | "event", at, text, days }. */

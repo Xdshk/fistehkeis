@@ -1,8 +1,8 @@
 // Партнёры: запрос компании, подбор по открытым правилам, подборка в PDF. Ниже отдельно задачи «Продуктового полигона».
-import { stages, sayMetric } from "../core/profile.mjs?v=20261225o";
-import { domainLabels } from "../core/opportunities.mjs?v=20261225o";
-import { matchPartner, partnerCard } from "../core/office-model.mjs?v=20261225o";
-import { el, button, link, empty, panel, openDialog, formOf, dateText, copy, printPage, plural, projectsWord, portion } from "./kit.mjs?v=20261225o";
+import { stages, sayMetric } from "../core/profile.mjs?v=20261225p";
+import { domainLabels } from "../core/opportunities.mjs?v=20261225p";
+import { matchPartner, partnerCard } from "../core/office-model.mjs?v=20261225p";
+import { el, button, link, empty, panel, openDialog, formOf, dateText, copy, printPage, plural, projectsWord, portion } from "./kit.mjs?v=20261225p";
 
 export const partnerStatuses = { new: "Новый запрос", select: "Подбор проектов", intro: "Знакомство", talks: "Переговоры", pilot: "Пилот", deal: "Сделка", done: "Завершено" };
 const hypotheses = { testing: "Проверяется", confirmed: "Подтверждена", rejected: "Не подтверждена" };

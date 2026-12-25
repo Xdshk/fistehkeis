@@ -1,5 +1,5 @@
 // Общие детали кабинета: узлы, формы, окна, графики. Без данных и расчётов.
-import { monthName } from "../core/office-model.mjs?v=20261225o";
+import { monthName } from "../core/office-model.mjs?v=20261225p";
 
 export function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);

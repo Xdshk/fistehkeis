@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { opportunities, detectProfile, recommendOpportunities } from "./opportunities.mjs";
+import { opportunities, statusLabels, detectProfile, recommendOpportunities, statusOf } from "./opportunities.mjs";
+import { forms } from "./forms.mjs";
 
 test("Отрицание оплат в стадии не превращает пилот в продажи", () => {
   const profile = detectProfile({
@@ -27,15 +28,16 @@ test("Подборка ставит программы ОСП МФТИ перв�
     ask: "Ищем 3 селлеров для пилота"
   });
   assert.equal(result.items[0].category, "osp");
-  assert.ok(result.items.some(item => item.id === "fsi-student-startup"));
   assert.ok(result.items.some(item => item.id === "mik-academy"));
-  assert.ok(result.items.some(item => item.id === "moscow-vc-pitches"));
+  assert.ok(result.items.some(item => item.id === "alfa-future-grants"));
+  assert.ok(result.items.some(item => item.id === "hse-fest"));
   assert.ok(!result.items.some(item => item.id === "fsi-umnik"));
+  assert.ok(!result.items.some(item => item.id === "iidf-trackers-school"));
   assert.ok(result.gaps.some(gap => gap.field === "stage"));
   assert.ok(result.gaps.some(gap => gap.field === "team"));
 });
 
-test("Инженерный проект с выручкой получает «Старт-1» и Сколково без студенческих конкурсов для идеи", () => {
+test("Инженерный проект с выручкой получает Сколково и пилотные программы МИК без студенческих конкурсов для идеи", () => {
   const result = recommendOpportunities({
     name: "Стенд «Сфера»",
     problem: "Датчики и стенд на производстве проверяют аномалии перед испытаниями",
@@ -45,11 +47,12 @@ test("Инженерный проект с выручкой получает «�
     ask: "Ищем 3 производства для платного пилота"
   });
   assert.equal(result.profile.stage, "sales");
-  assert.ok(result.items.some(item => item.id === "fsi-start-1"));
   assert.ok(result.items.some(item => item.id === "skolkovo-fast-track"));
+  assert.ok(result.items.some(item => item.id === "mik-pilot-testing"));
+  assert.ok(result.items.some(item => item.id === "sk-startup-village"));
   assert.ok(!result.items.some(item => item.id === "ya-v-dele"));
   assert.equal(result.gaps.length, 0);
-  assert.ok(result.allItems.length >= 19);
+  assert.ok(result.allItems.length >= 70);
   assert.equal(result.allItems.find(item => item.id === "ya-v-dele").recommended, false);
 });
 
@@ -97,13 +100,35 @@ test("Для ранней идеи подсказывает интервью, к
 
 test("Каталог скрывает истёкшие события по московскому времени", () => {
   const at = time => recommendOpportunities({}, { now: Date.parse(time) }).allItems;
-  const before = at("2026-12-25T12:59:59Z");
+  const before = at("2026-12-26T09:59:59Z");
   assert.equal(new Set(before.map(item => item.id)).size, opportunities.length);
-  assert.ok(before.some(item => item.id === "askona"));
-  assert.ok(!at("2026-12-25T13:00:00Z").some(item => item.id === "askona"));
-  assert.ok(at("2027-03-01T00:00:00Z").every(item => !item.expiresAt));
+  assert.ok(before.some(item => item.id === "ogonek"));
+  assert.ok(!at("2026-12-26T10:00:00Z").some(item => item.id === "ogonek"));
+  assert.ok(at("2027-07-01T00:00:00Z").every(item => !item.expiresAt));
 });
 
 test("Срок на карточке есть ровно у тех программ, которые скрываются по дате", () => {
   for (const item of opportunities) assert.equal(Boolean(item.dates), Boolean(item.expiresAt), item.id);
+});
+
+test("Все 76 программ имеют валидный статус, уникальные ID и существующие анкеты", () => {
+  assert.ok(opportunities.length >= 70);
+  const formIds = new Set(forms.map(form => form.id));
+  const ids = new Set();
+  for (const item of opportunities) {
+    assert.ok(!ids.has(item.id), "Дубль id: " + item.id);
+    ids.add(item.id);
+    assert.ok(item.status && item.status !== "all" && statusLabels[item.status], "Неверный статус: " + item.id);
+    if (item.applyFormId) assert.ok(formIds.has(item.applyFormId), "Нет анкеты: " + item.applyFormId);
+  }
+});
+
+test("Статус набора: отметка сотрудника и даты важнее исходной записи", () => {
+  const now = Date.parse("2026-12-25T12:00:00+03:00");
+  assert.equal(statusOf({ status: "open", isClosed: true }, now), "closed");
+  assert.equal(statusOf({ status: "unannounced", deadline: "2027-03-01" }, now), "open");
+  assert.equal(statusOf({ status: "open", deadline: "2026-12-24" }, now), "closed");
+  assert.equal(statusOf({ status: "unannounced", openFrom: "2027-01-10", deadline: "2027-03-01" }, now), "soon");
+  assert.equal(statusOf({ status: "ongoing" }, now), "ongoing");
+  assert.equal(statusOf({}, now), null);
 });

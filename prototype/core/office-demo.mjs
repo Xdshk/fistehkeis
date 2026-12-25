@@ -1,9 +1,9 @@
 // Демобаза кабинета МФТИ. Все команды, люди, компании и цифры вымышлены и не описывают настоящие результаты МФТИ.
 // Ничего случайного: строки ниже разворачиваются в ленты обновлений одинаково при каждом открытии.
-import { metrics, needLabels, noConsent, shareGroups } from "./profile.mjs?v=20261225o";
-import { domainLabels } from "./opportunities.mjs?v=20261225o";
-import { demoProfile, demoDocuments } from "./forms.mjs?v=20261225o";
-import { addDays } from "./office-model.mjs?v=20261225o";
+import { metrics, needLabels, noConsent, shareGroups } from "./profile.mjs?v=20261225p";
+import { domainLabels } from "./opportunities.mjs?v=20261225p";
+import { demoProfile, demoDocuments } from "./forms.mjs?v=20261225p";
+import { addDays } from "./office-model.mjs?v=20261225p";
 
 export const DEMO_DAY = "2026-12-25";
 export const cohorts = [

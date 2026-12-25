@@ -103,10 +103,23 @@ const sources = {
   commercialization: [["business", "Бизнес-модель"], ["channels", "Каналы привлечения"], ["finance", "Финансовые показатели"], ["economy", "Прогноз за месяц"]]
 };
 
-/** economy: строки расчёта, если автор добавил его кнопкой. */
+function partsOf(key, from) {
+  const own = sources[key] ?? sources[from] ?? [[from ?? key, ""]];
+  // Поле «Коммерциализация и рынок» опирается на ответ «Для кого»: он идёт первым.
+  return from === "audience" && !own.some(([name]) => name === from) ? [...sources.market, ...own] : own;
+}
+
+/** economy: строки расчёта, если автор добавил его кнопкой. from: из какого ответа брать поле, если его ключ свой у программы. */
 export function buildApplication(form, facts, { economy = null } = {}) {
   const all = { ...facts, economy: (economy ?? []).join("\n") };
-  const fields = form.fields.map(({ key, label }) => ({ key, label, value: joined(all, sources[key] ?? [[key, ""]]) }));
+  const fields = form.fields.map(({ key, label, from, maxChars, required, note }) => ({
+    key,
+    label,
+    value: joined(all, partsOf(key, from)),
+    ...(maxChars ? { maxChars } : {}),
+    ...(required ? { required } : {}),
+    ...(note ? { note } : {})
+  }));
   const text = fields.map(({ label, value: answer }) => label + (answer ? ": " + answer : ":")).join("\n");
   return { fields, text };
 }

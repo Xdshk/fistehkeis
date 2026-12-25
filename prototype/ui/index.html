@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#0a0a0b">
   <title>Одна заявка</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=20261225o">
-  <script type="module" src="wave.mjs?v=20261225o"></script>
-  <script type="module" src="app.mjs?v=20261225o"></script>
+  <link rel="stylesheet" href="style.css?v=20261225p">
+  <script type="module" src="wave.mjs?v=20261225p"></script>
+  <script type="module" src="app.mjs?v=20261225p"></script>
 </head>
 <body>
   <div class="roles">
@@ -73,10 +73,15 @@
         </div>
         <div class="segments goals" id="goals" role="group" aria-label="Ваша задача"></div>
         <div class="catalog-tools">
-          <p class="small" id="catalog-count" role="status"></p>
-          <label class="small">Даты <select id="filter-dates"><option value="all">Любые даты</option><option value="month">В ближайшие 30 дней</option><option value="dated">Дата известна</option><option value="unknown">Срок не указан</option></select></label>
-          <label class="small">Порядок <select id="sort-programs"><option value="match">Сначала подходящие</option><option value="date">Сначала ближайшие</option></select></label>
+          <div class="segments statuses" id="statuses" role="group" aria-label="Статус набора"></div>
+          <div class="catalog-controls">
+            <input type="search" id="catalog-search" class="catalog-search" placeholder="Поиск: ФСИ, Сколково, МФТИ" autocomplete="off" aria-label="Поиск по программам">
+            <select id="category-filter" aria-label="Категория программ"></select>
+            <label class="small">Даты <select id="filter-dates"><option value="all">Любые даты</option><option value="month">В ближайшие 30 дней</option><option value="dated">Дата известна</option><option value="unknown">Без даты</option></select></label>
+            <label class="small">Порядок <select id="sort-programs"><option value="match">Сначала подходящие</option><option value="date">Сначала ближайшие</option></select></label>
+          </div>
         </div>
+        <p class="small" id="catalog-count" role="status"></p>
         <ul class="programs" id="programs-list"></ul>
         <div class="advice" id="advice" hidden>
           <section class="checks" id="checks" hidden></section>
@@ -250,6 +255,7 @@
             <select id="form-select"></select>
           </div>
           <p class="small" id="form-note"></p>
+          <div class="form-meta" id="form-meta" hidden></div>
           <dl class="answers" id="form-fields"></dl>
           <div class="actions">
             <button type="button" class="primary" id="copy-form">Скопировать поля</button>

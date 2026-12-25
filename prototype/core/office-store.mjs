@@ -1,8 +1,8 @@
 // Хранилище обоих кабинетов. Экраны знают только эти функции: чтобы перейти на сервер, меняется adapter, а не интерфейс.
 // Сейчас данные лежат в браузере: это синхронизация вкладок одного устройства, а не многопользовательская система.
-import { UPDATES_KEY, appendUpdate, readUpdate } from "./profile.mjs?v=20261225o";
-import { requestCategories } from "./office-model.mjs?v=20261225o";
-import { demoSeed } from "./office-demo.mjs?v=20261225o";
+import { UPDATES_KEY, appendUpdate, readUpdate } from "./profile.mjs?v=20261225p";
+import { requestCategories } from "./office-model.mjs?v=20261225p";
+import { demoSeed } from "./office-demo.mjs?v=20261225p";
 
 export const REQUESTS_KEY = "osp:requests:v1";
 const VERSION = 1;

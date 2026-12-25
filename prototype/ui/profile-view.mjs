@@ -1,9 +1,9 @@
 // «Мой проект»: профиль, показатели по датам и согласованные обновления для ОСП. Всё хранится в этом браузере.
-import { domainLabels } from "../core/opportunities.mjs?v=20261225o";
-import { demoProfile } from "../core/forms.mjs?v=20261225o";
-import { stages, projectStatuses, needLabels, metrics, shareGroups, audiences, noConsent, detailLabels, UPDATES_KEY, readMetric, sayMetric, emptyProfile, readProfile, timeline, latest, series, compareRecords, buildUpdate, buildRevocation, compareUpdates, appendUpdate, metricFacts, readiness, catalogStageOf } from "../core/profile.mjs?v=20261225o";
-import { requestCategories, requestStatuses } from "../core/office-model.mjs?v=20261225o";
-import { drawLine } from "./line-chart.mjs?v=20261225o";
+import { domainLabels } from "../core/opportunities.mjs?v=20261225p";
+import { demoProfile } from "../core/forms.mjs?v=20261225p";
+import { stages, projectStatuses, needLabels, metrics, shareGroups, audiences, noConsent, detailLabels, UPDATES_KEY, readMetric, sayMetric, emptyProfile, readProfile, timeline, latest, series, compareRecords, buildUpdate, buildRevocation, compareUpdates, appendUpdate, metricFacts, readiness, catalogStageOf } from "../core/profile.mjs?v=20261225p";
+import { requestCategories, requestStatuses } from "../core/office-model.mjs?v=20261225p";
+import { drawLine } from "./line-chart.mjs?v=20261225p";
 
 const PROFILES_KEY = "odna-zayavka:profiles";
 const tabs = { overview: "Обзор", growth: "Динамика", office: "Связь с МФТИ" };

@@ -1,5 +1,5 @@
 // «Мои заявки»: выбранные программы, статусы и сроки. Список живёт только в этом браузере.
-import { statuses, isDone, nearestDate, datesOf, daysLeft, byNearest, setStatus, readTracker, buildCalendar } from "../core/tracker.mjs?v=20261225o";
+import { statuses, isDone, nearestDate, datesOf, daysLeft, byNearest, setStatus, readTracker, buildCalendar } from "../core/tracker.mjs?v=20261225p";
 
 const TRACKER_KEY = "odna-zayavka:tracker";
 
@@ -51,7 +51,9 @@ export function mountTracker(root, { el, isDemo, items, actionOf, onChange }) {
     if (near) return near.text + (isDone(status) && near.kind === "deadline" ? "" : ". " + daysLeft(near));
     const { deadline, event } = datesOf(item);
     const past = deadline ?? event;
-    return past ? (deadline ? "Срок подачи прошёл: " : "Событие прошло: ") + past.text : "Срок в каталоге не указан, проверьте на официальной странице";
+    // Событие длится несколько дней: начало прошло, но в каталоге оно ещё идёт.
+    if (past && item.dates && item.expiresAt && Date.now() < Date.parse(item.expiresAt)) return item.dates;
+    return past ? (deadline ? "Срок подачи прошёл: " : "Событие прошло: ") + past.text : item.schedule ?? "Срок в каталоге не указан, проверьте на официальной странице";
   }
 
   function row([id, entry]) {

@@ -1,12 +1,12 @@
 // Карточка проекта. Слова основателя и записи сотрудников показаны раздельно: заметки видит только Офис.
-import { stages, projectStatuses, metrics, sayMetric, detailLabels, catalogStage } from "../core/profile.mjs?v=20261225o";
-import { recommendOpportunities } from "../core/opportunities.mjs?v=20261225o";
-import { stateAt, projectHistory, matchExperts, daysBetween, dayOf, requestStatuses } from "../core/office-model.mjs?v=20261225o";
-import { drawLine } from "../ui/line-chart.mjs?v=20261225o";
-import { el, button, link, empty, table, openDialog, formOf, dateText } from "./kit.mjs?v=20261225o";
-import { archive, markStage } from "./registry.mjs?v=20261225o";
-import { remind, planContact, addTask, logTouch, taskRow } from "./monitoring.mjs?v=20261225o";
-import { answerRequest } from "./requests.mjs?v=20261225o";
+import { stages, projectStatuses, metrics, sayMetric, detailLabels, catalogStage } from "../core/profile.mjs?v=20261225p";
+import { recommendOpportunities, statusOf } from "../core/opportunities.mjs?v=20261225p";
+import { stateAt, projectHistory, matchExperts, daysBetween, dayOf, requestStatuses } from "../core/office-model.mjs?v=20261225p";
+import { drawLine } from "../ui/line-chart.mjs?v=20261225p";
+import { el, button, link, empty, table, openDialog, formOf, dateText } from "./kit.mjs?v=20261225p";
+import { archive, markStage } from "./registry.mjs?v=20261225p";
+import { remind, planContact, addTask, logTouch, taskRow } from "./monitoring.mjs?v=20261225p";
+import { answerRequest } from "./requests.mjs?v=20261225p";
 
 const tabs = { "": "Обзор", metrics: "Показатели", history: "История", documents: "Документы", care: "Сопровождение" };
 let metricKey = "monthlyRevenue";
@@ -90,7 +90,7 @@ function support({ app, project, state, care, tracker, today }) {
   const notes = own(base.notes).sort((a, b) => b.at.localeCompare(a.at));
   const touches = own(base.touches).sort((a, b) => b.at.localeCompare(a.at));
   const requests = own(base.requests);
-  const programs = state ? recommendOpportunities({ about: state.description, name: project.name, ask: state.needs.join(", ") }, { items: base.catalog.filter(({ isArchived, isClosed }) => !isArchived && !isClosed), known: { stage: catalogStage[state.stage], domains: base.domainsOf(state.industry), goals: base.goalsOf(state.needs) } }).items.slice(0, 4) : [];
+  const programs = state ? recommendOpportunities({ about: state.description, name: project.name, ask: state.needs.join(", ") }, { items: base.catalog.filter(item => !item.isArchived && statusOf(item) !== "closed"), known: { stage: catalogStage[state.stage], domains: base.domainsOf(state.industry), goals: base.goalsOf(state.needs) } }).items.slice(0, 4) : [];
   const experts = matchExperts({ category: requests[0]?.category ?? base.categoryOf(state?.needs ?? []) }, project, base.experts, base.loadOf, today).slice(0, 3);
   const addNote = () => { const form = formOf([{ key: "text", label: "Заметка", type: "area", required: true, rows: 4 }]); openDialog("Внутренняя заметка", [el("p", { className: "small" }, "Её увидят только сотрудники. Основателю, экспертам и партнёрам она не показывается."), form.nodes], { onSave: () => { const { values, problem } = form.read(); if (problem) return problem; store.put("notes", { projectId: project.id, at: today, author: "Сотрудник ОСП", text: values.text }); } }); };
   return el("div", { className: "care" },

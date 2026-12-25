@@ -1,7 +1,7 @@
 // Обзор: что происходит с проектами и что требует внимания. Каждое число открывает список проектов.
-import { sayMetric } from "../core/profile.mjs?v=20261225o";
-import { dashboard, stageSplit, industrySplit, reachedFunnel, revenueSeries, transitionSeries, activitySeries, attention, monthName, share, cohortFunnel } from "../core/office-model.mjs?v=20261225o";
-import { el, button, link, panel, bars, columns, table, empty, projectsWord, plural, dateText, short } from "./kit.mjs?v=20261225o";
+import { sayMetric } from "../core/profile.mjs?v=20261225p";
+import { dashboard, stageSplit, industrySplit, reachedFunnel, revenueSeries, transitionSeries, activitySeries, attention, monthName, share, cohortFunnel } from "../core/office-model.mjs?v=20261225p";
+import { el, button, link, panel, bars, columns, table, empty, projectsWord, plural, dateText, short } from "./kit.mjs?v=20261225p";
 
 const all = ["program", "cohort", "stage", "year", "industry", "university", "tracker"];
 

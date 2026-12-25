@@ -167,7 +167,7 @@
 .marks .is-late, .marks .is-waiting { border-color: var(--paper); color: var(--paper); }
 .marks .is-silent { border-color: var(--ash); color: var(--ash); }
 .marks .is-silent::after { content: ""; position: absolute; width: 34px; border-top: 1px solid var(--ash); transform: rotate(-45deg); }
-.marks-key { margin-top: 16px; }
+.marks-key { margin: 16px 0 14px; }
 .path-steps { list-style: none; }
 .path-steps li { display: grid; grid-template-columns: 210px 48px minmax(80px, 1fr) minmax(0, 1.2fr); align-items: center; gap: 14px; padding: 9px 0; border-bottom: 1px solid var(--hairline); font-size: 14px; }
 .step-count { padding: 0; background: none; border: 0; font-size: 18px; font-weight: 400; text-align: left; font-variant-numeric: tabular-nums; }

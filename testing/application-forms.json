@@ -1,0 +1,1609 @@
+{
+  "schemaVersion": "1.0",
+  "generatedAt": "2026-12-25",
+  "coreFieldsMappingLegend": {
+    "name": "Название проекта",
+    "problem": "Боль клиента и решение",
+    "audience": "Целевая аудитория и клиенты",
+    "stage": "Текущая стадия и результат",
+    "team": "Команда",
+    "ask": "Запрос и следующий шаг",
+    "meta": "Контактные/организационные/формальные реквизиты, вводимые заявителем"
+  },
+  "forms": [
+    {
+      "id": "fsi-student-startup",
+      "programId": "fsi-student-startup",
+      "title": "ФСИ «Студенческий стартап» (грант 1 млн ₽)",
+      "organizer": "Фонд содействия инновациям (ФСИ)",
+      "portalUrl": "https://online.fasie.ru/",
+      "officialSourceUrl": "https://fasie.ru/studstartup/",
+      "statusOn20261225": "Приём завершён (8-я очередь закрыта 01.12.2026; даты 9-й очереди 2027 не объявлены; структура подтверждена по Положению VII–VIII очередей)",
+      "lastChecked": "2026-12-25",
+      "charLimitPolicy": "Единая открытая таблица лимитов знаков в тексте Положения не публикуется — максимальная длина (знаки с пробелами) задаётся валидатором интерфейса АС «Фонд-М» (online.fasie.ru) под каждым полем (для «Аннотации проекта» типовой ориентир 500–1 000 символов). ЭЦП при подаче не требуется (нужна только победителю для подписания договора).",
+      "evaluationCriteria": [
+        "Технологичность стартап-проекта",
+        "Перспективы коммерциализации",
+        "Квалификация заявителя и команды",
+        "Бонус +1 балл за соответствие приоритетным направлениям научно-технологического лидерства (НПТЛ)"
+      ],
+      "requiredDocuments": [
+        {
+          "name": "Справка из вуза о статусе обучающегося",
+          "required": true,
+          "format": "PDF (цветной скан, 1 файл = 1 документ)",
+          "notes": "Выдана не ранее чем за 3 месяца до даты объявления конкурсного отбора"
+        },
+        {
+          "name": "Справка-согласие от вуза о поддержке и отсутствии конфликта интересов по ИС",
+          "required": false,
+          "format": "PDF по шаблону ФСИ",
+          "notes": "Повышает экспертный балл"
+        },
+        {
+          "name": "Презентация проекта по структуре Фонда",
+          "required": false,
+          "format": "PDF / PPTX",
+          "notes": "Рекомендуется; напрямую помогает эксперту при оценке"
+        },
+        {
+          "name": "Письма поддержки индустриальных партнёров, документы на РИД, сертификаты акселераторов ПУТП / тренингов / «Стартап как диплом», справки членов команды",
+          "required": false,
+          "format": "PDF",
+          "notes": "Повышают оценку квалификации и коммерческого потенциала"
+        }
+      ],
+      "sections": [
+        {
+          "sectionTitle": "1. Данные об участнике (заявителе) и команде",
+          "fields": [
+            {
+              "key": "applicant_personal",
+              "label": "ФИО, паспортные данные, СНИЛС, ИНН, дата рождения, телефон, email",
+              "type": "group",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "applicant_university",
+              "label": "Вуз, факультет, форма и уровень обучения (бакалавр/специалист/магистр/аспирант/ординатор), направление, курс",
+              "type": "group",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "team_members",
+              "label": "Сведения о членах команды проекта (при наличии)",
+              "type": "textarea",
+              "required": false,
+              "maxChars": null,
+              "mapsToCoreField": "team"
+            }
+          ]
+        },
+        {
+          "sectionTitle": "2. Общие сведения о стартап-проекте",
+          "fields": [
+            {
+              "key": "project_title",
+              "label": "Наименование проекта (суть создаваемого товара/технологии/услуги, без названия ООО и рекламных слоганов)",
+              "type": "text",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "name"
+            },
+            {
+              "key": "lot",
+              "label": "Тематическое направление (лот Н1–Н7)",
+              "type": "select",
+              "required": true,
+              "maxChars": null,
+              "options": [
+                "Н1 Цифровые технологии",
+                "Н2 Медицина и технологии здоровьесбережения",
+                "Н3 Новые материалы и химические технологии",
+                "Н4 Новые приборы и интеллектуальные производственные технологии",
+                "Н5 Биотехнологии",
+                "Н6 Ресурсосберегающая энергетика",
+                "Н7 Креативные индустрии"
+              ],
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "grant_amount_term",
+              "label": "Запрашиваемая сумма и срок (фиксированно: 1 000 000 ₽ / 12 месяцев)",
+              "type": "fixed",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "ask"
+            },
+            {
+              "key": "annotation",
+              "label": "Аннотация проекта (краткое резюме: проблема, решение, ожидаемый продукт/MVP)",
+              "type": "textarea",
+              "required": true,
+              "maxChars": 1000,
+              "charLimitNote": "Типовой ориентир валидатора АС «Фонд-М»: 500–1 000 символов (точное ограничение отображается в ЛК очереди)",
+              "mapsToCoreField": "problem"
+            }
+          ]
+        },
+        {
+          "sectionTitle": "3. Концепция проекта, техническая часть и ИС",
+          "fields": [
+            {
+              "key": "problem_idea",
+              "label": "Описание идеи и решаемой проблемы потребителя",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "problem"
+            },
+            {
+              "key": "tech_description",
+              "label": "Подробное научно-техническое описание продукта/технологии (новизна, принципы работы, характеристики)",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "problem"
+            },
+            {
+              "key": "stage_trl_backlog",
+              "label": "Текущая стадия готовности (идея, макет, прототип, MVP, TRL) и научно-технический задел",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "stage"
+            },
+            {
+              "key": "ip_rid",
+              "label": "Интеллектуальная собственность (РИД): наличие или планы по патентам, свидетельствам на ПО/БД, ноу-хау",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "stage"
+            }
+          ]
+        },
+        {
+          "sectionTitle": "4. Рынок, потребители и коммерциализация",
+          "fields": [
+            {
+              "key": "application_area",
+              "label": "Сфера (область) применения продукта",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "audience"
+            },
+            {
+              "key": "customers_market",
+              "label": "Потенциальные потребители, сегменты рынка (B2B/B2C/B2G) и оценка ёмкости (TAM/SAM/SOM)",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "audience"
+            },
+            {
+              "key": "competitors",
+              "label": "Существующие аналоги, конкурентный анализ и конкурентные преимущества",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "audience"
+            },
+            {
+              "key": "business_model",
+              "label": "Бизнес-модель и стратегия монетизации",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "audience"
+            }
+          ]
+        },
+        {
+          "sectionTitle": "5. Календарный план и смета (12 месяцев)",
+          "fields": [
+            {
+              "key": "calendar_plan",
+              "label": "Поэтапный календарный план на 12 мес. (включая обязательные результаты: регистрация ООО с долей >= 51% и ролью гендиректора, сайт, бизнес-план/MVP)",
+              "type": "table",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "ask"
+            },
+            {
+              "key": "budget",
+              "label": "Смета расходов на 1 000 000 ₽ (ФОТ, оборудование, комплектующие, ПО, подрядчики, регистрация ЮЛ, защита ИС)",
+              "type": "table",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "ask"
+            }
+          ]
+        },
+        {
+          "sectionTitle": "6. Квалификация заявителя и экосистемный опыт",
+          "fields": [
+            {
+              "key": "qualification",
+              "label": "Компетенции, публикации, победы в хакатонах/конкурсах",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "team"
+            },
+            {
+              "key": "ecosystem_experience",
+              "label": "Участие в акселераторах ПУТП, Предпринимательских точках кипения, Тренингах предпринимательских компетенций, треке «Стартап как диплом»",
+              "type": "textarea",
+              "required": false,
+              "maxChars": null,
+              "mapsToCoreField": "team"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rosmolodezh-grants",
+      "programId": "rosmolodezh-grants",
+      "title": "«Росмолодёжь.Гранты» (основные сезоны до 1 млн ₽ и Микрогранты до 300 тыс. ₽)",
+      "organizer": "Федеральное агентство по делам молодёжи (Росмолодёжь)",
+      "portalUrl": "https://grants.myrosmol.ru/",
+      "officialSourceUrl": "https://myrosmol.ru/",
+      "statusOn20261225": "Новый набор пока не объявлен (сезоны 2026 завершены; структура и лимиты подтверждены по методическим рекомендациям Росмолодёжи для физлиц 2025–2026)",
+      "lastChecked": "2026-12-25",
+      "charLimitPolicy": "Динамический счётчик символов (с пробелами) под полями во ФГАИС «Молодёжь России». В числовых полях сметы запрещены пробелы и нецифровые символы (иначе заявка не сохраняется). Только социально значимые некоммерческие проекты физлиц 14–35 лет.",
+      "evaluationCriteria": [
+        "Актуальность и социальная значимость проблемы",
+        "Логическая связность цели, задач, календарного плана и результатов",
+        "Реалистичность и обоснованность бюджета (сметы)",
+        "Опыт команды и перспективы дальнейшего развития проекта"
+      ],
+      "requiredDocuments": [
+        {
+          "name": "Профиль участника во ФГАИС «Молодёжь России» (паспортные данные, СНИЛС, авторизация Госуслуги)",
+          "required": true,
+          "format": "Электронный профиль",
+          "notes": "Обязательно для подачи"
+        },
+        {
+          "name": "Письма поддержки партнёров (вуз, НКО, бизнес, органы власти с указанием вида поддержки)",
+          "required": false,
+          "format": "PDF / изображения (обычно до 10 МБ на файл)",
+          "notes": "Необязательно, но существенно влияет на экспертный балл"
+        },
+        {
+          "name": "Портфолио, грамоты, макеты, презентация/концепция проекта",
+          "required": false,
+          "format": "PDF / Office / изображения (до 10 МБ)",
+          "notes": "Вкладка «Доп. файлы»"
+        }
+      ],
+      "sections": [
+        {
+          "sectionTitle": "1. Вкладка «Общее» / «Общая информация»",
+          "fields": [
+            {
+              "key": "project_name",
+              "label": "Название проекта (без лишних кавычек и точки в конце)",
+              "type": "text",
+              "required": true,
+              "maxChars": 300,
+              "charLimitNote": "От 100 до 300 символов в зависимости от трека/сезона",
+              "mapsToCoreField": "name"
+            },
+            {
+              "key": "nomination",
+              "label": "Номинация (выбор 1 из 18–19 номинаций, напр. #создавай_возможности, #вклад_в_будущее)",
+              "type": "select",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "scale_and_dates",
+              "label": "Масштаб реализации (муниципальный / региональный / межрегиональный / окружной / всероссийский) и сроки",
+              "type": "group",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "ask"
+            },
+            {
+              "key": "logo",
+              "label": "Логотип проекта",
+              "type": "file",
+              "required": false,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            }
+          ]
+        },
+        {
+          "sectionTitle": "2. Вкладка «О проекте»",
+          "fields": [
+            {
+              "key": "short_info",
+              "label": "Краткая информация о проекте",
+              "type": "textarea",
+              "required": true,
+              "maxChars": 2000,
+              "charLimitNote": "До 2 000 символов (в отдельных формах до 3 000)",
+              "mapsToCoreField": "problem"
+            },
+            {
+              "key": "problem_desc",
+              "label": "Описание проблемы, решению/снижению остроты которой посвящён проект (с доказательной базой)",
+              "type": "textarea",
+              "required": true,
+              "maxChars": 2000,
+              "charLimitNote": "Базовый лимит 2 000 символов (в вузовских комплексных заявках до 2 500)",
+              "mapsToCoreField": "problem"
+            },
+            {
+              "key": "target_groups",
+              "label": "Основные целевые группы (возраст, социальные категории, интересы, охват)",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "audience"
+            },
+            {
+              "key": "main_goal",
+              "label": "Основная цель проекта (одна стратегическая, достижимая за грантовый период)",
+              "type": "textarea",
+              "required": true,
+              "maxChars": 500,
+              "mapsToCoreField": "ask"
+            },
+            {
+              "key": "tasks",
+              "label": "Задачи проекта (обычно 3–5 конкретных шагов к цели)",
+              "type": "textarea",
+              "required": true,
+              "maxChars": 1000,
+              "mapsToCoreField": "ask"
+            },
+            {
+              "key": "past_experience",
+              "label": "Опыт успешной реализации проекта",
+              "type": "textarea",
+              "required": true,
+              "maxChars": 2000,
+              "mapsToCoreField": "stage"
+            },
+            {
+              "key": "future_perspective",
+              "label": "Перспектива развития (дальнейшая реализация после окончания гранта)",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "ask"
+            }
+          ]
+        },
+        {
+          "sectionTitle": "3. Вкладки «География» и «Команда»",
+          "fields": [
+            {
+              "key": "geography",
+              "label": "Субъекты РФ и муниципалитеты, где проходят мероприятия",
+              "type": "multiselect",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "audience"
+            },
+            {
+              "key": "leader_and_team",
+              "label": "Руководитель проекта (из профиля ФГАИС + резюме) и приглашённые члены команды",
+              "type": "group",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "team"
+            },
+            {
+              "key": "member_role_competence",
+              "label": "Роль / Должность и компетенции каждого участника команды",
+              "type": "textarea",
+              "required": true,
+              "maxChars": 400,
+              "charLimitNote": "До 400 символов на каждого участника",
+              "mapsToCoreField": "team"
+            }
+          ]
+        },
+        {
+          "sectionTitle": "4. Вкладки «Результаты», «Календарный план», «Медиа», «Софинансирование и Расходы»",
+          "fields": [
+            {
+              "key": "quant_qual_results",
+              "label": "Количественные результаты (число мероприятий, охват, продукты) и качественные изменения ЦА",
+              "type": "group",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "stage"
+            },
+            {
+              "key": "calendar_plan",
+              "label": "Календарный план мероприятий с привязкой к задачам, датами и промежуточными результатами",
+              "type": "table",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "ask"
+            },
+            {
+              "key": "media_plan",
+              "label": "Каналы инфосопровождения (ВК, Telegram, СМИ), план публикаций и охваты",
+              "type": "table",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "audience"
+            },
+            {
+              "key": "cofinancing_and_budget",
+              "label": "Софинансирование и детализированная смета расходов (количество × цена + обоснование рыночной цены)",
+              "type": "table",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "ask"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mik-academy",
+      "programId": "mik-academy",
+      "title": "«Академия инноваторов» (Московский инновационный кластер, 11-й поток)",
+      "organizer": "Фонд «Московский инновационный кластер» / АНО «Развитие человеческого капитала»",
+      "portalUrl": "https://i.moscow/academy",
+      "officialSourceUrl": "https://i.moscow/upload/lending/akademiyainnovatorov/6f2348.pdf",
+      "statusOn20261225": "Приём заявок открыт (11-й поток до 25.01.2027; дословный состав полей из Приложения 1 и Приложения 4 Приказа № ОД-53/25)",
+      "lastChecked": "2026-12-25",
+      "charLimitPolicy": "Точные лимиты символов полей ЛК academy.i.moscow в тексте Положения не зафиксированы (валидируются интерфейсом ЛК). Ограничение: 1 проект в заявке; трекерское сопровождение с одним проектом можно пройти только 1 раз (п. 5.9). Возраст 14+.",
+      "evaluationCriteria": [
+        "Заявка и мотивационное письмо (1–5 баллов)",
+        "Команда / автор проекта (1–5 баллов)",
+        "Технологический проект и новизна (1–5 баллов)",
+        "Бизнес-модель и оценка рынка (1–5 баллов); максимум 20 баллов, проходной балл — 14"
+      ],
+      "requiredDocuments": [
+        {
+          "name": "Электронная заявка участника (24 поля, Приложение 1) в ЛК academy.i.moscow",
+          "required": true,
+          "format": "Онлайн-форма",
+          "notes": "Авторизация на i.moscow"
+        },
+        {
+          "name": "Оригинал собственноручно подписанного согласия родителя / законного представителя (Приложение 3)",
+          "required": false,
+          "format": "Бумажный оригинал в течение 5 рабочих дней",
+          "notes": "Обязательно ТОЛЬКО для несовершеннолетних участников 14–17 лет"
+        },
+        {
+          "name": "Презентация проекта и мотивационное письмо (для отбора на трекерское сопровождение, п. 5.5)",
+          "required": true,
+          "format": "Онлайн-форма + PDF/PPTX",
+          "notes": "Подаётся в разделе «Мои проекты»"
+        },
+        {
+          "name": "1-страничный Питчдек по 15 пунктам Приложения 4",
+          "required": true,
+          "format": "1-страничный PDF",
+          "notes": "Подаётся не позднее 18 календарных дней с начала трекерского сопровождения для допуска к партнёрам"
+        }
+      ],
+      "sections": [
+        {
+          "sectionTitle": "1. Заявка на участие в Программе — Основная информация (Приложение 1, поля 1–12)",
+          "fields": [
+            {
+              "key": "email",
+              "label": "Email",
+              "type": "email",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "avatar",
+              "label": "Аватар (фотография)",
+              "type": "file",
+              "required": false,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "first_name",
+              "label": "Имя",
+              "type": "text",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "last_name",
+              "label": "Фамилия",
+              "type": "text",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "patronymic",
+              "label": "Отчество (если есть)",
+              "type": "text",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "birth_date",
+              "label": "Дата рождения (14+)",
+              "type": "date",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "phone",
+              "label": "Номер телефона",
+              "type": "tel",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "telegram",
+              "label": "Имя пользователя Telegram",
+              "type": "text",
+              "required": false,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "citizenship",
+              "label": "Гражданство",
+              "type": "text",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "country",
+              "label": "Страна проживания",
+              "type": "text",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "city",
+              "label": "Город проживания",
+              "type": "text",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "inn_person",
+              "label": "ИНН физического лица",
+              "type": "text",
+              "required": true,
+              "maxChars": 12,
+              "mapsToCoreField": "meta"
+            }
+          ]
+        },
+        {
+          "sectionTitle": "2. Образование и профессиональный опыт (Приложение 1, поля 13–24)",
+          "fields": [
+            {
+              "key": "education_level",
+              "label": "Ступень образования",
+              "type": "select",
+              "required": false,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "university",
+              "label": "Вуз",
+              "type": "text",
+              "required": false,
+              "maxChars": null,
+              "mapsToCoreField": "team"
+            },
+            {
+              "key": "specialty",
+              "label": "Специальность (обязательно, если заполнено поле «Вуз»)",
+              "type": "text",
+              "required": false,
+              "conditionalRequired": "Если заполнен Вуз",
+              "maxChars": null,
+              "mapsToCoreField": "team"
+            },
+            {
+              "key": "graduation_year",
+              "label": "Год окончания (обязательно, если заполнено поле «Вуз»)",
+              "type": "number",
+              "required": false,
+              "conditionalRequired": "Если заполнен Вуз",
+              "maxChars": 4,
+              "mapsToCoreField": "team"
+            },
+            {
+              "key": "employment_form",
+              "label": "Форма занятости",
+              "type": "select",
+              "required": false,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "has_legal_entity",
+              "label": "Есть свое ООО или ИП?",
+              "type": "boolean",
+              "required": false,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "company_inn",
+              "label": "Укажите ИНН вашего ООО или ИП (обязательно при «Да»)",
+              "type": "text",
+              "required": false,
+              "conditionalRequired": "Если есть ООО или ИП",
+              "maxChars": 12,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "workplace_and_role",
+              "label": "Текущее место работы и Должность",
+              "type": "group",
+              "required": false,
+              "maxChars": null,
+              "mapsToCoreField": "team"
+            },
+            {
+              "key": "experience_and_skills",
+              "label": "Расскажите о своем профессиональном опыте, ссылка на резюме/портфолио, Навыки",
+              "type": "group",
+              "required": false,
+              "maxChars": null,
+              "mapsToCoreField": "team"
+            }
+          ]
+        },
+        {
+          "sectionTitle": "3. Карточка проекта для отбора на трекинг и 1-страничный Питчдек (п. 5.5, Приложение 4)",
+          "fields": [
+            {
+              "key": "motivation_letter",
+              "label": "Мотивационное письмо (обоснование, почему команда должна попасть на трекерское сопровождение)",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "ask"
+            },
+            {
+              "key": "pitch_title_summary",
+              "label": "Название проекта, логотип и краткое описание (п. 1–2 Прил. 4)",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "name"
+            },
+            {
+              "key": "pitch_stage_industry_tech_ip",
+              "label": "Стадия готовности, отрасль, используемые технологии, наличие РИД (п. 3–6 Прил. 4)",
+              "type": "group",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "stage"
+            },
+            {
+              "key": "pitch_problem_benefit",
+              "label": "Какую задачу решает проект (продукт) и выгода от внедрения (п. 9–10 Прил. 4)",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "problem"
+            },
+            {
+              "key": "pitch_bizmodel_market_comp",
+              "label": "Бизнес-модель, объём рынка TAM/SAM/SOM с методикой расчёта и конкуренты (п. 11–13 Прил. 4)",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "audience"
+            },
+            {
+              "key": "pitch_team",
+              "label": "Команда проекта и контакты (п. 7, 14 Прил. 4)",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "team"
+            },
+            {
+              "key": "pitch_ask",
+              "label": "Запрос на инвестиции / запрос на пилотное тестирование (п. 15 Прил. 4)",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "ask"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "skolkovo-resident",
+      "programId": "skolkovo-fast-track",
+      "title": "Фонд «Сколково» — анкета соискателя статуса участника (+ маршрут Fast Track)",
+      "organizer": "Фонд «Сколково»",
+      "portalUrl": "https://lk.sk.ru/candidate-request/",
+      "officialSourceUrl": "https://sk.ru/applicants-actions/",
+      "statusOn20261225": "Круглогодичная стандартная подача (бесплатно, 20 дней) + открытые потоки платного Fast Track в январе 2027 (190 000 ₽ с НДС, результат за 1 день)",
+      "lastChecked": "2026-12-25",
+      "charLimitPolicy": "Язык анкеты — русский (английский опционально). Краткое резюме — до 500 символов; развёрнутое описание базовых технологий — до 20 000 символов; ключевые цели проекта — строго не более 3 целей. Загружаемые приложения к технологии — строго PDF не более 4 МБ.",
+      "evaluationCriteria": [
+        "Инновационность продукта / технологии",
+        "Существенный потенциал коммерциализации",
+        "Теоретическая реализуемость (не противоречит научным принципам)",
+        "Компетенции и предпринимательский потенциал команды (порог — > 50% положительных голосов экспертов по каждому критерию)"
+      ],
+      "requiredDocuments": [
+        {
+          "name": "Приложение к описанию базовых технологий (блок 4)",
+          "required": true,
+          "format": "PDF, <= 4 МБ",
+          "notes": "Обязательно для отправки анкеты"
+        },
+        {
+          "name": "Скан паспорта (или иного документа удостоверения личности) + подписанное заявление об участии в проекте на КАЖДОГО ключевого члена команды (блок 6)",
+          "required": true,
+          "format": "PDF / скан",
+          "notes": "Обязательно на каждого члена команды"
+        },
+        {
+          "name": "Сведения и учредительные документы российского юрлица (ООО/АО с уставом по 244-ФЗ, блок 9)",
+          "required": false,
+          "format": "Данные в ЛК + PDF",
+          "notes": "Обязательно при отправке «На статус участника»; НЕ обязательно при отправке «На предварительную экспертизу»"
+        }
+      ],
+      "sections": [
+        {
+          "sectionTitle": "Блоки 1–2. «Соглашение» и «Общая информация»",
+          "fields": [
+            {
+              "key": "agreement",
+              "label": "Принятие одного из двух текстов соглашения с участником",
+              "type": "checkbox",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "project_name",
+              "label": "Название проекта",
+              "type": "text",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "name"
+            },
+            {
+              "key": "project_goal",
+              "label": "Цель проекта",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "ask"
+            },
+            {
+              "key": "applicant_and_contact",
+              "label": "ФИО Соискателя, контактное лицо и выбор кластера/приоритета Фонда",
+              "type": "group",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "short_summary",
+              "label": "Краткое резюме проекта",
+              "type": "textarea",
+              "required": true,
+              "maxChars": 500,
+              "mapsToCoreField": "problem"
+            }
+          ]
+        },
+        {
+          "sectionTitle": "Блоки 3–4. «Проблема и решение» и «Технология / прикладные исследования»",
+          "fields": [
+            {
+              "key": "problem_desc",
+              "label": "Описание проблемы, на решение которой направлен проект",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "problem"
+            },
+            {
+              "key": "solution_innovation",
+              "label": "Как проект решает проблему и в чём инновационность подхода",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "problem"
+            },
+            {
+              "key": "trends_relevance",
+              "label": "Основные технологические и рыночные тренды отрасли, обоснование актуальности + ссылки на публикации (http/https)",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "audience"
+            },
+            {
+              "key": "core_technology",
+              "label": "Развёрнутое описание базовых технологий по проекту (+ обязательное приложение PDF <= 4 МБ, таблицы публикаций и патентов)",
+              "type": "textarea",
+              "required": true,
+              "maxChars": 20000,
+              "mapsToCoreField": "problem"
+            }
+          ]
+        },
+        {
+          "sectionTitle": "Блоки 5–7. «Коммерциализация», «Команда» и «Ресурсы»",
+          "fields": [
+            {
+              "key": "commercialization_competitors",
+              "label": "Конкурирующие решения (аналоги, преимущества), целевой рынок и схема монетизации",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "audience"
+            },
+            {
+              "key": "team_table",
+              "label": "Таблица ключевых членов команды (роли, опыт, квалификация + сканы паспортов и заявления об участии)",
+              "type": "table",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "team"
+            },
+            {
+              "key": "resources_history",
+              "label": "История и динамика проекта, ранее полученные гранты, наличие лаборатории, данные об инвесторах",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "stage"
+            }
+          ]
+        },
+        {
+          "sectionTitle": "Блоки 8–9. «Цели и задачи» и «Сведения о юрлице»",
+          "fields": [
+            {
+              "key": "current_status",
+              "label": "Текущий статус проекта",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "stage"
+            },
+            {
+              "key": "key_goals_max3",
+              "label": "Ключевые цели проекта (строго не более 3 целей)",
+              "type": "list",
+              "required": true,
+              "maxItems": 3,
+              "maxChars": null,
+              "mapsToCoreField": "ask"
+            },
+            {
+              "key": "roadmap_plan",
+              "label": "Дорожная карта и обобщённый план развития до коммерческого результата",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "ask"
+            },
+            {
+              "key": "legal_entity_info",
+              "label": "Сведения о российском юрлице (ООО/АО; обязательно только при подаче «На статус участника», не обязательно для предварительной экспертизы)",
+              "type": "group",
+              "required": false,
+              "conditionalRequired": "Обязательно для кнопки «Отправить на статус участника»",
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sprint-2",
+      "programId": "sprint",
+      "title": "Акселератор «Спринт 2.0» (ФРИИ и Минцифры РФ)",
+      "organizer": "Фонд развития интернет-инициатив (ФРИИ) при поддержке Минцифры РФ",
+      "portalUrl": "https://edu.iidf.ru/sprint",
+      "officialSourceUrl": "https://sprint.iidf.ru/upload/Sprint_2.0/KD_Sprint_2.0_24.04.2026.pdf",
+      "statusOn20261225": "Скоро открытие (старт приёма заявок объявлен на январь 2027 до февраля 2027; дословная структура анкеты взята из Приложения № 4 Приказа ФРИИ № 09-01 от 24.04.2026 — ФРИИ вправе обновлять до 20% вопросов)",
+      "lastChecked": "2026-12-25",
+      "charLimitPolicy": "ВСЕ вопросы анкеты обязательны. Открытые текстовые поля ограничены до 500 символов (либо строгий формат «только число» / «только %»). Язык — русский. Блокирующее условие в блоке «Команда»: без загрузки подписанных согласий на ПДн (Приложение № 3) форма не пропускает дальше. Не более 1 заявки от юрлица в отборе.",
+      "evaluationCriteria": [
+        "Соответствие российскому юрлицу (ИТ-компания), команде >= 2 чел. на постоянной основе, УГТ >= 6 (ГОСТ Р 71726-2024) и приоритетам импортозамещения ПО",
+        "Потенциал спроса, выручки и масштабирования",
+        "Компетенции команды и реалистичность целей на 12 недель акселерации",
+        "Дополнительные корректирующие баллы за рекомендацию ИЦК/ЦКР/ФОИВ и статус МТК"
+      ],
+      "requiredDocuments": [
+        {
+          "name": "Заявка по форме Приложения № 2 КД (с гарантиями соответствия п. 2.2.1)",
+          "required": true,
+          "format": "PDF / скан с подписью",
+          "notes": "п. 3.1.3 КД"
+        },
+        {
+          "name": "Подписанные согласия на обработку ПДн ЕИО, руководителя проекта и участников команды (Приложение № 3)",
+          "required": true,
+          "format": "PDF / скан",
+          "notes": "Блокирует переход к следующему шагу в блоке «Команда»"
+        },
+        {
+          "name": "Заполненная Анкета участника конкурсного отбора (Приложение № 4, блоки 1–7)",
+          "required": true,
+          "format": "Онлайн-форма в edu.iidf.ru/sprint",
+          "notes": "Все поля обязательны"
+        },
+        {
+          "name": "Презентация о проекте",
+          "required": true,
+          "format": "PDF / PPT / видео",
+          "notes": "Загружается в Блоке 3 «Продукт»"
+        },
+        {
+          "name": "Документ о полномочиях ЕИО (решение/приказ о назначении + доверенность для представителя)",
+          "required": true,
+          "format": "PDF",
+          "notes": "п. 3.1.3 КД"
+        },
+        {
+          "name": "Справка ФНС об отсутствии/размере задолженности на ЕНС (КНД 1160082, отрицательное сальдо <= 30 000 ₽)",
+          "required": true,
+          "format": "PDF с ЭП ФНС",
+          "notes": "Выдана не ранее даты начала приёма заявок"
+        },
+        {
+          "name": "Рекомендация ИЦК/ЦКР/ФОИВ и выписка из реестра МТК",
+          "required": false,
+          "format": "PDF",
+          "notes": "Дают корректирующие баллы"
+        }
+      ],
+      "sections": [
+        {
+          "sectionTitle": "Блок 1. «Знакомство» (вопросы 1.1–1.19)",
+          "fields": [
+            {
+              "key": "has_legal_entity",
+              "label": "1.1 Оформлено ли юрлицо для текущего проекта?",
+              "type": "select",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "project_name",
+              "label": "1.2 Название проекта",
+              "type": "text",
+              "required": true,
+              "maxChars": 500,
+              "mapsToCoreField": "name"
+            },
+            {
+              "key": "ru_software_registry",
+              "label": "1.3 / 1.3.1 Включён ли проект в реестр российского ПО (номер и дата)",
+              "type": "group",
+              "required": true,
+              "maxChars": 500,
+              "mapsToCoreField": "stage"
+            },
+            {
+              "key": "short_summary",
+              "label": "1.4 Краткое описание сути проекта",
+              "type": "textarea",
+              "required": true,
+              "maxChars": 500,
+              "mapsToCoreField": "problem"
+            },
+            {
+              "key": "software_class_industry_trl",
+              "label": "1.5–1.7.1 Класс ПО, отрасль, ИЦК/ЦКР, УГТ (ГОСТ Р 71726-2024, >= TRL 6) и подтверждение УГТ",
+              "type": "group",
+              "required": true,
+              "maxChars": 500,
+              "mapsToCoreField": "stage"
+            },
+            {
+              "key": "sales_stage_team_resources",
+              "label": "1.8–1.13 Стадия продаж, наличие >= 2 постоянных участников команды, финансовые и материальные ресурсы",
+              "type": "group",
+              "required": true,
+              "maxChars": 500,
+              "mapsToCoreField": "stage"
+            },
+            {
+              "key": "program_goals_analog_clients",
+              "label": "1.14–1.19 Цели на программу, замещаемый зарубежный аналог, заинтересованные компании РФ, целевые зарубежные рынки, рекомендация ИЦК/ФОИВ, источник информации",
+              "type": "group",
+              "required": true,
+              "maxChars": 500,
+              "mapsToCoreField": "ask"
+            }
+          ]
+        },
+        {
+          "sectionTitle": "Блок 2. «Информация об организации» (2.1–2.14, автозаполнение + проверка)",
+          "fields": [
+            {
+              "key": "org_requisites",
+              "label": "ИНН, полное наименование, ОГРН, ЕИО, адреса, бухгалтер, телефон, сайт, email, ответственное лицо, статусы МТК/МСП/Сколково",
+              "type": "group",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            }
+          ]
+        },
+        {
+          "sectionTitle": "Блок 3. «Продукт» (3.1–3.14)",
+          "fields": [
+            {
+              "key": "product_problem_case",
+              "label": "3.1–3.5 Способы реализации, бизнес-модель, сегменты ЦА, суть решаемой проблемы, кейс использования",
+              "type": "textarea",
+              "required": true,
+              "maxChars": 500,
+              "mapsToCoreField": "problem"
+            },
+            {
+              "key": "tech_stack_foreign_risks",
+              "label": "3.6–3.11 Технологический стек, используемое зарубежное ПО, юридические/санкционные риски, план при потере доступа, соотношение ПО/железа",
+              "type": "textarea",
+              "required": true,
+              "maxChars": 500,
+              "mapsToCoreField": "problem"
+            },
+            {
+              "key": "features_monetization_deck",
+              "label": "3.12–3.14 Функционально-технические характеристики, модель монетизации и презентация о проекте (PDF/PPT/видео)",
+              "type": "group",
+              "required": true,
+              "maxChars": 500,
+              "mapsToCoreField": "audience"
+            }
+          ]
+        },
+        {
+          "sectionTitle": "Блок 4. «Экономика и спрос» (4.1–4.13)",
+          "fields": [
+            {
+              "key": "demand_revenue_metrics",
+              "label": "4.1–4.7 Подтверждение спроса, общее число купивших клиентов, выручка за 12 мес. (₽), динамика за 6 мес., среднемесячные расходы, возраст проекта, качественные изменения за 6 мес.",
+              "type": "group",
+              "required": true,
+              "maxChars": 500,
+              "mapsToCoreField": "stage"
+            },
+            {
+              "key": "grants_invest_seasonality",
+              "label": "4.8–4.13 Действующие и планируемые госгранты на 6 мес., планы по инвестициям, сезонность выручки",
+              "type": "group",
+              "required": true,
+              "maxChars": 500,
+              "mapsToCoreField": "ask"
+            }
+          ]
+        },
+        {
+          "sectionTitle": "Блок 5. «Команда» (5.1–5.6)",
+          "fields": [
+            {
+              "key": "team_composition_leaders",
+              "label": "Численность команды, число на фулл-тайм, опыт разработки/продаж, анкета руководителя проекта (вкл. прошлые бизнесы), второй постоянный участник и остальные сотрудники",
+              "type": "group",
+              "required": true,
+              "maxChars": 500,
+              "mapsToCoreField": "team"
+            }
+          ]
+        },
+        {
+          "sectionTitle": "Блоки 6–7. «Конкуренты» (6.1–6.6) и «Рынок» (7.1–7.4)",
+          "fields": [
+            {
+              "key": "competitors_analysis",
+              "label": "6.1–6.6 Как проблема решается сейчас, конкуренты (название, сильные/слабые стороны) и ваши конкурентные преимущества",
+              "type": "table",
+              "required": true,
+              "maxChars": 500,
+              "mapsToCoreField": "audience"
+            },
+            {
+              "key": "market_segments",
+              "label": "7.1–7.4 Целевой сегмент, объём рынка по сегменту в рублях (только число) и подробное обоснование расчёта",
+              "type": "table",
+              "required": true,
+              "maxChars": 500,
+              "mapsToCoreField": "audience"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mts-startup-hub",
+      "programId": "mts-startup-hub",
+      "title": "MTS StartUp Hub — заявка стартапа на резидентство, скаутинг и пилоты",
+      "organizer": "ПАО «МТС» / ООО «Экосистема МТС»",
+      "portalUrl": "https://startup.mts.ru/submit-application",
+      "officialSourceUrl": "https://startup.mts.ru/resident-program",
+      "statusOn20261225": "Круглогодичная программа (извлечено напрямую из live production-бандла формы /nuxt-app/_nuxt/trn-WWNA.js)",
+      "lastChecked": "2026-12-25",
+      "charLimitPolicy": "Точные клиентские ограничения валидации формы: Имя и фамилия 3–150 симв.; Телефон от 5 симв.; Название проекта 2–200 симв.; ИНН 10–12 цифр; Описание продукта/технологии до 1 000 симв.; Презентация до 150 МБ (TXT/CSV/XLS/XLSX/PDF/DOC/DOCX/PPT/PPTX).",
+      "evaluationCriteria": [
+        "Бизнес-ценность и технологическая синергия с подразделениями экосистемы МТС",
+        "Готовность решения к коммерческому пилоту (MVP/продукт, метрики MAU и годовой выручки)",
+        "Потенциал рынка (для B2C-резидентства — потенциал выручки от 1 млрд ₽) и компетенции команды"
+      ],
+      "requiredDocuments": [
+        {
+          "name": "Презентация решения или продукта (с ответами на 8 обязательных блоков формы)",
+          "required": true,
+          "format": "PDF / PPT / PPTX / DOC / DOCX / XLS / XLSX / TXT / CSV, до 150 МБ",
+          "notes": "Поле загрузки файла обязательно для отправки анкеты"
+        }
+      ],
+      "sections": [
+        {
+          "sectionTitle": "1. Контактная информация",
+          "fields": [
+            {
+              "key": "full_name",
+              "label": "Имя и фамилия",
+              "type": "text",
+              "required": true,
+              "minChars": 3,
+              "maxChars": 150,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "phone",
+              "label": "Контактный телефон",
+              "type": "tel",
+              "required": true,
+              "minChars": 5,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "email",
+              "label": "Email",
+              "type": "email",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            }
+          ]
+        },
+        {
+          "sectionTitle": "2. Информация о стартапе",
+          "fields": [
+            {
+              "key": "direction",
+              "label": "Выберите направление вашего проекта",
+              "type": "select",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "project_name",
+              "label": "Название проекта",
+              "type": "text",
+              "required": true,
+              "minChars": 2,
+              "maxChars": 200,
+              "mapsToCoreField": "name"
+            },
+            {
+              "key": "inn",
+              "label": "ИНН (10–12 цифр)",
+              "type": "text",
+              "required": false,
+              "minChars": 10,
+              "maxChars": 12,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "website",
+              "label": "Сайт проекта (валидный URL)",
+              "type": "url",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "readiness_stage",
+              "label": "Стадия готовности решения или продукта",
+              "type": "select",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "stage"
+            },
+            {
+              "key": "source",
+              "label": "Откуда узнали о программе?",
+              "type": "select",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "annual_revenue_rub",
+              "label": "Годовая выручка (руб./год, число >= 0)",
+              "type": "number",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "stage"
+            },
+            {
+              "key": "mau",
+              "label": "Активных пользователей в месяц — MAU (число >= 0)",
+              "type": "number",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "stage"
+            },
+            {
+              "key": "product_description",
+              "label": "Опишите ваш продукт/технологию (шаблон: «Мы компания X, помогаем клиентам типа Y в ситуации Z решать проблему P с помощью технологии S и получать ценность V»)",
+              "type": "textarea",
+              "required": true,
+              "maxChars": 1000,
+              "mapsToCoreField": "problem"
+            }
+          ]
+        },
+        {
+          "sectionTitle": "3. Презентация решения/продукта (8 обязательных вопросов-подсказок формы) и подтверждение",
+          "fields": [
+            {
+              "key": "deck_file",
+              "label": "Файл презентации (до 150 МБ): 1) Проблема и сегменты; 2) Решение; 3) Рынок; 4) Конкуренты; 5) Команда; 6) Результаты (рост пользователей и выручки по месяцам); 7) Бизнес-модель; 8) Планы завоевания рынка",
+              "type": "file",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "problem"
+            },
+            {
+              "key": "captcha_and_consents",
+              "label": "Код с изображения (капча, от 4 симв.) + согласия на ПДн ПАО «МТС», ООО «Экосистема МТС» и Правила резидентства",
+              "type": "checkbox",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sber-student",
+      "programId": "sber-student",
+      "title": "SberStudent / Цифровой помощник «Кофаундер» (Витрина стартапов и 12-блочный питчдек)",
+      "organizer": "ПАО Сбербанк (СберКласс / «Поколение Tech»)",
+      "portalUrl": "https://cofounder-ai.ru/?login=gigaid",
+      "officialSourceUrl": "https://studaccel.sberclass.ru/",
+      "statusOn20261225": "Круглогодичная программа (извлечено напрямую из live-приложения cofounder-ai.ru /assets/index-3Awm-ZDt.js)",
+      "lastChecked": "2026-12-25",
+      "charLimitPolicy": "Явные жёсткие лимиты символов в клиентской форме не установлены (кроме формата ИНН 10/12 цифр и рекомендации «2–3 предложения» для краткого описания на Витрине). Для несовершеннолетних (<18 лет) обязательно согласие родителя.",
+      "evaluationCriteria": [
+        "Проверка питч-дека AI-трекером по 12 блокам (полнота проблемы, рынка TAM/SAM/SOM, монетизации, трекшена и запроса)",
+        "Соответствие запросам партнёрских программ, грантов и корпоративных пилотов на Витрине стартапов"
+      ],
+      "requiredDocuments": [
+        {
+          "name": "Учётная запись GigaID или email",
+          "required": true,
+          "format": "Онлайн-авторизация",
+          "notes": "Вход на cofounder-ai.ru"
+        },
+        {
+          "name": "ФИО и согласие родителя / законного представителя",
+          "required": false,
+          "format": "Онлайн-форма",
+          "notes": "Обязательно только для участников младше 18 лет"
+        },
+        {
+          "name": "Карточка стартапа на Витрине + 12-блочная презентация и ссылка на MVP",
+          "required": true,
+          "format": "Онлайн-карточка + ссылка/файл",
+          "notes": "Для публикации на Витрине и отклика в программы партнёров"
+        }
+      ],
+      "sections": [
+        {
+          "sectionTitle": "1. Онбординг участника",
+          "fields": [
+            {
+              "key": "onboarding_profile",
+              "label": "Имя, возрастная категория (18+ / <18 с ФИО родителя), город, учебное заведение, наличие идеи, роль в команде (основатель / участник), согласия ПДн",
+              "type": "group",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            }
+          ]
+        },
+        {
+          "sectionTitle": "2. Карточка стартапа на Витрине (для подачи в программы партнёров)",
+          "fields": [
+            {
+              "key": "startup_name",
+              "label": "Название стартапа",
+              "type": "text",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "name"
+            },
+            {
+              "key": "short_description",
+              "label": "Описание проекта (что за продукт, для кого и какую задачу решает — 2–3 предложения)",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "problem"
+            },
+            {
+              "key": "industry_stage_city_year",
+              "label": "Индустрия, Стадия проекта (Идея / Исследование / Прототип / Первые продажи / Масштабирование), Город, Год основания",
+              "type": "group",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "stage"
+            },
+            {
+              "key": "legal_entity_inn",
+              "label": "У тебя уже есть юрлицо? + ИНН организации (10 или 12 цифр, опционально)",
+              "type": "group",
+              "required": false,
+              "maxChars": 12,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "links_and_telegram",
+              "label": "Ссылка на прототип, Видео о продукте, Сайт или соцсети, Контакт в Telegram (@ник)",
+              "type": "group",
+              "required": false,
+              "maxChars": null,
+              "mapsToCoreField": "stage"
+            },
+            {
+              "key": "looking_for",
+              "label": "Что ищете (мультивыбор)",
+              "type": "multiselect",
+              "required": true,
+              "maxChars": null,
+              "options": [
+                "Заказчика для пилота",
+                "Первых клиентов",
+                "Инвестора",
+                "Акселерационную программу",
+                "Наставника",
+                "Эксперта по продажам",
+                "Технического эксперта",
+                "Сооснователя",
+                "Людей в команду",
+                "Грант",
+                "Площадку и инфраструктуру"
+              ],
+              "mapsToCoreField": "ask"
+            }
+          ]
+        },
+        {
+          "sectionTitle": "3. Конструктор презентации / 12-блочная анкета проекта",
+          "fields": [
+            {
+              "key": "block_1_positioning",
+              "label": "1) Название проекта и краткое позиционирование",
+              "type": "text",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "name"
+            },
+            {
+              "key": "block_2_3_problem_solution",
+              "label": "2) Проблема и 3) Решение + ценностное предложение; 5) Описание продукта",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "problem"
+            },
+            {
+              "key": "block_4_6_8_market_model_comp",
+              "label": "4) Объём рынка (TAM/SAM/SOM с цифрами), 6) Модель монетизации, 8) Конкурентный анализ и ключевое отличие",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "audience"
+            },
+            {
+              "key": "block_7_traction",
+              "label": "7) Первые результаты (выручка, пользователи, рост M/M)",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "stage"
+            },
+            {
+              "key": "block_9_team",
+              "label": "9) Состав команды и релевантный опыт",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "team"
+            },
+            {
+              "key": "block_10_11_12_roadmap_ask_contacts",
+              "label": "10) Дорожная карта на 12–18 мес., 11) Запрос на инвестиции (сумма, срок, цели), 12) Контакты",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "ask"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "startup-village-2027-exhibitor",
+      "programId": "sk-startup-village",
+      "title": "Startup Village 2027 — заявка экспонента выставки «Стартап-базар» (Сколково)",
+      "organizer": "Фонд «Сколково»",
+      "portalUrl": "https://startupvillage.ru/",
+      "officialSourceUrl": "https://startupvillage.ru/",
+      "statusOn20261225": "Приём заявок открыт (предварительная регистрация на Startup Village 2027; извлечено напрямую из live HTML формы startupvillage.ru)",
+      "lastChecked": "2026-12-25",
+      "charLimitPolicy": "Явные ограничения по числу символов в HTML-атрибутах формы не заданы; поля «Адрес сайта» и «Ссылка на презентацию» валидируются как URL.",
+      "evaluationCriteria": [
+        "Соответствие технологическим зонам выставки «Стартап-базар» (15 направлений)",
+        "Наличие физического/демонстрационного экспоната и актуальной презентации проекта"
+      ],
+      "requiredDocuments": [
+        {
+          "name": "Ссылка на презентацию компании или проекта (URL)",
+          "required": true,
+          "format": "URL (обязательное поле формы)",
+          "notes": "Запрашивается прямо при предрегистрации экспонента"
+        },
+        {
+          "name": "Адрес сайта компании (URL)",
+          "required": true,
+          "format": "URL",
+          "notes": "Обязательное поле формы"
+        }
+      ],
+      "sections": [
+        {
+          "sectionTitle": "1. Контакты и выбор выставочного формата",
+          "fields": [
+            {
+              "key": "full_name",
+              "label": "Ваши фамилия и имя",
+              "type": "text",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "email",
+              "label": "Ваш email",
+              "type": "email",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "phone",
+              "label": "Ваш телефон",
+              "type": "tel",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "package",
+              "label": "Выберите пакет",
+              "type": "select",
+              "required": true,
+              "maxChars": null,
+              "options": [
+                "Базовый",
+                "Стандарт",
+                "Бизнес",
+                "Премиум"
+              ],
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "exhibition_zone",
+              "label": "Выберите зону выставки",
+              "type": "select",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "meta"
+            }
+          ]
+        },
+        {
+          "sectionTitle": "2. Компания, презентация и экспонат",
+          "fields": [
+            {
+              "key": "company_name",
+              "label": "Название Вашей компании",
+              "type": "text",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "name"
+            },
+            {
+              "key": "inn",
+              "label": "ИНН",
+              "type": "text",
+              "required": false,
+              "maxChars": 12,
+              "mapsToCoreField": "meta"
+            },
+            {
+              "key": "website_url",
+              "label": "Адрес сайта Вашей компании",
+              "type": "url",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "stage"
+            },
+            {
+              "key": "presentation_url",
+              "label": "Ссылка на презентацию Вашей компании или проекта",
+              "type": "url",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "problem"
+            },
+            {
+              "key": "exhibit_description",
+              "label": "Описание экспоната, который хотите выставить",
+              "type": "textarea",
+              "required": true,
+              "maxChars": null,
+              "mapsToCoreField": "problem"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

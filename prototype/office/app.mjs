@@ -1,19 +1,19 @@
 // Кабинет МФТИ: разделы, фильтры в адресной строке и общие данные для экранов.
-import { stages, projectStatuses, needLabels } from "../core/profile.mjs?v=20261225o";
-import { domainLabels, opportunities } from "../core/opportunities.mjs?v=20261225o";
-import { buildProjects, periods, periodOf, matches, kpiOf } from "../core/office-model.mjs?v=20261225o";
-import { createStore, mergeCatalog, bases } from "../core/office-store.mjs?v=20261225o";
-import { el, button, today, openDialog, projectsWord } from "./kit.mjs?v=20261225o";
-import { renderOverview } from "./overview.mjs?v=20261225o";
-import { renderRegistry } from "./registry.mjs?v=20261225o";
-import { renderProject } from "./project.mjs?v=20261225o";
-import { renderMonitoring } from "./monitoring.mjs?v=20261225o";
-import { renderCohorts } from "./cohorts.mjs?v=20261225o";
-import { renderRequests } from "./requests.mjs?v=20261225o";
-import { renderPartners } from "./partners.mjs?v=20261225o";
-import { renderExperts } from "./experts.mjs?v=20261225o";
-import { renderReports } from "./reports.mjs?v=20261225o";
-import { renderCatalog } from "./catalog.mjs?v=20261225o";
+import { stages, projectStatuses, needLabels } from "../core/profile.mjs?v=20261225p";
+import { domainLabels, opportunities } from "../core/opportunities.mjs?v=20261225p";
+import { buildProjects, periods, periodOf, matches, kpiOf } from "../core/office-model.mjs?v=20261225p";
+import { createStore, mergeCatalog, bases } from "../core/office-store.mjs?v=20261225p";
+import { el, button, today, openDialog, projectsWord } from "./kit.mjs?v=20261225p";
+import { renderOverview } from "./overview.mjs?v=20261225p";
+import { renderRegistry } from "./registry.mjs?v=20261225p";
+import { renderProject } from "./project.mjs?v=20261225p";
+import { renderMonitoring } from "./monitoring.mjs?v=20261225p";
+import { renderCohorts } from "./cohorts.mjs?v=20261225p";
+import { renderRequests } from "./requests.mjs?v=20261225p";
+import { renderPartners } from "./partners.mjs?v=20261225p";
+import { renderExperts } from "./experts.mjs?v=20261225p";
+import { renderReports } from "./reports.mjs?v=20261225p";
+import { renderCatalog } from "./catalog.mjs?v=20261225p";
 
 const BASE_KEY = "osp:office:base";
 const sections = {
