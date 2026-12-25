@@ -1,8 +1,8 @@
 // «До и после»: одна программа и один поток, вход против выбранной точки. Только команды, которые дали обе.
-import { stages, projectStatuses, sayMetric } from "../core/profile.mjs?v=20261226a";
-import { compareProgress, points, pointOrder, progressMetrics } from "../core/office-progress.mjs?v=20261226a";
-import { share } from "../core/office-model.mjs?v=20261226a";
-import { el, button, link, empty, panel, table, dateText, short, plural } from "./kit.mjs?v=20261226a";
+import { stages, projectStatuses, sayMetric } from "../core/profile.mjs?v=20261226b";
+import { compareProgress, points, pointOrder, progressMetrics } from "../core/office-progress.mjs?v=20261226b";
+import { share } from "../core/office-model.mjs?v=20261226b";
+import { el, button, link, empty, panel, table, dateText, short, plural } from "./kit.mjs?v=20261226b";
 
 const teams = count => plural(count, "команда", "команды", "команд");
 export function renderProgress(app) {

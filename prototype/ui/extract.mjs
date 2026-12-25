@@ -1,5 +1,5 @@
 // Достаёт текст из файла прямо в браузере. Файл никуда не отправляется.
-import { dayOf } from "../core/dates.mjs?v=20261226a";
+import { dayOf } from "../core/dates.mjs?v=20261226b";
 const MAX_BYTES = 20 * 1024 * 1024;
 
 export class FileProblem extends Error {}

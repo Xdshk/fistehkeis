@@ -1,8 +1,8 @@
 // Отчёт собирается один раз, а экран, XLSX, CSV и PDF показывают одно и то же.
-import { stages, projectStatuses, sayMetric, metrics } from "./profile.mjs?v=20261226a";
-import { domainLabels } from "./opportunities.mjs?v=20261226a";
-import { stateAt, lastKnown, matches, dashboard, stageSplit, revenueSeries, transitionSeries, activitySeries, milestones, cohortFunnel, share, checkpoints, checkpointSummary, monthName, dayOf, periods } from "./office-model.mjs?v=20261226a";
-import { buildXlsx, buildCsv } from "./xlsx.mjs?v=20261226a";
+import { stages, projectStatuses, sayMetric, metrics } from "./profile.mjs?v=20261226b";
+import { domainLabels } from "./opportunities.mjs?v=20261226b";
+import { stateAt, lastKnown, matches, dashboard, stageSplit, revenueSeries, transitionSeries, activitySeries, milestones, cohortFunnel, share, checkpoints, checkpointSummary, monthName, dayOf, periods } from "./office-model.mjs?v=20261226b";
+import { buildXlsx, buildCsv } from "./xlsx.mjs?v=20261226b";
 
 export const reportKinds = {
   all: "Все стартапы", program: "Программа", cohort: "Поток", graduates: "Выпускники", pilots: "Пилоты", funding: "Привлечённое финансирование"

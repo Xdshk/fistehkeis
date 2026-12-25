@@ -1,6 +1,6 @@
 // Общие детали кабинета: узлы, формы, окна, графики. Без данных и расчётов.
-import { monthName } from "../core/office-model.mjs?v=20261226a";
-import { dayOf, todayMoscow } from "../core/dates.mjs?v=20261226a";
+import { monthName } from "../core/office-model.mjs?v=20261226b";
+import { dayOf, todayMoscow } from "../core/dates.mjs?v=20261226b";
 
 export function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);

@@ -1,6 +1,6 @@
 // Вход в показ: выбор сценария и возврат демо к началу.
-import { scenarios, pageOf } from "../core/demo-tour.mjs?v=20261226a";
-import { setTour, endTour, resetWholeDemo, isDemoTouched } from "../ui/tour.mjs?v=20261226a";
+import { scenarios, pageOf } from "../core/demo-tour.mjs?v=20261226b";
+import { setTour, endTour, resetWholeDemo, isDemoTouched } from "../ui/tour.mjs?v=20261226b";
 
 const $ = id => document.getElementById(id);
 const done = scenarios[new URLSearchParams(location.search).get("done")];

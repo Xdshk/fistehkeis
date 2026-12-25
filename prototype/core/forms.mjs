@@ -400,11 +400,11 @@ const demoHistory = [
 /** Профиль демопроекта: цифры те же, что в его презентации. Живёт в памяти, пока открыто демо. */
 export const demoProfile = {
   projectId: "demo-sfera", name: "Сфера", logo: "", industry: ["Инженерия и приборы", "B2B и автоматизация"], needs: ["clients", "contacts"],
-  programs: ["Физтех.Идея"], accelerators: [], contacts: "", updatedAt: "2026-12-20T09:00:00.000Z",
+  programs: ["Физтех.Идея+"], accelerators: [], contacts: "", university: "МФТИ", updatedAt: "2026-12-20T09:00:00.000Z",
   history: demoHistory, log: [{ at: "2026-11-30T10:00:00.000Z", text: "Обновление для МФТИ подтверждено: о проекте, команда и продукт" }],
   consent: { office: true, partners: false }, groups: ["about", "growth"],
   lastSent: {
-    schemaVersion: 1, projectId: "demo-sfera", name: "Сфера (демо)", description: "", industry: ["Инженерия и приборы"], stage: "sales", status: "active",
+    schemaVersion: 1, projectId: "demo-sfera", name: "Сфера (демо)", description: "Находим сбои датчиков до запуска испытания: проверка логов за 2 минуты вместо 2 часов.", industry: ["Инженерия и приборы", "B2B и автоматизация"], stage: "sales", status: "active",
     teamSize: 3, monthlyRevenue: null, activeUsers: 9, payingCustomers: 3, pilots: 3, investments: null, grants: null,
     needs: [], programs: [], updatedAt: "2026-11-30T10:00:00.000Z", consent: { office: true, partners: false }
   }

@@ -1,12 +1,12 @@
 // Карточка проекта. Слова основателя и записи сотрудников показаны раздельно: заметки видит только Офис.
-import { stages, projectStatuses, metrics, sayMetric, detailLabels, catalogStage } from "../core/profile.mjs?v=20261226a";
-import { recommendOpportunities, statusOf } from "../core/opportunities.mjs?v=20261226a";
-import { stateAt, projectHistory, matchExperts, daysBetween, dayOf, requestStatuses } from "../core/office-model.mjs?v=20261226a";
-import { drawLine } from "../ui/line-chart.mjs?v=20261226a";
-import { el, button, link, empty, table, openDialog, formOf, dateText } from "./kit.mjs?v=20261226a";
-import { archive, markStage } from "./registry.mjs?v=20261226a";
-import { remind, planContact, addTask, logTouch, taskRow } from "./monitoring.mjs?v=20261226a";
-import { answerRequest } from "./requests.mjs?v=20261226a";
+import { stages, projectStatuses, metrics, sayMetric, detailLabels, catalogStage } from "../core/profile.mjs?v=20261226b";
+import { recommendOpportunities, statusOf } from "../core/opportunities.mjs?v=20261226b";
+import { stateAt, projectHistory, matchExperts, daysBetween, dayOf, requestStatuses } from "../core/office-model.mjs?v=20261226b";
+import { drawLine } from "../ui/line-chart.mjs?v=20261226b";
+import { el, button, link, empty, table, openDialog, formOf, dateText } from "./kit.mjs?v=20261226b";
+import { archive, markStage } from "./registry.mjs?v=20261226b";
+import { remind, planContact, addTask, logTouch, taskRow } from "./monitoring.mjs?v=20261226b";
+import { answerRequest } from "./requests.mjs?v=20261226b";
 
 const tabs = { "": "Обзор", metrics: "Показатели", history: "История", documents: "Документы", care: "Сопровождение" };
 let metricKey = "monthlyRevenue";

@@ -1,10 +1,10 @@
 // Очередь: что сотруднику нужно сделать сегодня. Повод исчезает, когда его отметили, и вернётся только с новым основанием.
-import { recommendOpportunities, statusOf } from "../core/opportunities.mjs?v=20261226a";
-import { catalogStage } from "../core/profile.mjs?v=20261226a";
-import { attention, eventKinds, priorities, matchExperts, expertCard, stateAt } from "../core/office-model.mjs?v=20261226a";
-import { el, button, link, empty, openDialog, formOf, copy, dateText, plural, portion } from "./kit.mjs?v=20261226a";
-import { remind, planContact, addTask } from "./monitoring.mjs?v=20261226a";
-import { answerRequest } from "./requests.mjs?v=20261226a";
+import { recommendOpportunities, statusOf } from "../core/opportunities.mjs?v=20261226b";
+import { catalogStage } from "../core/profile.mjs?v=20261226b";
+import { attention, eventKinds, priorities, matchExperts, expertCard, stateAt } from "../core/office-model.mjs?v=20261226b";
+import { el, button, link, empty, openDialog, formOf, copy, dateText, plural, portion } from "./kit.mjs?v=20261226b";
+import { remind, planContact, addTask } from "./monitoring.mjs?v=20261226b";
+import { answerRequest } from "./requests.mjs?v=20261226b";
 
 const active = app => app.base.projects.filter(({ id }) => !app.base.care[id]?.archived);
 const person = (app, id) => app.base.experts.find(expert => expert.id === id)?.name;

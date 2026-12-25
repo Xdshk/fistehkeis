@@ -1,26 +1,26 @@
 // Кабинет МФТИ: разделы, фильтры в адресной строке и общие данные для экранов.
-import { stages, projectStatuses, needLabels } from "../core/profile.mjs?v=20261226a";
-import { domainLabels, opportunities } from "../core/opportunities.mjs?v=20261226a";
-import { buildProjects, periods, periodOf, matches, kpiOf } from "../core/office-model.mjs?v=20261226a";
-import { createStore, mergeCatalog, bases } from "../core/office-store.mjs?v=20261226a";
-import { el, fill, button, today as realToday, dateText, openDialog, projectsWord } from "./kit.mjs?v=20261226a";
-import { dayOf, DEMO_DAY } from "../core/dates.mjs?v=20261226a";
-import { renderOverview } from "./overview.mjs?v=20261226a";
-import { renderRegistry } from "./registry.mjs?v=20261226a";
-import { renderProject } from "./project.mjs?v=20261226a";
-import { renderMonitoring } from "./monitoring.mjs?v=20261226a";
-import { renderCohorts } from "./cohorts.mjs?v=20261226a";
-import { renderRequests } from "./requests.mjs?v=20261226a";
-import { renderPartners } from "./partners.mjs?v=20261226a";
-import { renderExperts } from "./experts.mjs?v=20261226a";
-import { renderReports } from "./reports.mjs?v=20261226a";
-import { renderCatalog } from "./catalog.mjs?v=20261226a";
-import { renderQueue, openCount } from "./queue.mjs?v=20261226a";
-import { renderProgress } from "./progress.mjs?v=20261226a";
-import { renderExternal } from "./external.mjs?v=20261226a";
-import { renderEffect } from "./effect.mjs?v=20261226a";
-import { mountTour, currentTour, resetWholeDemo } from "../ui/tour.mjs?v=20261226a";
-import { answerRequest } from "./requests.mjs?v=20261226a";
+import { stages, projectStatuses, needLabels } from "../core/profile.mjs?v=20261226b";
+import { domainLabels, opportunities } from "../core/opportunities.mjs?v=20261226b";
+import { buildProjects, periods, periodOf, matches, kpiOf } from "../core/office-model.mjs?v=20261226b";
+import { createStore, mergeCatalog, bases } from "../core/office-store.mjs?v=20261226b";
+import { el, fill, button, today as realToday, dateText, openDialog, projectsWord } from "./kit.mjs?v=20261226b";
+import { dayOf, DEMO_DAY } from "../core/dates.mjs?v=20261226b";
+import { renderOverview } from "./overview.mjs?v=20261226b";
+import { renderRegistry } from "./registry.mjs?v=20261226b";
+import { renderProject } from "./project.mjs?v=20261226b";
+import { renderMonitoring } from "./monitoring.mjs?v=20261226b";
+import { renderCohorts } from "./cohorts.mjs?v=20261226b";
+import { renderRequests } from "./requests.mjs?v=20261226b";
+import { renderPartners } from "./partners.mjs?v=20261226b";
+import { renderExperts } from "./experts.mjs?v=20261226b";
+import { renderReports } from "./reports.mjs?v=20261226b";
+import { renderCatalog } from "./catalog.mjs?v=20261226b";
+import { renderQueue, openCount } from "./queue.mjs?v=20261226b";
+import { renderProgress } from "./progress.mjs?v=20261226b";
+import { renderExternal } from "./external.mjs?v=20261226b";
+import { renderEffect } from "./effect.mjs?v=20261226b";
+import { mountTour, currentTour, resetWholeDemo } from "../ui/tour.mjs?v=20261226b";
+import { answerRequest } from "./requests.mjs?v=20261226b";
 
 // Демобаза всегда показывает один и тот же день, рабочая: сегодня по Москве.
 const today = () => (baseKey === "demo" ? DEMO_DAY : realToday());

@@ -1,10 +1,10 @@
 // Демобаза кабинета МФТИ. Все команды, люди, компании и цифры вымышлены и не описывают настоящие результаты МФТИ.
 // Ничего случайного: строки ниже разворачиваются в ленты обновлений одинаково при каждом открытии.
-import { metrics, needLabels, noConsent, shareGroups } from "./profile.mjs?v=20261226a";
-import { domainLabels } from "./opportunities.mjs?v=20261226a";
-import { demoProfile, demoDocuments } from "./forms.mjs?v=20261226a";
-import { DEMO_DAY } from "./dates.mjs?v=20261226a";
-import { addDays } from "./office-model.mjs?v=20261226a";
+import { metrics, needLabels, noConsent, shareGroups } from "./profile.mjs?v=20261226b";
+import { domainLabels } from "./opportunities.mjs?v=20261226b";
+import { demoProfile } from "./forms.mjs?v=20261226b";
+import { DEMO_DAY } from "./dates.mjs?v=20261226b";
+import { addDays } from "./office-model.mjs?v=20261226b";
 
 export const cohorts = [
   { id: "demo-autumn-26", program: "Физтех.Идея+", title: "Физтех.Идея+, осень 2026 (демо)", year: 2026, applied: 412, applyFrom: "2026-08-20", selectedAt: "2026-09-16", startedAt: "2026-09-21", demoDayAt: "2026-12-12", finishedAt: "2026-12-14", months: ["2026-09", "2026-10", "2026-11", "2026-12"] },
@@ -164,11 +164,10 @@ function unfold(cohort, text, offset) {
 }
 
 // «Сфера» та же, что в демопроекте основателя: после его обновления меняется эта карточка.
-const sphereText = Object.fromEntries(demoDocuments[1].pages.flatMap(page => [...page.matchAll(/(Проблема|Решение|Целевая аудитория|Бизнес-модель|Команда|Краткое описание)\n([^]*?)(?=\n\n|$)/gu)]).map(([, title, text]) => [title, text]));
 const sphere = {
   id: demoProfile.projectId, origin: "demo", name: "Сфера", founder: "Алексей В.", university: "МФТИ", cohortId: "demo-autumn-26", createdAt: "2026-08-20",
   part: { appliedAt: "2026-08-27", started: true, finished: true, demoDay: true },
-  updates: demoProfile.history.slice(1, 3).map((record, index) => ({ details: { problem: sphereText["Проблема"], solution: sphereText["Решение"], audience: "", business: sphereText["Бизнес-модель"] ?? "", team: sphereText["Команда"] ?? "" }, contacts: "", sheet: "", applications: [], ...demoProfile.lastSent, sections: ["about", "growth", "details"], name: "Сфера", description: sphereText["Краткое описание"], stage: record.stage, ...Object.fromEntries(metrics.map(({ key }) => [key, shareGroups.growth.keys.includes(key) ? record[key] : null])), updatedAt: index ? demoProfile.lastSent.updatedAt : "2026-10-31T10:00:00.000Z" }))
+  updates: demoProfile.history.slice(1, 3).map((record, index) => ({ details: { problem: "", solution: "", audience: "", business: "", team: "" }, contacts: "", sheet: "", applications: [], ...demoProfile.lastSent, sections: demoProfile.groups, name: "Сфера", stage: record.stage, ...Object.fromEntries(metrics.map(({ key }) => [key, shareGroups.growth.keys.includes(key) ? record[key] : null])), updatedAt: index ? demoProfile.lastSent.updatedAt : "2026-10-31T10:00:00.000Z" }))
 };
 export const projects = [sphere, ...unfold(cohorts[0], autumn26, 0), ...unfold(cohorts[1], spring26, 50), ...unfold(cohorts[2], autumn25, 80),
   ...unfold(outside, external, 100).map((project, index) => ({ ...project, cohortId: null, createdAt: project.updates[0].updatedAt.slice(0, 10), university: [vuzy[0], "", vuzy[1], vuzy[1], "", vuzy[2]][index], notStudent: [1, 4].includes(index), source: ways[index % 5],

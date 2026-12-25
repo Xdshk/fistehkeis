@@ -1,11 +1,11 @@
 // Превью слайда: рисует ту же раскладку, что уходит в файл, и даёт писать прямо на слайде.
-import { buildScene } from "../core/scene.mjs?v=20261226a";
-import { richRuns, joinRuns, splitBullet, plain } from "../core/text-fit.mjs?v=20261226a";
-import { unitOf } from "../core/arrange.mjs?v=20261226a";
-import { containBox } from "../core/pitch.mjs?v=20261226a";
-import { chartFrame, chartScale, formatValues, labelSide, partColors } from "../core/chart.mjs?v=20261226a";
+import { buildScene } from "../core/scene.mjs?v=20261226b";
+import { richRuns, joinRuns, splitBullet, plain } from "../core/text-fit.mjs?v=20261226b";
+import { unitOf } from "../core/arrange.mjs?v=20261226b";
+import { containBox } from "../core/pitch.mjs?v=20261226b";
+import { chartFrame, chartScale, formatValues, labelSide, partColors } from "../core/chart.mjs?v=20261226b";
 
-const VERSION = "20261226a";
+const VERSION = "20261226b";
 export const imageUrl = (template, key) => new URL("./pitch/" + template.images[key] + "?v=" + VERSION, import.meta.url).href;
 
 const make = (tag, className = "") => Object.assign(document.createElement(tag), { className });

@@ -1,10 +1,10 @@
 // Реестр: поиск, фильтры, столбцы, подборки, выгрузка и канбан.
-import { stages, projectStatuses, sayMetric } from "../core/profile.mjs?v=20261226a";
-import { domainLabels } from "../core/opportunities.mjs?v=20261226a";
-import { stateAt, stageOrder } from "../core/office-model.mjs?v=20261226a";
-import { newId } from "../core/office-store.mjs?v=20261226a";
-import { projectRow, projectColumns, projectsXlsx, projectsCsv, describeFilters } from "../core/office-report.mjs?v=20261226a";
-import { el, button, link, empty, openDialog, formOf, download, XLSX, projectsWord, dateText, portion } from "./kit.mjs?v=20261226a";
+import { stages, projectStatuses, sayMetric } from "../core/profile.mjs?v=20261226b";
+import { domainLabels } from "../core/opportunities.mjs?v=20261226b";
+import { stateAt, stageOrder } from "../core/office-model.mjs?v=20261226b";
+import { newId } from "../core/office-store.mjs?v=20261226b";
+import { projectRow, projectColumns, projectsXlsx, projectsCsv, describeFilters } from "../core/office-report.mjs?v=20261226b";
+import { el, button, link, empty, openDialog, formOf, download, XLSX, projectsWord, dateText, portion } from "./kit.mjs?v=20261226b";
 
 const COLUMNS_KEY = "osp:office:columns";
 const defaults = ["industry", "stage", "status", "monthlyRevenue", "payingCustomers", "request", "tracker", "updatedAt"];

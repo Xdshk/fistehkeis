@@ -1,8 +1,8 @@
 // «Что изменилось»: сводка за выбранный срок. Только подсчёт записей из базы, одинаковый результат при одинаковых данных.
-import { stages, sayMetric } from "./profile.mjs?v=20261226a";
-import { happened, lastKnown, stateAt, isStale, addDays, daysBetween } from "./office-model.mjs?v=20261226a";
-import { dayOf } from "./dates.mjs?v=20261226a";
-import { buildXlsx } from "./xlsx.mjs?v=20261226a";
+import { stages, sayMetric } from "./profile.mjs?v=20261226b";
+import { happened, lastKnown, stateAt, isStale, addDays, daysBetween } from "./office-model.mjs?v=20261226b";
+import { dayOf } from "./dates.mjs?v=20261226b";
+import { buildXlsx } from "./xlsx.mjs?v=20261226b";
 
 export const digestPeriods = { 7: "7 дней", 30: "30 дней", 90: "90 дней", own: "Свой срок" };
 /** Срок включает сегодняшний день: «7 дней» это сегодня и шесть предыдущих. Неверные свои даты заменяем неделей. */

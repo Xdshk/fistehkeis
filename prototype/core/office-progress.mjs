@@ -1,8 +1,8 @@
 // «До и после акселератора»: что команда сама сообщила на входе, на выходе и в контрольные сроки.
 // Правила: пропуск не ноль; сравниваем только тех, у кого есть обе точки; ненаступивший срок в знаменатель не входит.
-import { stages, metrics } from "./profile.mjs?v=20261226a";
-import { stageOrder, addDays, daysBetween } from "./office-model.mjs?v=20261226a";
-import { dayOf } from "./dates.mjs?v=20261226a";
+import { stages, metrics } from "./profile.mjs?v=20261226b";
+import { stageOrder, addDays, daysBetween } from "./office-model.mjs?v=20261226b";
+import { dayOf } from "./dates.mjs?v=20261226b";
 
 /** Порядок показа. Числовые ключи объекта браузер сам переставил бы вперёд. */
 export const pointOrder = ["entry", "exit", "30", "90", "180", "365"];

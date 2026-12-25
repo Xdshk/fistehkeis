@@ -1,8 +1,8 @@
 // Расчёты кабинета МФТИ. На входе проекты с лентами обновлений, на выходе числа вместе со списком проектов, из которых они сложились.
 // Правила: нет данных это не ноль; достигнутая когда-то стадия и текущая считаются отдельно; у каждой доли есть знаменатель.
-import { stages, metrics, projectStatuses, needLabels, sayMetric, shareGroups, emptyUpdate } from "./profile.mjs?v=20261226a";
-import { domainLabels } from "./opportunities.mjs?v=20261226a";
-import { dayOf } from "./dates.mjs?v=20261226a";
+import { stages, metrics, projectStatuses, needLabels, sayMetric, shareGroups, emptyUpdate } from "./profile.mjs?v=20261226b";
+import { domainLabels } from "./opportunities.mjs?v=20261226b";
+import { dayOf } from "./dates.mjs?v=20261226b";
 
 export const stageOrder = Object.keys(stages);
 const DAY = 86400000;

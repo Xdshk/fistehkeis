@@ -1,7 +1,7 @@
 // Панель показа: одинаковая в кабинете основателя и в кабинете МФТИ. Данные не меняет, только ведёт по экранам.
-import { TOUR_KEY, FOUNDER_DEMO_KEY, scenarios, readTour, pageOf } from "../core/demo-tour.mjs?v=20261226a";
-import { createStore, isDemoId, stateKey, REQUESTS_KEY } from "../core/office-store.mjs?v=20261226a";
-import { UPDATES_KEY } from "../core/profile.mjs?v=20261226a";
+import { TOUR_KEY, FOUNDER_DEMO_KEY, scenarios, readTour, pageOf } from "../core/demo-tour.mjs?v=20261226b";
+import { createStore, isDemoId, stateKey, REQUESTS_KEY } from "../core/office-store.mjs?v=20261226b";
+import { UPDATES_KEY } from "../core/profile.mjs?v=20261226b";
 
 export const currentTour = () => { try { return readTour(sessionStorage.getItem(TOUR_KEY)); } catch { return null; } };
 export const setTour = (scenario, index) => { try { sessionStorage.setItem(TOUR_KEY, JSON.stringify({ scenario, index })); } catch { /* без хранилища показ не продолжится на другой странице */ } };

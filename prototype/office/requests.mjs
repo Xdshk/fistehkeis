@@ -1,7 +1,7 @@
 // Обращения команд: ответственный, статус, ответ, программа или эксперт. Основатель видит только ответ и статус.
-import { statusOf } from "../core/opportunities.mjs?v=20261226a";
-import { requestStatuses, requestCategories, matchExperts } from "../core/office-model.mjs?v=20261226a";
-import { el, button, link, empty, openDialog, formOf, dateText } from "./kit.mjs?v=20261226a";
+import { statusOf } from "../core/opportunities.mjs?v=20261226b";
+import { requestStatuses, requestCategories, matchExperts } from "../core/office-model.mjs?v=20261226b";
+import { el, button, link, empty, openDialog, formOf, dateText } from "./kit.mjs?v=20261226b";
 
 export function renderRequests(app) {
   const { base } = app;

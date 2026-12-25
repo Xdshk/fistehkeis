@@ -1,7 +1,7 @@
 // Каталог программ: правки ложатся поверх исходного списка, сам список не меняется.
-import { opportunities, stageLabels, domainLabels, categoryLabels, goalLabels, statusLabels, statusOf } from "../core/opportunities.mjs?v=20261226a";
-import { checkProgram } from "../core/office-store.mjs?v=20261226a";
-import { el, button, empty, openDialog, formOf, dateText } from "./kit.mjs?v=20261226a";
+import { opportunities, stageLabels, domainLabels, categoryLabels, goalLabels, statusLabels, statusOf } from "../core/opportunities.mjs?v=20261226b";
+import { checkProgram } from "../core/office-store.mjs?v=20261226b";
+import { el, button, empty, openDialog, formOf, dateText } from "./kit.mjs?v=20261226b";
 
 const without = (labels, key) => Object.entries(labels).filter(([name]) => name !== key);
 const stateOf = (item, today) => item.isArchived ? "В архиве" : item.isClosed ? "Приём закрыт сотрудником" : item.openFrom > today ? "Откроется " + dateText(item.openFrom, true) : item.deadline && item.deadline < today ? "Срок прошёл " + dateText(item.deadline, true) : item.deadline ? "Приём до " + dateText(item.deadline, true) : item.dates ?? item.schedule ?? "Срок не указан";

@@ -1,6 +1,6 @@
 // Отчёты: предпросмотр и те же данные в XLSX, CSV и PDF.
-import { reportKinds, buildReport, reportXlsx, reportCsv } from "../core/office-report.mjs?v=20261226a";
-import { el, button, link, empty, table, download, XLSX, dateText, printPage } from "./kit.mjs?v=20261226a";
+import { reportKinds, buildReport, reportXlsx, reportCsv } from "../core/office-report.mjs?v=20261226b";
+import { el, button, link, empty, table, download, XLSX, dateText, printPage } from "./kit.mjs?v=20261226b";
 
 const say = value => value === null ? "Нет данных" : typeof value === "number" ? value.toLocaleString("ru-RU") : value;
 

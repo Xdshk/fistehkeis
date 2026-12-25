@@ -1,10 +1,10 @@
 // «Мой проект»: профиль, показатели по датам и согласованные обновления для ОСП. Всё хранится в этом браузере.
-import { demoProfile } from "../core/forms.mjs?v=20261226a";
-import { stages, projectStatuses, needLabels, metrics, shareGroups, audiences, noConsent, detailLabels, sources, notableChanges, changesMark, UPDATES_KEY, readMetric, sayMetric, emptyProfile, readProfile, timeline, latest, series, compareRecords, buildUpdate, buildRevocation, compareUpdates, appendUpdate, metricFacts, readiness, catalogStageOf } from "../core/profile.mjs?v=20261226a";
-import { requestCategories, requestStatuses, isExternal } from "../core/office-model.mjs?v=20261226a";
-import { domainLabels, explainOpportunity, recommendOpportunities } from "../core/opportunities.mjs?v=20261226a";
-import { dayOf, stampNow } from "../core/dates.mjs?v=20261226a";
-import { drawLine } from "./line-chart.mjs?v=20261226a";
+import { demoProfile } from "../core/forms.mjs?v=20261226b";
+import { stages, projectStatuses, needLabels, metrics, shareGroups, audiences, noConsent, detailLabels, sources, notableChanges, changesMark, UPDATES_KEY, readMetric, sayMetric, emptyProfile, readProfile, timeline, latest, series, compareRecords, buildUpdate, buildRevocation, compareUpdates, appendUpdate, metricFacts, readiness, catalogStageOf } from "../core/profile.mjs?v=20261226b";
+import { requestCategories, requestStatuses, isExternal } from "../core/office-model.mjs?v=20261226b";
+import { domainLabels, explainOpportunity, recommendOpportunities } from "../core/opportunities.mjs?v=20261226b";
+import { dayOf, stampNow } from "../core/dates.mjs?v=20261226b";
+import { drawLine } from "./line-chart.mjs?v=20261226b";
 
 const PROFILES_KEY = "odna-zayavka:profiles";
 const tabs = { overview: "Обзор", growth: "Динамика", office: "Связь с МФТИ" };
@@ -26,7 +26,7 @@ const newId = () => crypto.randomUUID?.() ?? [...crypto.getRandomValues(new Uint
  * apply(программа): открыть поля заявки или сообщение, если они есть. onChange(): профиль изменился, подбор и документы нужно пересчитать.
  * office(): хранилище, общее с кабинетом МФТИ. papers(): { sheet, applications } для передачи Офису. programs(): каталог с правками Офиса.
  */
-export function mountProfile(root, { el, today, readableDate, isDemo, facts, setFacts, go, apply, onChange, office, papers, programs }) {
+export function mountProfile(root, { el, today, readableDate, isDemo, facts, found, setFacts, go, apply, onChange, office, papers, programs }) {
   let list = readAll();
   let demo = null;
   let isKept = true;
@@ -190,7 +190,8 @@ export function mountProfile(root, { el, today, readableDate, isDemo, facts, set
     const record = latest(profile);
     const known = metrics.filter(({ key }) => record && record[key] !== null);
     const unknown = metrics.filter(({ key }) => !record || record[key] === null);
-    const ready = readiness(own, profile);
+    const unseen = found();
+    const ready = readiness(own, profile, unseen);
     const rows = [
       ["Отрасль", profile.industry.join(", "), "industry"], ["Вуз", profile.notStudent ? "Не студенты" : profile.university, "university"], ["Команда", own.team, "team"], ["Достижения", own.results, "results"],
       ["Нужно сейчас", [profile.needs.map(key => needLabels[key]).join(", "), own.ask].filter(Boolean).join("\n"), "ask"],
@@ -204,14 +205,16 @@ export function mountProfile(root, { el, today, readableDate, isDemo, facts, set
         ...(known.length ? [el("p", { className: "small" }, "На " + readableDate(record.date) + "." + (unknown.length ? " Нет данных: " + unknown.map(({ label }) => label.toLowerCase()).join(", ") + "." : ""))] : [])),
       el("div", { className: "project-grid" },
         el("dl", { className: "board-facts" }, ...rows.map(([label, value, key]) => el("div", {}, el("dt", {}, label),
-          el("dd", {}, clean(value) || button("Добавить", "text-btn", () => editProfile(key), { "aria-label": "Добавить: " + label }))))),
+          el("dd", {}, clean(value) || (unseen.includes(key) ? button("Есть в документах, подтвердите", "text-btn", () => go("review", key), { "aria-label": label + ": есть в документах, подтвердите" }) : button("Добавить", "text-btn", () => editProfile(key), { "aria-label": "Добавить: " + label })))))),
         el("section", { className: "ready-card" },
           el("h2", {}, "Готовность к подаче"),
           el("p", { className: "ready-count" }, ready.done + " из " + ready.total),
           el("progress", { max: ready.total, value: ready.done, "aria-label": "Готовность профиля" }),
+          ...(ready.unconfirmed.length ? [el("p", { className: "small" }, "Есть в документах, осталось подтвердить:"),
+            el("ul", {}, ...ready.unconfirmed.map(({ key, label }) => el("li", {}, button(label, "text-btn", () => go("review", key)))))] : []),
           ...(ready.missing.length ? [el("p", { className: "small" }, "Чтобы черновики заявок не выходили пустыми, добавьте:"),
             el("ul", {}, ...ready.missing.map(({ key, label }) => el("li", {}, button(label, "text-btn", () => fillMissing(key)))))]
-            : [el("p", { className: "small" }, "Главное заполнено. Требования конкретной программы сверьте на её странице.")]),
+            : ready.unconfirmed.length ? [] : [el("p", { className: "small" }, "Главное заполнено. Требования конкретной программы сверьте на её странице.")]),
           el("div", { className: "note-actions" }, button("Подобрать программы", "btn-compact", () => go("programs")), button("Собрать документы", "btn-compact", () => go("draft")))))
     ];
   }

@@ -1,7 +1,7 @@
 // Программы и потоки: путь команд, доли со знаменателем и сравнение потоков.
-import { cohortFunnel, share, checkpointSummary } from "../core/office-model.mjs?v=20261226a";
-import { el, button, link, empty, panel, openDialog, formOf, dateText, projectsWord } from "./kit.mjs?v=20261226a";
-import { compareCohorts } from "./overview.mjs?v=20261226a";
+import { cohortFunnel, share, checkpointSummary } from "../core/office-model.mjs?v=20261226b";
+import { el, button, link, empty, panel, openDialog, formOf, dateText, projectsWord } from "./kit.mjs?v=20261226b";
+import { compareCohorts } from "./overview.mjs?v=20261226b";
 
 export function renderCohorts(app, id) {
   const { base } = app;

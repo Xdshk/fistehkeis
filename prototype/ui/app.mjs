@@ -1,22 +1,22 @@
 // Одна версия на все файлы: GitHub Pages кэширует их по отдельности. Меняем вместе с index.html.
-import { reviewDocuments, buildDraft, joinLines, sameTitle } from "../core/application.mjs?v=20261226a";
-import { forms, demoDocuments as exampleDocuments, demoEconomy, demoSlides } from "../core/forms.mjs?v=20261226a";
-import { buildSheet, sheetIntro, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261226a";
-import { recommendOpportunities, explainOpportunity, opportunities, goalLabels, statusLabels, categoryLabels } from "../core/opportunities.mjs?v=20261226a";
-import { createStore, mergeCatalog } from "../core/office-store.mjs?v=20261226a";
-import { matchesDates, byNearest } from "../core/tracker.mjs?v=20261226a";
-import { mountTracker } from "./tracker-view.mjs?v=20261226a";
-import { withMetrics, latest } from "../core/profile.mjs?v=20261226a";
-import { todayMoscow, dayOf, DEMO_DAY } from "../core/dates.mjs?v=20261226a";
-import { mountProfile } from "./profile-view.mjs?v=20261226a";
-import { withoutName } from "../core/pitch.mjs?v=20261226a";
-import { mountPitchEditor, forgetPitch } from "./pitch-editor.mjs?v=20261226a";
-import { mountCalculator } from "./economy-form.mjs?v=20261226a";
-import { getProxyUrl, setProxyUrl, analyzeViaProxy } from "./ai.mjs?v=20261226a";
-import { readDocument, FileProblem } from "./extract.mjs?v=20261226a";
-import { mountTour, currentTour, endTour } from "./tour.mjs?v=20261226a";
-import { mountResearch } from "./research-bar.mjs?v=20261226a";
-import { FOUNDER_DEMO_KEY as DEMO_KEY } from "../core/demo-tour.mjs?v=20261226a";
+import { reviewDocuments, buildDraft, joinLines, sameTitle } from "../core/application.mjs?v=20261226b";
+import { forms, demoDocuments as exampleDocuments, demoEconomy, demoSlides } from "../core/forms.mjs?v=20261226b";
+import { buildSheet, sheetIntro, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261226b";
+import { recommendOpportunities, explainOpportunity, opportunities, goalLabels, statusLabels, categoryLabels } from "../core/opportunities.mjs?v=20261226b";
+import { createStore, mergeCatalog } from "../core/office-store.mjs?v=20261226b";
+import { matchesDates, byNearest } from "../core/tracker.mjs?v=20261226b";
+import { mountTracker } from "./tracker-view.mjs?v=20261226b";
+import { withMetrics, latest } from "../core/profile.mjs?v=20261226b";
+import { todayMoscow, dayOf, DEMO_DAY } from "../core/dates.mjs?v=20261226b";
+import { mountProfile } from "./profile-view.mjs?v=20261226b";
+import { withoutName } from "../core/pitch.mjs?v=20261226b";
+import { mountPitchEditor, forgetPitch } from "./pitch-editor.mjs?v=20261226b";
+import { mountCalculator } from "./economy-form.mjs?v=20261226b";
+import { getProxyUrl, setProxyUrl, analyzeViaProxy } from "./ai.mjs?v=20261226b";
+import { readDocument, FileProblem } from "./extract.mjs?v=20261226b";
+import { mountTour, currentTour, endTour } from "./tour.mjs?v=20261226b";
+import { mountResearch } from "./research-bar.mjs?v=20261226b";
+import { FOUNDER_DEMO_KEY as DEMO_KEY } from "../core/demo-tour.mjs?v=20261226b";
 
 const $ = id => document.getElementById(id);
 const PROJECT_KEY = "odna-zayavka:project";
@@ -993,7 +993,7 @@ function renderResult() {
   const { name, sections } = buildSheet(facts);
   const isEmpty = !name && sections.length === 0;
   $("result").hidden = $("result-tabs").hidden = isEmpty;
-  if (!isEmpty) research?.result();
+  if (!isEmpty && !isDemo()) research?.result();
   applySheetTheme();
   renderSheet();
   renderMessage();
@@ -1065,12 +1065,14 @@ const tracker = mountTracker($("tracker"), { el, isDemo, items: catalogItems, ac
 const project = mountProfile($("project"), {
   // В демо «сегодня» то же, что в демобазе кабинета МФТИ.
   el, today: () => (isDemo() ? DEMO_DAY : today()), readableDate, isDemo, setFacts, facts: savedFacts,
+  // Нашли в документах, но автор ещё не выбрал ответ.
+  found: () => review.filter(({ key, options }) => options.length && !answers[key]?.trim()).map(({ key }) => key),
   // Второй аргумент: ответ, который нужно дописать на «Сверке».
   go: (step, key) => {
     if (step !== "documents" && !review.length && saved) openManual(saved.facts);
     if (step === "review" && !review.length) { openManual(); }
     go(step);
-    if (key) { if (extraKeys.has(key)) extrasOpen = true; $("own-" + key)?.focus(); }
+    if (key) { if (extraKeys.has(key)) extrasOpen = true; const own = $("own-" + key); ((!answers[key] && own?.closest(".field")?.querySelector("input[type=radio]")) || own)?.focus(); }
   },
   apply: item => openTarget(item.applyFormId ? { view: "form", value: item.applyFormId } : { view: "message", value: item.messageRecipient }),
   onChange: () => { if (!$("draft").hidden) renderResult(); },

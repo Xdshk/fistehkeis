@@ -256,14 +256,20 @@ export function withMetrics(facts, profile) {
 export const catalogStage = { idea: "idea", prototype: "mvp", mvp: "mvp", pilot: "pilot", sales: "sales", growth: "sales" };
 export const catalogStageOf = profile => catalogStage[latest(profile)?.stage] ?? null;
 
-/** Что есть и чего не хватает, чтобы подаваться: { done, total, missing: [{ key, label }] }. */
-export function readiness(facts, profile) {
+/**
+ * Что есть и чего не хватает, чтобы подаваться: { done, total, missing, unconfirmed }.
+ * found: поля, которые нашлись в документах, но автор их ещё не подтвердил на «Сверке». Это не пропуск и не готовый ответ.
+ */
+export function readiness(facts, profile, found = []) {
   const record = latest(profile);
   const needed = [["name", "Название"], ["about", "Краткое описание"], ["problem", "Проблема"], ["solution", "Решение"], ["audience", "Для кого"], ["team", "Команда"], ["ask", "Запрос"]];
-  const missing = needed.filter(([key]) => !(facts[key] ?? "").trim()).map(([key, label]) => ({ key, label }));
+  const own = { ...facts, name: (facts.name ?? "").trim() || profile.name };
+  const open = needed.filter(([key]) => !(own[key] ?? "").trim()).map(([key, label]) => ({ key, label }));
+  const unconfirmed = open.filter(({ key }) => found.includes(key));
+  const missing = open.filter(({ key }) => !found.includes(key));
   if (!record?.stage && !(facts.stage ?? "").trim()) missing.push({ key: "record", label: "Стадия" });
   if (!record || metrics.every(({ key }) => record[key] === null)) missing.push({ key: "record", label: "Показатели" });
   if (!profile.industry.length) missing.push({ key: "industry", label: "Отрасль" });
   const total = needed.length + 3;
-  return { done: total - missing.length, total, missing };
+  return { done: total - missing.length - unconfirmed.length, total, missing, unconfirmed };
 }

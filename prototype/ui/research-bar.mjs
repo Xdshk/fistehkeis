@@ -1,5 +1,5 @@
 // Узкая полоса проверки: появляется, только если запись начата на странице исследования и участник согласился.
-import { RESEARCH_KEY, readResearch, passStage, gotResult, askedHelp } from "../core/research.mjs?v=20261226a";
+import { RESEARCH_KEY, readResearch, passStage, gotResult, askedHelp } from "../core/research.mjs?v=20261226b";
 
 export const loadResearch = () => { try { return readResearch(localStorage.getItem(RESEARCH_KEY)); } catch { return readResearch(null); } };
 export const saveResearch = data => { try { localStorage.setItem(RESEARCH_KEY, JSON.stringify(data)); return true; } catch { return false; } };

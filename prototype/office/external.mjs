@@ -1,7 +1,7 @@
 // Внешние проекты: команды из других вузов и не студенты, которые сами поделились сведениями.
-import { sources, stages } from "../core/profile.mjs?v=20261226a";
-import { isExternal, stateAt, share, dayOf } from "../core/office-model.mjs?v=20261226a";
-import { el, button, link, empty, panel, bars, dateText, plural } from "./kit.mjs?v=20261226a";
+import { sources, stages } from "../core/profile.mjs?v=20261226b";
+import { isExternal, stateAt, share, dayOf } from "../core/office-model.mjs?v=20261226b";
+import { el, button, link, empty, panel, bars, dateText, plural } from "./kit.mjs?v=20261226b";
 
 export function renderExternal(app) {
   const { base, today } = app;

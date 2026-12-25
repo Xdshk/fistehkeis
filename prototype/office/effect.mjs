@@ -1,6 +1,6 @@
 // Расчёт экономии времени ОСП. Считает по введённым допущениям и прямо об этом говорит.
-import { effectFields, effectDemo, countEffect } from "../core/effect.mjs?v=20261226a";
-import { el, button, link, fill } from "./kit.mjs?v=20261226a";
+import { effectFields, effectDemo, countEffect } from "../core/effect.mjs?v=20261226b";
+import { el, button, link, fill } from "./kit.mjs?v=20261226b";
 
 const KEY = "osp:office:effect";
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };

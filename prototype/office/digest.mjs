@@ -1,6 +1,6 @@
 // Сводка для руководителя: одна фраза, где каждое число открывает список, и те же данные в файлах.
-import { digestPeriods, digestPeriod, buildDigest, digestReport, digestXlsx } from "../core/office-digest.mjs?v=20261226a";
-import { el, button, link, openDialog, formOf, copy, download, XLSX, printPage, table, dateText } from "./kit.mjs?v=20261226a";
+import { digestPeriods, digestPeriod, buildDigest, digestReport, digestXlsx } from "../core/office-digest.mjs?v=20261226b";
+import { el, button, link, openDialog, formOf, copy, download, XLSX, printPage, table, dateText } from "./kit.mjs?v=20261226b";
 
 export function renderDigest(app, projects) {
   const { base, today } = app;
