@@ -1,0 +1,342 @@
+// Подбор программ ОСП МФТИ, грантов, акселераторов, форумов и олимпиад по 6 проверенным фактам.
+// Каталог из 13 программ: сотрудник ОСП обновляет его в одном файле без сервера и ИИ.
+// Дедлайны не выдумываем: у каждой программы указана официальная страница для проверки открытого набора.
+
+export const stageLabels = {
+  idea: "Идея и проверка спроса",
+  mvp: "Прототип / MVP",
+  pilot: "Пилоты и первые тесты",
+  sales: "Первые продажи и рост"
+};
+
+export const domainLabels = {
+  ecom: "E-commerce и маркетплейсы",
+  ai: "ИИ и аналитика данных",
+  b2b: "B2B и автоматизация",
+  hardware: "Инженерия и приборы",
+  edtech: "Образование",
+  medtech: "Медицина и биотех",
+  games: "Игры и интерактив",
+  student: "Студенческий проект"
+};
+
+export const categoryLabels = {
+  all: "Все",
+  osp: "ОСП МФТИ",
+  grant: "Гранты",
+  accelerator: "Акселераторы",
+  forum: "Форумы и питчи",
+  contest: "Конкурсы"
+};
+
+export const opportunities = [
+  {
+    id: "phystech-idea",
+    title: "Физтех.Идея и Физтех.Идея+",
+    organizer: "ОСП МФТИ",
+    category: "osp",
+    stages: ["idea", "mvp", "pilot"],
+    domains: ["all", "ai", "games", "b2b", "ecom", "hardware", "student"],
+    summary: "Акселератор на 2–3 месяца: трекеры, проверка спроса, MVP, эксперты и выход на демо-день. Участие бесплатное.",
+    url: "https://inc.mipt.ru/",
+    applyFormId: "phystech-idea"
+  },
+  {
+    id: "mipt-pizza-pitch",
+    title: "Пицца-питчи МФТИ",
+    organizer: "ОСП МФТИ",
+    category: "osp",
+    stages: ["idea", "mvp", "pilot"],
+    domains: ["all"],
+    summary: "Очный разбор проектов: 3 минуты на выступление и 5 минут жёстких вопросов от предпринимателей и экспертов.",
+    url: "https://t.me/phystech_accelerators"
+  },
+  {
+    id: "mipt-grant-prep",
+    title: "Подготовка к грантам в ОСП МФТИ",
+    organizer: "ОСП МФТИ",
+    category: "osp",
+    stages: ["idea", "mvp", "pilot"],
+    domains: ["all", "student", "ai", "hardware", "b2b"],
+    summary: "Разбор заявки с экспертами Офиса перед подачей на «Студенческий стартап» и другие конкурсы.",
+    url: "https://inc.mipt.ru/",
+    applyFormId: "student-startup"
+  },
+  {
+    id: "mipt-partner-tracks",
+    title: "Партнёрские треки и кейс-чемпионаты ОСП",
+    organizer: "ОСП МФТИ и партнёры",
+    category: "osp",
+    stages: ["idea", "mvp", "pilot", "sales"],
+    domains: ["ai", "b2b", "ecom", "hardware", "games"],
+    summary: "Совместные треки, хакатоны и облачные гранты с технологическими компаниями (Yandex Cloud, MTS и др.).",
+    url: "https://vk.com/acceleration_mipt"
+  },
+  {
+    id: "fsi-student-startup",
+    title: "Студенческий стартап (грант 1 млн ₽)",
+    organizer: "Фонд содействия инновациям",
+    category: "grant",
+    stages: ["idea", "mvp", "pilot"],
+    domains: ["all", "student", "ai", "b2b", "ecom", "hardware", "edtech", "medtech"],
+    summary: "Грант 1 млн ₽ на 12 месяцев для студентов и аспирантов на запуск технологического стартапа.",
+    url: "https://fasie.ru/studstartup/",
+    applyFormId: "student-startup"
+  },
+  {
+    id: "fsi-umnik",
+    title: "Программа «УМНИК» (грант 500 тыс. ₽)",
+    organizer: "Фонд содействия инновациям",
+    category: "grant",
+    stages: ["idea", "mvp"],
+    domains: ["hardware", "ai", "medtech"],
+    summary: "Грант на научно-исследовательскую разработку для молодых исследователей 18–35 лет по 6 научно-техническим трекам.",
+    url: "https://fasie.ru/programs/programma-umnik/"
+  },
+  {
+    id: "fsi-start-1",
+    title: "Программа «Старт-1»",
+    organizer: "Фонд содействия инновациям",
+    category: "grant",
+    stages: ["mvp", "pilot", "sales"],
+    domains: ["hardware", "ai", "b2b", "medtech"],
+    summary: "Грантовое финансирование НИОКР для команд с прототипом, готовых выходить на коммерциализацию и продажи.",
+    url: "https://fasie.ru/programs/programma-start/"
+  },
+  {
+    id: "rosmolodezh-grants",
+    title: "Росмолодёжь.Гранты",
+    organizer: "Росмолодёжь",
+    category: "grant",
+    stages: ["idea", "mvp", "pilot"],
+    domains: ["edtech", "student", "games"],
+    summary: "Гранты для молодёжных, образовательных и технологических инициатив на проведение пилотов и мероприятий.",
+    url: "https://myrosmol.ru/"
+  },
+  {
+    id: "mik-academy",
+    title: "Академия инноваторов",
+    organizer: "Московский инновационный кластер",
+    category: "accelerator",
+    stages: ["idea", "mvp", "pilot"],
+    domains: ["all", "b2b", "ecom", "ai", "edtech", "medtech"],
+    summary: "Бесплатная акселерационная программа в Москве: доработка продукта, пилоты, поиск первых клиентов и инвесторов.",
+    url: "https://i.moscow/academy"
+  },
+  {
+    id: "skolkovo-fast-track",
+    title: "Fast Track и статус резидента Сколково",
+    organizer: "Фонд «Сколково»",
+    category: "accelerator",
+    stages: ["mvp", "pilot", "sales"],
+    domains: ["ai", "hardware", "b2b", "medtech"],
+    summary: "Экспертиза технологического проекта, налоговые льготы резидента и доступ к корпоративным заказчикам.",
+    url: "https://sk.ru/"
+  },
+  {
+    id: "moscow-vc-pitches",
+    title: "Питч-сессии Московского венчурного фонда",
+    organizer: "Московский венчурный фонд",
+    category: "forum",
+    stages: ["pilot", "sales"],
+    domains: ["all", "b2b", "ecom", "ai", "hardware"],
+    summary: "Очные питч-сессии в кластере «Ломоносов» перед частными инвесторами, фондами и технологическими партнёрами.",
+    url: "https://t.me/MoscowVC"
+  },
+  {
+    id: "strong-ideas-forum",
+    title: "Форум «Сильные идеи для нового времени»",
+    organizer: "АСИ и Росконгресс",
+    category: "forum",
+    stages: ["mvp", "pilot", "sales"],
+    domains: ["all", "hardware", "ai", "b2b", "edtech", "medtech"],
+    summary: "Федеральный отбор технологических и предпринимательских проектов с экспертной оценкой и поддержкой партнёров.",
+    url: "https://ideas.roscongress.org/"
+  },
+  {
+    id: "ya-v-dele",
+    title: "Программа и конкурс «Я в деле»",
+    organizer: "Я в деле",
+    category: "contest",
+    stages: ["idea", "mvp"],
+    domains: ["all", "student", "ecom", "b2b", "edtech"],
+    summary: "Студенческий предпринимательский конкурс с наставниками, защитами проектов и выходом на федеральный финал.",
+    url: "https://явделе.рф/"
+  }
+];
+
+const domainMatchers = [
+  ["ecom", /селлер|маркетплейс|wildberries|\bwb\b|ozon|авито|avito|1688|taobao|poizon|карго|закупк|товар|e-?commerce|ритейл|интернет-магазин/iu],
+  ["ai", /\bии\b|\bai\b|\bllm\b|\bgpt\b|\bml\b|нейросет|машинн\p{L}*\s+обучен|аналитик\p{L}*\s+данн|распознаван|компьютерн\p{L}*\s+зрен|чат-?бот|telegram-?бот/iu],
+  ["b2b", /\bb2b\b|\bsaas\b|подписк|компан|бизнес|предприят|завод|производств|кофе|ресторан|агентств|смен\p{L}*|автоматизац|логистик|\bcrm\b/iu],
+  ["hardware", /прибор|датчик|стенд|робот|дрон|бпла|станок|электроник|микросхем|материал|энергетик|биотех|хими|лаборатор|промышленн/iu],
+  ["edtech", /обучен|образован|курс\p{L}*|школьник|ученик|репетитор|тренаж[её]р|учебн/iu],
+  ["medtech", /медиц|врач|клиник|пациент|здоров|диагност|биомед|фарм/iu],
+  ["games", /игр\p{L}*|гейм|gamedev|unity|unreal|киберспорт/iu],
+  ["student", /студент|мфти|маи|мисис|вшэ|мгу|бауман|вуз|университет|аспирант|физтех|бакалавр|магистр|диплом|учусь/iu]
+];
+
+const noSalesPattern = /(?:оплат\p{L}*\s+(?:от\s+\p{L}+\s+)?пока\s+нет|нет\s+(?:оплат|продаж|выручк)|без\s+(?:продаж|оплат|выручк)|выручк\p{L}*\s*(?:[:—–-]\s*)?0\b|платящ\p{L}*\s+клиент\p{L}*\s*(?:[:—–-]\s*)?0\b|0\s+(?:оплат|продаж|платящ))/iu;
+const hasSalesPattern = /(?:выручк|оплаченн|контракт|платящ\p{L}*\s+клиент|продаж|mrr|оборот|тыс\.?\s*₽|млн\s*₽|руб\s*\/\s*мес|₽\s*\/\s*мес)/iu;
+const positiveMoneyPattern = /(?:[1-9]\d*(?:[\s.,]\d+)?\s*(?:тыс|млн|к\b|₽|руб)|(?:оплачен\p{L}*\s+контракт|[1-9]\d*\s+платящ|[1-9]\d*\s+оплат))/iu;
+const pilotPattern = /пилот|регистрац|аккаунт|пользовател|проверен|тест\p{L}*\s+на|сайт\s+и\s+.*работа|запущен|клиент\p{L}*\s+тестир/iu;
+const mvpPattern = /\bmvp\b|прототип|рабоч\p{L}*\s+продукт|работающ\p{L}*\s+продукт|бета|демо|сайт|бот|приложен|сервис|сборщик/iu;
+
+export function detectProfile(facts = {}) {
+  const stageText = String(facts.stage ?? "").trim();
+  const fullText = Object.values(facts).map(v => String(v ?? "")).join("\n");
+
+  const explicitlyNoSales = noSalesPattern.test(stageText);
+  let stage = "idea";
+  if (stageText && !explicitlyNoSales && hasSalesPattern.test(stageText) && positiveMoneyPattern.test(stageText)) {
+    stage = "sales";
+  } else if (stageText && pilotPattern.test(stageText)) {
+    stage = "pilot";
+  } else if (mvpPattern.test(stageText || fullText)) {
+    stage = "mvp";
+  }
+
+  const domains = domainMatchers
+    .filter(([, pattern]) => pattern.test(fullText))
+    .map(([key]) => key);
+
+  return {
+    stage,
+    stageLabel: stageLabels[stage],
+    domains,
+    domainLabels: domains.map(key => domainLabels[key]),
+    explicitlyNoSales
+  };
+}
+
+function buildReason(item, profile, matchedDomains) {
+  const parts = [];
+  if (item.category === "osp") {
+    parts.push("программа ОСП МФТИ под стадию «" + profile.stageLabel + "»");
+  } else {
+    parts.push("подходит под стадию «" + profile.stageLabel + "»");
+  }
+  if (matchedDomains.length > 0) {
+    parts.push("совпадает по теме: " + matchedDomains.slice(0, 2).map(key => domainLabels[key]).join(", "));
+  }
+  const text = parts.join("; ");
+  return text.charAt(0).toUpperCase() + text.slice(1) + ".";
+}
+
+export function diagnoseGaps(facts = {}, profile = detectProfile(facts)) {
+  const gaps = [];
+  const val = key => String(facts[key] ?? "").trim();
+  const problem = val("problem");
+  const audience = val("audience");
+  const stage = val("stage");
+  const team = val("team");
+  const ask = val("ask");
+
+  if (!stage) {
+    gaps.push({
+      field: "stage",
+      title: "Нет текущей стадии и метрик",
+      detail: "Без подтверждённой стадии (прототип, пилоты, цифры) заявка в гранты и письма инвесторам почти всегда отсеиваются на первом просмотре."
+    });
+  } else if (profile.explicitlyNoSales) {
+    gaps.push({
+      field: "stage",
+      title: "Есть пилоты, но нет подтверждённых оплат",
+      detail: "На питче и в ФСИ первым вопросом спросят, почему клиенты ещё не платят и какую конкретную проверку конверсии вы делаете дальше."
+    });
+  } else if (!/\d/u.test(stage)) {
+    gaps.push({
+      field: "stage",
+      title: "В стадии нет ни одной цифры",
+      detail: "Добавьте измеримый факт: число интервью, пилотов, пользователей, регистраций или выручку за месяц."
+    });
+  }
+
+  if (!audience) {
+    gaps.push({
+      field: "audience",
+      title: "Не описано, кто именно платит",
+      detail: "Уточните конкретный сегмент клиентов (роль, размер бизнеса или чек) — широкая формулировка выглядит как неподтверждённый спрос."
+    });
+  } else if (audience.length < 24) {
+    gaps.push({
+      field: "audience",
+      title: "Слишком короткое описание аудитории",
+      detail: "Поясните, кто принимает решение о покупке и за что именно готов платить клиент."
+    });
+  }
+
+  if (!team) {
+    gaps.push({
+      field: "team",
+      title: "Не указана команда",
+      detail: "В грантах и акселераторах оценивают, способна ли команда довести продукт до результата. Укажите роли и релевантный опыт."
+    });
+  } else if (/разработ|програм|код|техн|инженер|продукт/iu.test(team) && !/продаж|маркетинг|привлечен|коммерц|бизнес|менеджер|bd/iu.test(team)) {
+    gaps.push({
+      field: "team",
+      title: "В команде видна разработка, но не видно продаж",
+      detail: "Эксперты часто спрашивают, кто будет приводить платящих клиентов. Если вы ищете маркетолога или продавца — вынесите это в «Запрос»."
+    });
+  }
+
+  if (!ask) {
+    gaps.push({
+      field: "ask",
+      title: "Не сформулирован конкретный запрос",
+      detail: "Напишите, что именно нужно от собеседника: число пилотов, бюджет этапа, эксперт или партнёр. Без этого письму сложно ответить."
+    });
+  }
+
+  if (!problem) {
+    gaps.push({
+      field: "problem",
+      title: "Не заполнена проблема и решение",
+      detail: "Сформулируйте в 2–3 предложениях, какую задачу клиент решает сейчас дорого или долго и что меняет ваш продукт."
+    });
+  }
+
+  return gaps.slice(0, 5);
+}
+
+export function recommendOpportunities(facts = {}) {
+  const hasFacts = Object.values(facts).some(value => String(value ?? "").trim());
+  const profile = detectProfile(facts);
+
+  const evaluated = opportunities.map(item => {
+    const specificDomains = item.domains.filter(domain => domain !== "all");
+    const matchedDomains = specificDomains.filter(domain => profile.domains.includes(domain));
+    const allowsAll = item.domains.includes("all");
+    const stageMatch = item.stages.includes(profile.stage);
+    const domainMatch = allowsAll || matchedDomains.length > 0 || profile.domains.length === 0;
+    const recommended = hasFacts && stageMatch && domainMatch;
+    const score =
+      (recommended ? 100 : 0) +
+      (item.category === "osp" ? 30 : 0) +
+      matchedDomains.length * 10 +
+      (item.stages[0] === profile.stage ? 4 : 2) +
+      (item.applyFormId ? 3 : 0);
+    const stageHint = item.stages.map(key => stageLabels[key]).join(", ");
+    return {
+      ...item,
+      categoryLabel: categoryLabels[item.category],
+      matchedDomains,
+      recommended,
+      score,
+      reason: recommended
+        ? buildReason(item, profile, matchedDomains)
+        : "Подходит для стадий: " + stageHint + "."
+    };
+  });
+
+  const allItems = [...evaluated].sort((a, b) => b.score - a.score);
+  const matchedItems = hasFacts ? allItems.filter(item => item.recommended) : allItems;
+
+  return {
+    hasFacts,
+    profile,
+    items: matchedItems,
+    allItems,
+    gaps: hasFacts ? diagnoseGaps(facts, profile) : []
+  };
+}
