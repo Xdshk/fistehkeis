@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { detectProfile, recommendOpportunities } from "./opportunities.mjs";
+import { opportunities, detectProfile, recommendOpportunities } from "./opportunities.mjs";
 
 test("Отрицание оплат в стадии не превращает пилот в продажи", () => {
   const profile = detectProfile({
@@ -49,15 +49,15 @@ test("Инженерный проект с выручкой получает «�
   assert.ok(result.items.some(item => item.id === "skolkovo-fast-track"));
   assert.ok(!result.items.some(item => item.id === "ya-v-dele"));
   assert.equal(result.gaps.length, 0);
-  assert.equal(result.allItems.length, 14);
+  assert.ok(result.allItems.length >= 19);
   assert.equal(result.allItems.find(item => item.id === "ya-v-dele").recommended, false);
 });
 
-test("Без заполненного проекта доступны все 14 программ, цели определяются по запросу", () => {
+test("Без заполненного проекта доступны все актуальные программы, цели определяются по запросу", () => {
   const empty = recommendOpportunities({});
   assert.equal(empty.hasFacts, false);
-  assert.equal(empty.allItems.length, 14);
-  assert.equal(empty.items.length, 14);
+  assert.ok(empty.allItems.length >= 19);
+  assert.equal(empty.items.length, empty.allItems.length);
   assert.equal(empty.items[0].category, "osp");
   assert.deepEqual(empty.gaps, []);
 
@@ -93,4 +93,13 @@ test("Для ранней идеи подсказывает интервью, к
   assert.ok(!withDeck.nextSteps.some(step => /юнит-экономик/iu.test(step.title)));
   assert.ok(!withDeck.nextSteps.some(step => /рынк/iu.test(step.title)));
   assert.ok(withDeck.nextSteps.some(step => /оплат/iu.test(step.title)));
+});
+
+test("Каталог скрывает истёкшие события по московскому времени", () => {
+  const at = time => recommendOpportunities({}, { now: Date.parse(time) }).allItems;
+  const before = at("2026-12-25T12:59:59Z");
+  assert.equal(new Set(before.map(item => item.id)).size, opportunities.length);
+  assert.ok(before.some(item => item.id === "askona"));
+  assert.ok(!at("2026-12-25T13:00:00Z").some(item => item.id === "askona"));
+  assert.ok(at("2027-03-01T00:00:00Z").every(item => !item.expiresAt));
 });

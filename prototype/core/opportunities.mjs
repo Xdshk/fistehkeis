@@ -1,5 +1,5 @@
 // Подбор программ ОСП МФТИ, грантов, акселераторов, форумов и олимпиад по 6 проверенным фактам.
-// Каталог из 13 программ: сотрудник ОСП обновляет его в одном файле без сервера и ИИ.
+// Каталог программ: сотрудник ОСП обновляет его в одном файле без сервера и ИИ.
 // Дедлайны не выдумываем: у каждой программы указана официальная страница для проверки открытого набора.
 
 export const stageLabels = {
@@ -197,6 +197,145 @@ export const opportunities = [
     domains: ["all", "student", "ecom", "b2b", "edtech"],
     summary: "Студенческий предпринимательский конкурс с наставниками, защитами проектов, опытом и выходом на финал.",
     url: "https://явделе.рф/"
+  },
+  {
+    id: "askona",
+    title: "Встреча с Владимиром Седовым",
+    organizer: "Бизнес-клуб РАНХиГС",
+    category: "forum",
+    goals: ["contacts"],
+    stages: ["idea","mvp","pilot","sales"],
+    domains: ["all"],
+    summary: "25 декабря 2026, 16:00 МСК. Москва, РАНХиГС. Вопросы основателю Askona Life Group. Проверьте допуск перед поездкой.",
+    url: "https://business-club-pa.timepad.ru/event/4356408/",
+    expiresAt: "2026-12-25T16:00:00+03:00"
+  },
+  {
+    id: "mvf-comm",
+    title: "Питч-сессия «Коммуникационные технологии»",
+    organizer: "Московский венчурный фонд",
+    category: "forum",
+    goals: ["contacts","clients"],
+    stages: ["mvp","pilot","sales"],
+    domains: ["all"],
+    summary: "25 декабря 2026, 18:00 МСК. Москва, кластер «Ломоносов». Для гостей, которые хотят увидеть разбор проектов и познакомиться с основателями.",
+    url: "https://t.me/MoscowVC/1108",
+    expiresAt: "2026-12-25T18:00:00+03:00"
+  },
+  {
+    id: "ogonek",
+    title: "Фиолетовый огонёк",
+    organizer: "Лига Созидателей",
+    category: "forum",
+    goals: ["team","contacts"],
+    stages: ["idea","mvp","pilot","sales"],
+    domains: ["all"],
+    summary: "26 декабря 2026, Москва. Разборы бизнеса и знакомство с предпринимателями. 18+, регистрация и отбор.",
+    url: "https://ligasozidateli.ru/ogonek",
+    expiresAt: "2026-12-26T13:00:00+03:00"
+  },
+  {
+    id: "mipt-final",
+    title: "Финал «Физтех.Решение» для зрителей",
+    organizer: "ОСП МФТИ",
+    category: "osp",
+    goals: ["contacts"],
+    stages: ["idea","mvp","pilot","sales"],
+    domains: ["all"],
+    summary: "29 декабря 2026, 17:30 МСК, Физтех.Клуб. Посмотрите защиты и вопросы жюри. Регистрация зрителей в анонсе.",
+    url: "https://t.me/phystech_accelerators/1994",
+    expiresAt: "2026-12-29T17:30:00+03:00"
+  },
+  {
+    id: "elka",
+    title: "Ёлка предпринимательских идей",
+    organizer: "ДПИР Москвы",
+    category: "contest",
+    goals: ["tests"],
+    stages: ["idea"],
+    domains: ["all"],
+    summary: "Оставьте идею, которой готовы поделиться публично, или выберите чужую для проверки. Подведение итогов 8 января 2027.",
+    url: "https://t.me/MoscowVC/1121",
+    expiresAt: "2027-01-08T00:00:00+03:00"
+  },
+  {
+    id: "hse-acc",
+    title: "«Выше идеи» · онлайн-акселератор",
+    organizer: "НИУ ВШЭ",
+    category: "accelerator",
+    goals: ["team","tests"],
+    stages: ["idea","mvp"],
+    domains: ["student"],
+    summary: "До 11 января 2027 включительно. Командам из 1-4 человек помогут проверить спрос и подготовить прототип. Уточните требования к участникам.",
+    url: "https://fest.hse.ru/accelerator",
+    expiresAt: "2027-01-12T00:00:00+03:00"
+  },
+  {
+    id: "hse-fest",
+    title: "«Выше идеи» · конкурс стартапов",
+    organizer: "НИУ ВШЭ",
+    category: "contest",
+    goals: ["contacts","tests"],
+    stages: ["mvp","pilot","sales"],
+    domains: ["student"],
+    summary: "До 28 февраля 2027. Подготовьте работающий MVP, описание технологии и доказательства спроса. Финал в Санкт-Петербурге.",
+    url: "https://fest.hse.ru/",
+    expiresAt: "2027-03-01T00:00:00+03:00"
+  },
+  {
+    id: "sprint",
+    title: "Спринт 2.0",
+    organizer: "ФРИИ и Минцифры",
+    category: "accelerator",
+    goals: ["clients","tests"],
+    stages: ["mvp","pilot","sales"],
+    domains: ["b2b","ai","edtech"],
+    summary: "Для российских ИТ-компаний. Проверка спроса и работа над продажами с трекером. Проверьте сроки ближайшего отбора.",
+    url: "https://sprint.iidf.ru/"
+  },
+  {
+    id: "ya-cloud",
+    title: "Yandex Cloud Boost",
+    organizer: "Яндекс",
+    category: "grant",
+    goals: ["money"],
+    stages: ["idea","mvp","pilot"],
+    domains: ["ai","games","edtech","b2b"],
+    summary: "Поддержка ИТ-команд облачными ресурсами для запуска и развития продукта. Условия зависят от стадии проекта.",
+    url: "https://yandex.cloud/ru/cloud-boost"
+  },
+  {
+    id: "ya-ai",
+    title: "Yandex AI Studio Boost",
+    organizer: "Яндекс",
+    category: "grant",
+    goals: ["money","tests"],
+    stages: ["mvp","pilot","sales"],
+    domains: ["ai"],
+    summary: "Для команд, которые внедряют ИИ в продукт. Грант на использование AI Studio и консультации архитекторов. Проверьте условия набора.",
+    url: "https://yandex.cloud/ru/blog/yandex-ai-studio-boost"
+  },
+  {
+    id: "evolution",
+    title: "Стартовый грант «Тест Evolution»",
+    organizer: "Cloud.ru",
+    category: "grant",
+    goals: ["money","tests"],
+    stages: ["idea","mvp"],
+    domains: ["ai","b2b","games"],
+    summary: "Бонусы новым пользователям для тестов облачной инфраструктуры. Уточните условия привязки карты и доступные сервисы.",
+    url: "https://cloud.ru/docs/billing/ug/topics/concepts__start_grant"
+  },
+  {
+    id: "sk-micro",
+    title: "Микрогранты для участников «Сколково»",
+    organizer: "Фонд «Сколково»",
+    category: "grant",
+    goals: ["money"],
+    stages: ["mvp","pilot","sales"],
+    domains: ["all"],
+    summary: "Для участников проекта «Сколково». Проверьте, какие расходы на исследования и коммерциализацию можно возместить или авансировать.",
+    url: "https://services.sk.ru/service/1"
   }
 ];
 
@@ -440,11 +579,12 @@ export function buildNextSteps(facts = {}, profile = detectProfile(facts), rawTe
   return (byStage[profile.stage] ?? byStage.idea).filter(Boolean).slice(0, 4);
 }
 
-export function recommendOpportunities(facts = {}, { rawText = "" } = {}) {
+export function recommendOpportunities(facts = {}, { rawText = "", now = Date.now() } = {}) {
   const hasFacts = Object.values(facts).some(value => String(value ?? "").trim());
   const profile = detectProfile(facts);
 
-  const evaluated = opportunities.map(item => {
+  const active = opportunities.filter(item => !item.expiresAt || now < Date.parse(item.expiresAt));
+  const evaluated = active.map(item => {
     const specificDomains = item.domains.filter(domain => domain !== "all");
     const matchedDomains = specificDomains.filter(domain => profile.domains.includes(domain));
     const matchedGoals = item.goals.filter(goal => profile.goals.includes(goal));
@@ -475,7 +615,7 @@ export function recommendOpportunities(facts = {}, { rawText = "" } = {}) {
     };
   });
 
-  // В «Под мой проект» оставляем до 3 лучших программ ОСП и до 4 лучших внешних (итого до 7); во «Все программы» — все 14.
+  // В «Под мой проект» оставляем до 3 лучших программ ОСП и до 4 лучших внешних (итого до 7); во «Все программы» — все актуальные.
   const ranked = [...evaluated].sort((a, b) => b.score - a.score);
   const eligible = ranked.filter(item => item.recommended);
   const topOsp = eligible.filter(item => item.category === "osp").slice(0, 3);

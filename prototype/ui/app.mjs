@@ -2,7 +2,7 @@
 import { reviewDocuments, buildDraft, joinLines } from "../core/application.mjs?v=20261225g";
 import { forms, demoDocuments as exampleDocuments } from "../core/forms.mjs?v=20261225g";
 import { buildSheet, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261225g";
-import { recommendOpportunities, goalLabels } from "../core/opportunities.mjs?v=20261225g";
+import { recommendOpportunities, goalLabels } from "../core/opportunities.mjs?v=20261225events";
 import { getProxyUrl, setProxyUrl, analyzeViaProxy } from "./ai.mjs?v=20261225g";
 import { readDocument, FileProblem } from "./extract.mjs?v=20261225g";
 
