@@ -3,7 +3,8 @@ import { stages, projectStatuses, needLabels } from "../core/profile.mjs?v=20261
 import { domainLabels, opportunities } from "../core/opportunities.mjs?v=20261225p";
 import { buildProjects, periods, periodOf, matches, kpiOf } from "../core/office-model.mjs?v=20261225p";
 import { createStore, mergeCatalog, bases } from "../core/office-store.mjs?v=20261225p";
-import { el, button, today, openDialog, projectsWord } from "./kit.mjs?v=20261225p";
+import { el, fill, button, today as realToday, dateText, openDialog, projectsWord } from "./kit.mjs?v=20261225p";
+import { dayOf, DEMO_DAY } from "../core/dates.mjs?v=20261225p";
 import { renderOverview } from "./overview.mjs?v=20261225p";
 import { renderRegistry } from "./registry.mjs?v=20261225p";
 import { renderProject } from "./project.mjs?v=20261225p";
@@ -15,6 +16,8 @@ import { renderExperts } from "./experts.mjs?v=20261225p";
 import { renderReports } from "./reports.mjs?v=20261225p";
 import { renderCatalog } from "./catalog.mjs?v=20261225p";
 
+// Демобаза всегда показывает один и тот же день, рабочая: сегодня по Москве.
+const today = () => (baseKey === "demo" ? DEMO_DAY : realToday());
 const BASE_KEY = "osp:office:base";
 const sections = {
   overview: ["Обзор", renderOverview], registry: ["Реестр", renderRegistry], monitoring: ["Выпускники", renderMonitoring], cohorts: ["Программы и потоки", renderCohorts],
@@ -78,7 +81,7 @@ const context = {
       node.addEventListener("change", () => context.setParams({ [key]: node.value }));
       return el("label", {}, el("span", {}, label), node);
     };
-    const years = [...new Set(data().projects.flatMap(({ updates }) => updates.map(({ updatedAt }) => updatedAt.slice(0, 4))))].sort().reverse();
+    const years = [...new Set(data().projects.flatMap(({ updates }) => updates.map(({ updatedAt }) => dayOf(updatedAt).slice(0, 4))))].sort().reverse();
     const isSet = filterKeys.some(key => params[key] && key !== "q");
     const mark = kpiOf(params.mark);
     const main = keys.slice(0, 3), rest = keys.slice(3);
@@ -112,7 +115,7 @@ function render() {
   let nodes;
   try { nodes = section === "project" ? renderProject(context, id, tab) : sections[section][1](context, id, tab); }
   catch (error) { console.error(error); nodes = [el("h1", {}, "Не удалось открыть раздел"), el("p", { className: "section-sub" }, error.message)]; }
-  view.replaceChildren(el("p", { className: "toast", role: "status" }, message), ...[nodes].flat().filter(Boolean));
+  fill(view, el("p", { className: "toast", role: "status" }, message), nodes);
   message = "";
   const title = view.querySelector("h1");
   document.title = (title?.textContent ?? "Кабинет") + " — кабинет МФТИ";
@@ -130,11 +133,11 @@ function render() {
 function renderSide(section) {
   const base = data();
   const waiting = base.requests.filter(({ status }) => status === "new").length;
-  document.getElementById("nav").replaceChildren(...Object.entries(sections).map(([key, [title]]) => el("a", { href: href(key), ...(key === section || (key === "registry" && section === "project") ? { "aria-current": "page" } : {}) }, title, key === "requests" && waiting ? el("b", { "aria-label": "новых: " + waiting }, String(waiting)) : null)));
-  document.getElementById("base-switch").replaceChildren(
+  fill(document.getElementById("nav"), Object.entries(sections).map(([key, [title]]) => el("a", { href: href(key), ...(key === section || (key === "registry" && section === "project") ? { "aria-current": "page" } : {}) }, title, key === "requests" && waiting ? el("b", { "aria-label": "новых: " + waiting }, String(waiting)) : null)));
+  fill(document.getElementById("base-switch"),
     el("p", { className: "small", id: "base-title" }, "База данных"),
     el("div", { className: "segments", role: "group", "aria-labelledby": "base-title" }, Object.entries(bases).map(([key, title]) => button(title, "", () => switchBase(key), { id: "base-" + key, "aria-pressed": String(key === baseKey) }))),
-    el("p", { className: "small" }, baseKey === "demo" ? "Команды, люди, компании и цифры вымышлены. Это не результаты МФТИ." : "Проекты, которыми поделились в этом браузере. На сервер ничего не уходит."),
+    el("p", { className: "small" }, baseKey === "demo" ? "День демо: " + dateText(DEMO_DAY) + ". Команды, люди, компании и цифры вымышлены, это не результаты МФТИ." : "Проекты, которыми поделились в этом браузере. На сервер ничего не уходит."),
     baseKey === "demo" ? button("Вернуть демо к началу", "text-btn", askReset, { id: "reset-demo" }) : null);
   document.getElementById("role-founder").href = "../ui/index.html" + (baseKey === "demo" ? "?demo" : "");
 }

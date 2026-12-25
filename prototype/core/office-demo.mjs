@@ -3,9 +3,9 @@
 import { metrics, needLabels, noConsent, shareGroups } from "./profile.mjs?v=20261225p";
 import { domainLabels } from "./opportunities.mjs?v=20261225p";
 import { demoProfile, demoDocuments } from "./forms.mjs?v=20261225p";
+import { DEMO_DAY } from "./dates.mjs?v=20261225p";
 import { addDays } from "./office-model.mjs?v=20261225p";
 
-export const DEMO_DAY = "2026-12-25";
 export const cohorts = [
   { id: "demo-autumn-26", program: "Физтех.Идея+", title: "Физтех.Идея+, осень 2026 (демо)", year: 2026, applied: 412, applyFrom: "2026-08-20", selectedAt: "2026-09-16", startedAt: "2026-09-21", demoDayAt: "2026-12-12", finishedAt: "2026-12-14", months: ["2026-09", "2026-10", "2026-11", "2026-12"] },
   { id: "demo-spring-26", program: "Физтех.Идея", title: "Физтех.Идея, весна 2026 (демо)", year: 2026, applied: 238, applyFrom: "2026-01-15", selectedAt: "2026-02-12", startedAt: "2026-02-16", demoDayAt: "2026-05-23", finishedAt: "2026-05-25", months: ["2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"] },
@@ -200,4 +200,4 @@ export const polygon = [
 for (const [expertId, name, at, text] of [["demo-ex-2", "Биомаркер", "2026-12-17", "Права на код: какие документы собрать"], ["demo-ex-1", "Штрих", "2026-12-14", "Разобрали допущения финансовой модели"], ["demo-ex-3", "Контур", "2026-12-09", "Условия пилота на заводе"], ["demo-ex-5", "Гермес", "2026-12-07", "Репетиция питча"]]) experts.find(({ id }) => id === expertId).consultations.push({ projectId: idOf(name), at, text });
 
 export const demoSeed = { cohorts, projects, care, tasks, notes, touches, requests, answers, partners, polygon, experts, programs: [], collections: [] };
-export { noConsent };
+export { noConsent, DEMO_DAY };

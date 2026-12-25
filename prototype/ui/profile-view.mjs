@@ -3,6 +3,7 @@ import { domainLabels } from "../core/opportunities.mjs?v=20261225p";
 import { demoProfile } from "../core/forms.mjs?v=20261225p";
 import { stages, projectStatuses, needLabels, metrics, shareGroups, audiences, noConsent, detailLabels, UPDATES_KEY, readMetric, sayMetric, emptyProfile, readProfile, timeline, latest, series, compareRecords, buildUpdate, buildRevocation, compareUpdates, appendUpdate, metricFacts, readiness, catalogStageOf } from "../core/profile.mjs?v=20261225p";
 import { requestCategories, requestStatuses } from "../core/office-model.mjs?v=20261225p";
+import { dayOf, stampNow } from "../core/dates.mjs?v=20261225p";
 import { drawLine } from "./line-chart.mjs?v=20261225p";
 
 const PROFILES_KEY = "odna-zayavka:profiles";
@@ -18,7 +19,6 @@ const clean = text => String(text ?? "").trim();
 const firstLine = text => clean(text).split("\n")[0];
 const sameName = (a, b) => firstLine(a).toLowerCase() === firstLine(b).toLowerCase();
 const linesOf = text => [...new Set(clean(text).split("\n").map(clean).filter(Boolean))];
-const localDate = iso => { const at = new Date(iso); return [at.getFullYear(), at.getMonth() + 1, at.getDate()].map(part => String(part).padStart(2, "0")).join("-"); };
 const newId = () => crypto.randomUUID?.() ?? [...crypto.getRandomValues(new Uint8Array(16))].map(byte => byte.toString(16).padStart(2, "0")).join("");
 
 /**
@@ -59,8 +59,16 @@ export function mountProfile(root, { el, today, readableDate, isDemo, facts, set
   }
   const currentOrNew = () => current() ?? { ...emptyProfile(newId()), name: firstLine(facts().name) };
 
+  /** Время записи. Новая запись всегда позже прежних, иначе кабинет МФТИ счёл бы свежей старую. */
+  function stamp(profile) {
+    let sent = [];
+    try { sent = JSON.parse(localStorage.getItem(UPDATES_KEY)) ?? []; } catch { /* журнал проверит writeUpdate */ }
+    const marks = (Array.isArray(sent) ? sent : []).filter(item => item?.projectId === profile.projectId).map(({ updatedAt }) => updatedAt);
+    return stampNow(isDemo(), [profile.updatedAt, ...marks].filter(at => typeof at === "string").sort().at(-1));
+  }
+
   function save(profile, event = "") {
-    const now = new Date().toISOString();
+    const now = stamp(profile);
     const next = { ...profile, updatedAt: now, log: event ? [...profile.log, { at: now, text: event }] : profile.log };
     if (isDemo()) demo = next;
     else {
@@ -84,7 +92,7 @@ export function mountProfile(root, { el, today, readableDate, isDemo, facts, set
     const record = latest(shown);
     const bar = el("div", { className: "segments", role: "group", "aria-label": "Мой проект" }, ...Object.entries(tabs).map(([key, title]) =>
       button(title, "", () => { open(key); root.querySelector('[data-tab="' + key + '"]').focus({ preventScroll: true }); }, { "data-tab": key, "aria-pressed": String(key === tab) })));
-    const about = [record?.stage ? stages[record.stage] : "Стадия не указана", projectStatuses[record?.status ?? "active"], shown.updatedAt ? "Обновлён " + readableDate(localDate(shown.updatedAt)) : "Ещё не обновлялся"];
+    const about = [record?.stage ? stages[record.stage] : "Стадия не указана", projectStatuses[record?.status ?? "active"], shown.updatedAt ? "Обновлён " + readableDate(dayOf(shown.updatedAt)) : "Ещё не обновлялся"];
     root.replaceChildren(
       el("header", { className: "project-head" },
         shown.logo ? el("img", { className: "project-logo", src: shown.logo, alt: "Логотип проекта" })
@@ -212,7 +220,7 @@ export function mountProfile(root, { el, today, readableDate, isDemo, facts, set
       return { at: record.date, order: 1, node: el("li", {}, el("time", { dateTime: record.date }, readableDate(record.date)),
         el("div", {}, changes.length ? el("ul", {}, ...changes.map(({ label, before, after }) => el("li", {}, label + ": ", ...(index ? [el("span", { className: "was" }, before), " → "] : []), el("b", {}, after)))) : el("p", {}, "Показатели подтверждены без изменений"))) };
     });
-    const events = profile.log.map(({ at, text }) => ({ at: localDate(at), order: 0, node: el("li", {}, el("time", { dateTime: at }, readableDate(localDate(at))), el("div", {}, el("p", {}, text))) }));
+    const events = profile.log.map(({ at, text }) => ({ at: dayOf(at), order: 0, node: el("li", {}, el("time", { dateTime: at }, readableDate(dayOf(at))), el("div", {}, el("p", {}, text))) }));
     return [...updates, ...events].map((item, index) => ({ ...item, index })).sort((a, b) => b.at.localeCompare(a.at) || b.order - a.order || b.index - a.index).map(({ node }) => node);
   }
 
@@ -272,7 +280,7 @@ export function mountProfile(root, { el, today, readableDate, isDemo, facts, set
         el("p", { className: "project-warning" }, "Это прототип: сервера нет, в МФТИ ничего не уходит. Подтверждённое обновление сохраняется в этом браузере, его увидит кабинет МФТИ на этом же устройстве.")),
       el("aside", { className: "office-side" },
         el("h2", {}, profile.consent.office ? "Согласие действует" : "Сейчас ничего не передаётся"),
-        el("p", {}, sent ? "Последнее обновление: " + readableDate(localDate(sent.updatedAt)) + "." : "Вы ещё не передавали обновлений."),
+        el("p", {}, sent ? "Последнее обновление: " + readableDate(dayOf(sent.updatedAt)) + "." : "Вы ещё не передавали обновлений."),
         ...(sent ? [el("p", { className: "small" }, changed.length ? "С тех пор изменилось: " + changed.map(({ label }) => label.toLowerCase()).join(", ") + "." : "С тех пор ничего не изменилось.")] : []),
         ...(profile.consent.office ? [button("Отозвать согласие", "text-btn", () => revoke(profile), { id: "revoke" }),
           el("p", { className: "small" }, "Отзыв добавит в журнал запись без сведений. Прежние записи останутся в истории, стереть их отсюда нельзя.")] : []),
@@ -294,7 +302,7 @@ export function mountProfile(root, { el, today, readableDate, isDemo, facts, set
       ...(tracker ? [el("p", {}, "Ваш трекер: " + tracker.name + ". " + tracker.about + ".")] : []),
       ...(requests.length ? [el("ul", { className: "asks-list" }, ...requests.map(request => {
         const program = offered(request.programId);
-        return el("li", {}, el("div", {}, el("b", {}, request.categoryLabel), el("p", { className: "small" }, readableDate(localDate(request.createdAt)))),
+        return el("li", {}, el("div", {}, el("b", {}, request.categoryLabel), el("p", { className: "small" }, readableDate(dayOf(request.createdAt)))),
           el("div", {}, el("p", {}, request.text),
             ...(request.reply ? [el("p", { className: "asks-reply" }, "Ответ Офиса: " + request.reply)] : []),
             ...(request.expert ? [el("p", {}, "Предлагают эксперта: " + request.expert.name + ". " + request.expert.about + ".")] : []),
@@ -318,7 +326,7 @@ export function mountProfile(root, { el, today, readableDate, isDemo, facts, set
   }
 
   function download(update) {
-    const link = el("a", { href: URL.createObjectURL(new Blob([JSON.stringify(update, null, 2)], { type: "application/json" })), download: "Обновление для МФТИ, " + (update.name || "проект").replace(/[\\/:*?"<>|]/gu, " ").slice(0, 60) + ", " + localDate(update.updatedAt) + ".json" });
+    const link = el("a", { href: URL.createObjectURL(new Blob([JSON.stringify(update, null, 2)], { type: "application/json" })), download: "Обновление для МФТИ, " + (update.name || "проект").replace(/[\\/:*?"<>|]/gu, " ").slice(0, 60) + ", " + dayOf(update.updatedAt) + ".json" });
     document.body.append(link);
     link.click();
     link.remove();
@@ -343,11 +351,11 @@ export function mountProfile(root, { el, today, readableDate, isDemo, facts, set
       el("thead", {}, el("tr", {}, ...["Сведения", "Было", "Станет"].map(text => el("th", { scope: "col" }, text)))),
       el("tbody", {}, ...rows.map(({ label, before, after, isChanged }) => el("tr", { className: isChanged ? "is-changed" : "" }, el("th", { scope: "row" }, label), el("td", { "data-label": "Было" }, before), el("td", { "data-label": "Станет" }, after)))));
     const dialog = openDialog("Проверьте обновление", [
-      el("p", { className: "small" }, (profile.lastSent ? "Сравниваем с обновлением от " + readableDate(localDate(profile.lastSent.updatedAt)) + ". " : "Это первое обновление. ") + "Кроме Офиса увидят: " + (["experts", "partners"].filter(key => update.consent[key]).map(key => ({ experts: "эксперты", partners: "партнёры" + (update.consent.partnerMoney ? " вместе с выручкой" : " без выручки") })[key]).join(", ") || "никто") + "."),
+      el("p", { className: "small" }, (profile.lastSent ? "Сравниваем с обновлением от " + readableDate(dayOf(profile.lastSent.updatedAt)) + ". " : "Это первое обновление. ") + "Кроме Офиса увидят: " + (["experts", "partners"].filter(key => update.consent[key]).map(key => ({ experts: "эксперты", partners: "партнёры" + (update.consent.partnerMoney ? " вместе с выручкой" : " без выручки") })[key]).join(", ") || "никто") + "."),
       table,
       el("p", { className: "small" }, "Запись появится в локальном журнале этого браузера." + (isDemo() ? " Она помечена словом «демо» и останется там после выхода из демо." : ""))
     ], "Подтвердить", () => {
-      const sentUpdate = { ...update, updatedAt: new Date().toISOString() };
+      const sentUpdate = { ...update, updatedAt: stamp(profile) };
       const problem = writeUpdate(sentUpdate);
       if (problem) return problem;
       save({ ...profile, groups: chosen, consent: sentUpdate.consent, lastSent: sentUpdate }, "Обновление для МФТИ подтверждено: " + chosen.map(key => shareGroups[key].title.toLowerCase()).join(", "));
@@ -360,7 +368,7 @@ export function mountProfile(root, { el, today, readableDate, isDemo, facts, set
 
   function revoke(profile) {
     openDialog("Отозвать согласие?", [el("p", {}, "Новые сведения передаваться не будут. В журнал добавится запись об отзыве, прежние записи останутся в истории.")], "Отозвать", () => {
-      const problem = writeUpdate(buildRevocation(profile.projectId));
+      const problem = writeUpdate(buildRevocation(profile.projectId, stamp(profile)));
       if (problem) return problem;
       save({ ...profile, groups: [], consent: noConsent(), lastSent: null }, "Согласие на передачу в МФТИ отозвано");
       groups = allowed = null;
@@ -421,7 +429,7 @@ export function mountProfile(root, { el, today, readableDate, isDemo, facts, set
       read.forEach(({ problem }, index) => { errors[index].textContent = problem ?? ""; inputs[index].setAttribute("aria-invalid", String(Boolean(problem))); });
       const wrong = read.findIndex(({ problem }) => problem);
       if (wrong >= 0) { inputs[wrong].focus(); return "Проверьте отмеченные поля."; }
-      const record = { date: date.value, at: new Date().toISOString(), stage: stage.value || null, status: status.value, ...Object.fromEntries(metrics.map(({ key }, index) => [key, read[index].value])) };
+      const record = { date: date.value, at: stamp(profile), stage: stage.value || null, status: status.value, ...Object.fromEntries(metrics.map(({ key }, index) => [key, read[index].value])) };
       if (!record.stage && read.every(({ value }) => value === null) && record.status === "active") return "Пока нечего сохранять: укажите стадию или хотя бы один показатель.";
       const next = save({ ...profile, history: [...profile.history, record] });
       if (latest(next) === next.history.at(-1)) {
@@ -513,7 +521,7 @@ export function mountProfile(root, { el, today, readableDate, isDemo, facts, set
     remove(name) {
       const profile = list.find(item => sameName(item.name, name));
       if (!profile) return "";
-      const problem = profile.consent.office ? writeUpdate(buildRevocation(profile.projectId)) : "";
+      const problem = profile.consent.office ? writeUpdate(buildRevocation(profile.projectId, stamp(profile))) : "";
       if (problem) return problem;
       list = readAll().filter(({ projectId }) => projectId !== profile.projectId);
       try { localStorage.setItem(PROFILES_KEY, JSON.stringify(list)); } catch { /* хранилища нет, удалять нечего */ }

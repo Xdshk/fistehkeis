@@ -26,7 +26,7 @@ export function projectRow(project, base, date) {
   const request = base.requests.find(item => item.projectId === project.id && !["solved", "closed"].includes(item.status));
   return { id: project.id, name: project.name, description: state?.description ?? "", industry: state?.industry.join(", ") ?? "", founder: project.founder ?? "", program: cohort?.program ?? "", cohort: cohort?.title ?? "", stage: stages[state?.stage] ?? "",
     status: project.isRevoked ? "Согласие отозвано" : projectStatuses[state?.status] ?? "Нет данных", ...Object.fromEntries(["monthlyRevenue", "payingCustomers", "pilots", "investments", "grants"].map(key => [key, lastKnown(project, key, date)?.value ?? null])),
-    request: request?.text ?? state?.needs.join(", ") ?? "", tracker: base.experts.find(({ id }) => id === base.care[project.id]?.trackerId)?.name ?? "", updatedAt: state ? dayOf(state.updatedAt) : "" };
+    request: project.isRevoked ? "" : request?.text ?? state?.needs.join(", ") ?? "", tracker: base.experts.find(({ id }) => id === base.care[project.id]?.trackerId)?.name ?? "", updatedAt: state ? dayOf(state.updatedAt) : "" };
 }
 
 const chart = (type, heading, unit, labels, series) => ({ type, title: heading, heading, unit, labels, series, accent: -1, axisX: "", axisY: "", calc: null });

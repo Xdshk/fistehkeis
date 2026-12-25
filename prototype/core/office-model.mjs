@@ -1,31 +1,57 @@
 // Расчёты кабинета МФТИ. На входе проекты с лентами обновлений, на выходе числа вместе со списком проектов, из которых они сложились.
 // Правила: нет данных это не ноль; достигнутая когда-то стадия и текущая считаются отдельно; у каждой доли есть знаменатель.
-import { stages, metrics, projectStatuses, needLabels, sayMetric } from "./profile.mjs?v=20261225p";
+import { stages, metrics, projectStatuses, needLabels, sayMetric, shareGroups, emptyUpdate } from "./profile.mjs?v=20261225p";
 import { domainLabels } from "./opportunities.mjs?v=20261225p";
+import { dayOf } from "./dates.mjs?v=20261225p";
 
 export const stageOrder = Object.keys(stages);
 const DAY = 86400000;
-export const dayOf = iso => String(iso ?? "").slice(0, 10);
+export { dayOf };
 export const addDays = (date, days) => new Date(Date.parse(dayOf(date) + "T12:00:00Z") + days * DAY).toISOString().slice(0, 10);
 export const daysBetween = (from, to) => Math.round((Date.parse(dayOf(to) + "T12:00:00Z") - Date.parse(dayOf(from) + "T12:00:00Z")) / DAY);
 const monthKey = iso => dayOf(iso).slice(0, 7);
 export const monthName = (key, style = "short") => new Date(key + "-15T12:00:00Z").toLocaleDateString("ru-RU", { month: style, ...(style === "long" ? { year: "numeric" } : {}), timeZone: "UTC" }).replace(/\.| г\./gu, "");
+
+/* Согласие. Доступ действует с последнего момента, когда его открыли, и не открывает того, что было раньше. */
+
+const sinceLast = (list, isOpen) => list.slice(list.findLastIndex(item => !isOpen(item)) + 1);
+/** Копии обновлений, где видны только разрешённые сейчас группы и только с того дня, как их разрешили в последний раз. Сам журнал не меняется. */
+function onlyAllowed(updates, isOpen = (update, group) => update.sections.includes(group)) {
+  const blank = emptyUpdate();
+  const from = Object.fromEntries(Object.keys(shareGroups).map(group => [group, new Set(sinceLast(updates, update => isOpen(update, group)))]));
+  return updates.map(update => {
+    const closed = Object.keys(shareGroups).filter(group => !from[group].has(update));
+    return closed.length ? { ...update, ...Object.fromEntries(closed.flatMap(group => shareGroups[group].keys).map(key => [key, blank[key]])), sections: update.sections.filter(group => !closed.includes(group)) } : update;
+  });
+}
+/** Проект глазами экспертов или партнёров: своё разрешение, без контактов, деньги только партнёрам и по отдельной отметке. null: показывать нельзя. */
+export function viewFor(audience, project) {
+  const updates = sinceLast(project.updates, ({ consent }) => consent[audience] === true);
+  if (!updates.length) return null;
+  return { ...project, founder: "", updates: onlyAllowed(updates, (update, group) => group !== "contacts" && update.sections.includes(group) && (group !== "money" || (audience === "partners" && update.consent.partnerMoney === true))) };
+}
 
 /** Журнал и карточки программы складываются в проекты. Повтор той же записи не считается дважды. */
 export function buildProjects(cards, updates) {
   const byId = new Map(cards.map(card => [card.id, { ...card, updates: [...(card.updates ?? [])] }]));
   for (const update of updates) {
     if (!byId.has(update.projectId)) byId.set(update.projectId, { id: update.projectId, origin: "founder", cohortId: null, updates: [], createdAt: dayOf(update.updatedAt) });
+    const card = byId.get(update.projectId);
+    if (card.origin === "founder" && dayOf(update.updatedAt) < card.createdAt) card.createdAt = dayOf(update.updatedAt);
     byId.get(update.projectId).updates.push(update);
   }
   return [...byId.values()].map(project => {
     const seen = new Set();
-    const all = project.updates.filter(({ updatedAt }) => !seen.has(updatedAt) && seen.add(updatedAt)).sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
+    // Отзыв и обновление с одинаковым временем: действует отзыв.
+    const mark = ({ updatedAt, consent }) => updatedAt + (consent.office ? "" : " отзыв");
+    const all = project.updates.filter(update => !seen.has(mark(update)) && seen.add(mark(update))).sort((a, b) => mark(a).localeCompare(mark(b)));
     const name = [...all].reverse().find(update => update.name)?.name || project.name || "Проект без названия";
     const last = all.at(-1);
-    // После отзыва согласия прежние сведения больше не показываем и не считаем.
+    // После отзыва прежние сведения не показываем и не считаем. Новое согласие их не возвращает. Название остаётся: по нему видно, кто отозвал.
     const isRevoked = Boolean(last && !last.consent.office);
-    return { ...project, name, isRevoked, revokedAt: isRevoked ? dayOf(last.updatedAt) : null, updates: isRevoked ? [] : all.filter(({ consent }) => consent.office) };
+    const revocations = all.filter(({ consent }) => !consent.office).map(({ updatedAt }) => dayOf(updatedAt));
+    const updates = onlyAllowed(sinceLast(all, ({ consent }) => consent.office));
+    return { ...project, name, isRevoked, revokedAt: isRevoked ? dayOf(last.updatedAt) : null, revocations, updates, university: updates.at(-1)?.university || (project.origin === "founder" ? "" : project.university) || "" };
   });
 }
 
@@ -269,8 +295,8 @@ export function projectHistory(project, cohort, care, today) {
     if (project.part.finished) add(cohort.finishedAt, "Программа завершена", cohort.title, "program");
   }
   for (const { label, at } of Object.values(milestones)) add(at(project, today), label);
-  project.updates.forEach((update, index) => add(update.updatedAt, index ? "Обновление показателей" : "Первые данные от основателя", changesText(project, update).replace(/^: /u, "") || (index ? "Без изменений" : "")));
-  if (project.isRevoked) add(project.revokedAt, "Согласие на передачу данных отозвано");
+  project.updates.forEach((update, index) => add(update.updatedAt, index ? "Обновление показателей" : project.revocations?.length ? "Согласие дано заново" : "Первые данные от основателя", changesText(project, update).replace(/^: /u, "") || (index ? "Без изменений" : "")));
+  for (const at of project.revocations ?? []) add(at, "Согласие на передачу данных отозвано");
   for (const mark of care?.stageMarks ?? []) add(mark.at, "Сотрудник отметил стадию «" + (stages[mark.stage] ?? mark.stage) + "»", mark.reason, "staff");
   return events.map((event, index) => ({ ...event, index })).sort((a, b) => b.at.localeCompare(a.at) || b.index - a.index);
 }
@@ -285,7 +311,8 @@ const stop = new Set(["нужно", "нужен", "решение", "систе�
 /** Прозрачные правила без баллов: что выполнено, что нет, что спросить. Без согласия на показ партнёрам проект не попадает в список. */
 export function matchPartner(request, projects, today) {
   const wanted = words(request.technology + " " + request.task);
-  const rows = projects.flatMap(project => {
+  const rows = projects.flatMap(own => {
+    const project = viewFor("partners", own) ?? own;
     const state = stateAt(project, today);
     if (!state || state.status !== "active") return [];
     // Отрасль сравниваем отдельно, иначе её название совпадало бы само с собой.
@@ -301,23 +328,31 @@ export function matchPartner(request, projects, today) {
     if (state.stage) (isStage ? met : ask).push(isStage ? "Стадия: " + stages[state.stage] : "Стадия " + stages[state.stage] + ", а в запросе " + request.stages.map(key => stages[key]).join(", "));
     else ask.push("Стадия не указана");
     const pilot = milestones.pilot.at(project, today);
-    (pilot ? met : ask).push(pilot ? "Опыт пилотов: первый с " + pilot.slice(5, 7) + "." + pilot.slice(0, 4) : "Пилотов ещё не было");
+    (pilot ? met : ask).push(pilot ? "Опыт пилотов: первый с " + pilot.slice(5, 7) + "." + pilot.slice(0, 4) : lastKnown(project, "pilots", today) ? "Пилотов ещё не было" : "Про пилоты данных нет");
     const wants = state.needs.some(need => [needLabels.clients, needLabels.contacts].includes(need));
     (wants ? met : ask).push(wants ? "Команда ищет клиентов или партнёров" : "Готовность к пилоту: команда о ней не писала");
     if (request.pilot) ask.push("Требования к пилоту: " + request.pilot);
     if (isStale(project, today, 60)) ask.push("Данные старше 60 дней, сначала подтвердите их");
-    return [{ project, state, met, ask, found: found.length, hasConsent: state.consent.partners }];
+    return [{ project: own, state, met, ask, found: found.length, hasConsent: state.consent.partners }];
   }).sort((a, b) => b.met.length - a.met.length || b.found - a.found || a.project.name.localeCompare(b.project.name));
   return { rows: rows.filter(({ hasConsent }) => hasConsent), hidden: rows.filter(({ hasConsent }) => !hasConsent).length };
 }
 
 /** Что можно отдать наружу. Контактов здесь нет никогда, выручка только с отдельного разрешения. */
-export function partnerCard(project, today) {
-  const state = stateAt(project, today);
-  if (!state?.consent.partners) return null;
+export function partnerCard(own, today) {
+  const project = viewFor("partners", own);
+  const state = project && stateAt(project, today);
+  if (!state) return null;
   const pilot = milestones.pilot.at(project, today);
-  return { name: project.name, description: state.description, industry: state.industry.join(", "), stage: stages[state.stage] ?? "Не указана", pilots: pilot ? "Был пилот" : "Пилотов не было",
-    solution: state.sections.includes("details") ? state.details.solution : "", revenue: state.consent.partnerMoney ? lastKnown(project, "monthlyRevenue", today)?.value ?? null : null, checkedAt: dayOf(state.updatedAt) };
+  return { name: project.name, description: state.description, industry: state.industry.join(", "), stage: stages[state.stage] ?? "Не указана", pilots: pilot ? "Был пилот" : lastKnown(project, "pilots", today) ? "Пилотов не было" : "Нет данных",
+    solution: state.sections.includes("details") ? state.details.solution : "", revenue: lastKnown(project, "monthlyRevenue", today)?.value ?? null, checkedAt: dayOf(state.updatedAt) };
+}
+
+/** Что можно показать эксперту: то же, что Офису, но без денег и контактов. null: команда не разрешала. */
+export function expertCard(own, today) {
+  const state = stateAt(viewFor("experts", own) ?? { updates: [] }, today);
+  return state && { name: own.name, description: state.description, industry: state.industry.join(", "), stage: stages[state.stage] ?? "Не указана", problem: state.details.problem, solution: state.details.solution, needs: state.needs.join(", "),
+    facts: metrics.filter(({ key }) => shareGroups.growth.keys.includes(key) && state[key] !== null).map(metric => metric.label + ": " + sayMetric(metric, state[metric.key])), checkedAt: dayOf(state.updatedAt) };
 }
 
 /* Обращения и эксперты */

@@ -7,6 +7,7 @@ import { createStore, mergeCatalog } from "../core/office-store.mjs?v=20261225p"
 import { matchesDates, byNearest } from "../core/tracker.mjs?v=20261225p";
 import { mountTracker } from "./tracker-view.mjs?v=20261225p";
 import { withMetrics } from "../core/profile.mjs?v=20261225p";
+import { todayMoscow, DEMO_DAY } from "../core/dates.mjs?v=20261225p";
 import { mountProfile } from "./profile-view.mjs?v=20261225p";
 import { withoutName } from "../core/pitch.mjs?v=20261225p";
 import { mountPitchEditor, forgetPitch } from "./pitch-editor.mjs?v=20261225p";
@@ -62,7 +63,7 @@ function el(tag, props = {}, ...children) {
     if (name in node) node[name] = value;
     else node.setAttribute(name, value);
   }
-  node.append(...children);
+  node.append(...children.flat(Infinity).filter(child => child !== null && child !== undefined && child !== false));
   return node;
 }
 
@@ -968,8 +969,7 @@ function fullFacts() {
 }
 
 function today() {
-  const now = new Date();
-  return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
+  return todayMoscow();
 }
 
 const recipient = () => document.querySelector('input[name="recipient"]:checked').value;
@@ -1058,7 +1058,8 @@ function goToEconomy() {
 const tracker = mountTracker($("tracker"), { el, isDemo, items: catalogItems, actionOf, onChange: () => renderCatalog() });
 
 const project = mountProfile($("project"), {
-  el, today, readableDate, isDemo, setFacts, facts: savedFacts,
+  // В демо «сегодня» то же, что в демобазе кабинета МФТИ.
+  el, today: () => (isDemo() ? DEMO_DAY : today()), readableDate, isDemo, setFacts, facts: savedFacts,
   // Второй аргумент: ответ, который нужно дописать на «Сверке».
   go: (step, key) => {
     if (step !== "documents" && !review.length && saved) openManual(saved.facts);

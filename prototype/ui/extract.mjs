@@ -1,4 +1,5 @@
 // Достаёт текст из файла прямо в браузере. Файл никуда не отправляется.
+import { dayOf } from "../core/dates.mjs?v=20261225p";
 const MAX_BYTES = 20 * 1024 * 1024;
 
 export class FileProblem extends Error {}
@@ -86,9 +87,7 @@ export function pdfDay(value) {
 }
 
 function localDay(timestamp) {
-  const date = new Date(timestamp);
-  const pad = number => String(number).padStart(2, "0");
-  return [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join("-");
+  return dayOf(new Date(timestamp));
 }
 
 // Старый Блокнот сохраняет русский текст в Windows-1251, а не в UTF-8.

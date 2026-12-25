@@ -120,6 +120,9 @@ const blankUpdate = (projectId, now) => ({
   needs: [], programs: [], details: noDetails(), contacts: "", sheet: "", applications: [], sections: [], updatedAt: now, consent: noConsent()
 });
 
+/** Пустые значения всех полей обновления: ими закрываем то, на что нет разрешения. */
+export const emptyUpdate = () => blankUpdate("", "");
+
 /** Общий формат с кабинетом МФТИ. sections: какие группы разрешены, чтобы «не передано» не путалось с «нет данных». Файлов здесь нет никогда. Стадия и отрасль уходят, только если автор их указал. */
 export function buildUpdate(profile, { name = "", description = "", details = {}, contacts = "", sheet = "", applications = [] }, { groups, experts = false, partners = false, partnerMoney = false }, now = new Date().toISOString()) {
   const record = latest(profile);
