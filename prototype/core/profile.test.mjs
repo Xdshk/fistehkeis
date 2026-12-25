@@ -31,7 +31,7 @@ test("История идёт по датам, порядок ввода не в
 test("В обновление попадают только разрешённые группы, контактов нет", () => {
   const facts = { name: "Икс", description: "Описание" };
   const update = buildUpdate(profile, facts, { groups: ["about", "growth"] }, "2026-12-25T10:00:00.000Z");
-  assert.deepEqual(Object.keys(update), ["schemaVersion", "projectId", "name", "description", "industry", "stage", "status", "teamSize", "monthlyRevenue", "activeUsers", "payingCustomers", "pilots", "investments", "grants", "needs", "programs", "details", "contacts", "sheet", "applications", "sections", "updatedAt", "consent"]);
+  assert.deepEqual(Object.keys(update), ["schemaVersion", "projectId", "name", "description", "industry", "stage", "status", "teamSize", "monthlyRevenue", "activeUsers", "payingCustomers", "pilots", "investments", "grants", "needs", "programs", "details", "contacts", "sheet", "applications", "university", "notStudent", "source", "sections", "updatedAt", "consent"]);
   assert.deepEqual([update.stage, update.payingCustomers, update.pilots, update.activeUsers, update.monthlyRevenue], ["pilot", 8, 0, null, null]);
   assert.deepEqual([update.needs, update.programs, update.consent], [[], [], { office: true, experts: false, partners: false, partnerMoney: false }]);
   assert.ok(!JSON.stringify(update).includes("example.com"));
@@ -87,4 +87,26 @@ test("Готовность называет недостающее, стадия
   assert.equal(catalogStageOf(profile), "pilot");
   assert.equal(recommendOpportunities({ name: "Икс" }, { known: { stage: "pilot", domains: ["edtech"] } }).profile.stage, "pilot");
   assert.deepEqual(recommendOpportunities({ name: "Икс" }, { known: { domains: ["edtech"] } }).profile.domains, ["edtech"]);
+});
+
+test("Готовность: название из профиля засчитано, найденное в документах отличается от пропуска", () => {
+  const profile = { ...emptyProfile("x"), name: "Сфера" };
+  const ready = readiness({ team: "Двое" }, profile, ["about", "name", "team"]);
+  assert.ok(![...ready.missing, ...ready.unconfirmed].some(({ key }) => ["name", "team"].includes(key)));
+  assert.deepEqual(ready.unconfirmed, [{ key: "about", label: "Краткое описание" }]);
+  assert.equal(ready.done + ready.missing.length + ready.unconfirmed.length, ready.total);
+});
+test("Демопроект: профиль, документы и карточка Офиса говорят одно и то же", async () => {
+  const { demoProfile, demoDocuments } = await import("./forms.mjs");
+  const { projects, cohorts } = await import("./office-demo.mjs");
+  const sphere = projects.find(({ id }) => id === demoProfile.projectId);
+  const profile = readProfile(JSON.stringify(demoProfile));
+  const last = sphere.updates.at(-1);
+  assert.equal(profile.university, sphere.university);
+  assert.ok(profile.programs.includes(cohorts.find(({ id }) => id === sphere.cohortId).program));
+  assert.ok(demoDocuments[1].pages[0].includes(profile.name) && demoDocuments[1].pages[0].includes(profile.lastSent.description));
+  assert.deepEqual([last.description, last.industry, last.stage, last.payingCustomers], [profile.lastSent.description, profile.lastSent.industry, profile.lastSent.stage, profile.lastSent.payingCustomers]);
+  // Группу «Суть проекта» основатель не отмечал: у Офиса её быть не должно.
+  assert.deepEqual(last.sections, demoProfile.groups);
+  assert.ok(sphere.updates.every(({ details }) => Object.values(details).every(value => value === "")));
 });

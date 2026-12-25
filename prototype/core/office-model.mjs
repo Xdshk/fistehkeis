@@ -1,31 +1,62 @@
 // Расчёты кабинета МФТИ. На входе проекты с лентами обновлений, на выходе числа вместе со списком проектов, из которых они сложились.
 // Правила: нет данных это не ноль; достигнутая когда-то стадия и текущая считаются отдельно; у каждой доли есть знаменатель.
-import { stages, metrics, projectStatuses, needLabels, sayMetric } from "./profile.mjs?v=20261225p";
-import { domainLabels } from "./opportunities.mjs?v=20261225p";
+import { stages, metrics, projectStatuses, needLabels, sayMetric, shareGroups, emptyUpdate } from "./profile.mjs?v=20261226b";
+import { domainLabels } from "./opportunities.mjs?v=20261226b";
+import { dayOf } from "./dates.mjs?v=20261226b";
 
 export const stageOrder = Object.keys(stages);
 const DAY = 86400000;
-export const dayOf = iso => String(iso ?? "").slice(0, 10);
+export { dayOf };
 export const addDays = (date, days) => new Date(Date.parse(dayOf(date) + "T12:00:00Z") + days * DAY).toISOString().slice(0, 10);
 export const daysBetween = (from, to) => Math.round((Date.parse(dayOf(to) + "T12:00:00Z") - Date.parse(dayOf(from) + "T12:00:00Z")) / DAY);
 const monthKey = iso => dayOf(iso).slice(0, 7);
 export const monthName = (key, style = "short") => new Date(key + "-15T12:00:00Z").toLocaleDateString("ru-RU", { month: style, ...(style === "long" ? { year: "numeric" } : {}), timeZone: "UTC" }).replace(/\.| г\./gu, "");
+
+/* Согласие. Доступ действует с последнего момента, когда его открыли, и не открывает того, что было раньше. */
+
+const sinceLast = (list, isOpen) => list.slice(list.findLastIndex(item => !isOpen(item)) + 1);
+/** Копии обновлений, где видны только разрешённые сейчас группы и только с того дня, как их разрешили в последний раз. Сам журнал не меняется. */
+function onlyAllowed(updates, isOpen = (update, group) => update.sections.includes(group)) {
+  const blank = emptyUpdate();
+  const from = Object.fromEntries(Object.keys(shareGroups).map(group => [group, new Set(sinceLast(updates, update => isOpen(update, group)))]));
+  return updates.map(update => {
+    const closed = Object.keys(shareGroups).filter(group => !from[group].has(update));
+    return closed.length ? { ...update, ...Object.fromEntries(closed.flatMap(group => shareGroups[group].keys).map(key => [key, blank[key]])), sections: update.sections.filter(group => !closed.includes(group)) } : update;
+  });
+}
+/** Проект глазами экспертов или партнёров: своё разрешение, без контактов, деньги только партнёрам и по отдельной отметке. null: показывать нельзя. */
+export function viewFor(audience, project) {
+  const updates = sinceLast(project.updates, ({ consent }) => consent[audience] === true);
+  if (!updates.length) return null;
+  return { ...project, founder: "", updates: onlyAllowed(updates, (update, group) => group !== "contacts" && update.sections.includes(group) && (group !== "money" || (audience === "partners" && update.consent.partnerMoney === true))) };
+}
+
+/** Вуз берём со слов основателя, если он его передал, иначе из карточки программы. */
+const originOf = (project, last) => ({ university: last?.university || (last?.notStudent ? "" : project.university) || "", notStudent: last?.notStudent || (!last?.university && project.notStudent) || false, source: last?.source || project.source || "" });
+/** Внешний проект: команда сама указала другой вуз или что она не студенты. Без ответа не угадываем. */
+export const isExternal = ({ university, notStudent }) => notStudent || (Boolean(university) && !/мфти|физтех/iu.test(university));
 
 /** Журнал и карточки программы складываются в проекты. Повтор той же записи не считается дважды. */
 export function buildProjects(cards, updates) {
   const byId = new Map(cards.map(card => [card.id, { ...card, updates: [...(card.updates ?? [])] }]));
   for (const update of updates) {
     if (!byId.has(update.projectId)) byId.set(update.projectId, { id: update.projectId, origin: "founder", cohortId: null, updates: [], createdAt: dayOf(update.updatedAt) });
+    const card = byId.get(update.projectId);
+    if (card.origin === "founder" && dayOf(update.updatedAt) < card.createdAt) card.createdAt = dayOf(update.updatedAt);
     byId.get(update.projectId).updates.push(update);
   }
   return [...byId.values()].map(project => {
     const seen = new Set();
-    const all = project.updates.filter(({ updatedAt }) => !seen.has(updatedAt) && seen.add(updatedAt)).sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
+    // Отзыв и обновление с одинаковым временем: действует отзыв.
+    const mark = ({ updatedAt, consent }) => updatedAt + (consent.office ? "" : " отзыв");
+    const all = project.updates.filter(update => !seen.has(mark(update)) && seen.add(mark(update))).sort((a, b) => mark(a).localeCompare(mark(b)));
     const name = [...all].reverse().find(update => update.name)?.name || project.name || "Проект без названия";
     const last = all.at(-1);
-    // После отзыва согласия прежние сведения больше не показываем и не считаем.
+    // После отзыва прежние сведения не показываем и не считаем. Новое согласие их не возвращает. Название остаётся: по нему видно, кто отозвал.
     const isRevoked = Boolean(last && !last.consent.office);
-    return { ...project, name, isRevoked, revokedAt: isRevoked ? dayOf(last.updatedAt) : null, updates: isRevoked ? [] : all.filter(({ consent }) => consent.office) };
+    const revocations = all.filter(({ consent }) => !consent.office).map(({ updatedAt }) => dayOf(updatedAt));
+    const updates = onlyAllowed(sinceLast(all, ({ consent }) => consent.office));
+    return { ...project, name, isRevoked, revokedAt: isRevoked ? dayOf(last.updatedAt) : null, revocations, updates, ...originOf(project, updates.at(-1)) };
   });
 }
 
@@ -41,12 +72,21 @@ export const isStale = (project, date, days) => { const state = stateAt(project,
 const firstWhen = (project, date, test) => { const found = project.updates.find(update => dayOf(update.updatedAt) <= date && test(update)); return found ? dayOf(found.updatedAt) : null; };
 /** Когда впервые случилось. Это факт из истории, он не пропадает, если проект потом откатился. */
 export const milestones = {
-  mvp: { label: "Создан MVP", at: (project, date) => firstWhen(project, date, ({ stage }) => stage && stageOrder.indexOf(stage) >= stageOrder.indexOf("mvp")) },
-  pilot: { label: "Первый пилот", at: (project, date) => firstWhen(project, date, ({ stage, pilots }) => stage === "pilot" || pilots > 0) },
-  sale: { label: "Первая продажа", at: (project, date) => firstWhen(project, date, ({ monthlyRevenue, payingCustomers }) => monthlyRevenue > 0 || payingCustomers > 0) },
-  grant: { label: "Получен грант", at: (project, date) => firstWhen(project, date, ({ grants }) => grants > 0) },
-  investment: { label: "Получены инвестиции", at: (project, date) => firstWhen(project, date, ({ investments }) => investments > 0) }
+  mvp: { label: "Создан MVP", not: ({ stage }) => stage !== null, at: (project, date) => firstWhen(project, date, ({ stage }) => stage && stageOrder.indexOf(stage) >= stageOrder.indexOf("mvp")) },
+  pilot: { label: "Первый пилот", not: ({ stage, pilots }) => pilots === 0 || (stage !== null && pilots === null), at: (project, date) => firstWhen(project, date, ({ stage, pilots }) => stage === "pilot" || pilots > 0) },
+  sale: { label: "Первая продажа", not: ({ monthlyRevenue, payingCustomers }) => monthlyRevenue === 0 || payingCustomers === 0, at: (project, date) => firstWhen(project, date, ({ monthlyRevenue, payingCustomers }) => monthlyRevenue > 0 || payingCustomers > 0) },
+  grant: { label: "Получен грант", not: ({ grants }) => grants === 0, at: (project, date) => firstWhen(project, date, ({ grants }) => grants > 0) },
+  investment: { label: "Получены инвестиции", not: ({ investments }) => investments === 0, at: (project, date) => firstWhen(project, date, ({ investments }) => investments > 0) }
 };
+
+/**
+ * Событие случилось в этот срок. Нужно более раннее обновление, где его ещё не было:
+ * если первая же запись сообщает о продажах, мы не знаем, когда они начались.
+ */
+export function happened(project, key, from, to) {
+  const at = milestones[key].at(project, to);
+  return at && at >= from && project.updates.some(update => dayOf(update.updatedAt) <= at && milestones[key].not(update) && !(milestones[key].at({ updates: [update] }, at))) ? at : null;
+}
 
 /** Выручка по месяцам: берём последнее значение месяца. Месяцы без данных не заполняем. */
 export function revenueByMonth(project, date) {
@@ -168,27 +208,52 @@ export const activitySeries = (projects, period) => period.months.map(month => {
 
 /* Что требует внимания */
 
-/** Поводы собираются из ленты, обращений и задач. Чем меньше rank, тем важнее. */
-export function attention(projects, base, today) {
+export const eventKinds = {
+  request: { title: "Просят помощи", priority: 0, action: "Назначьте ответственного и ответьте команде", main: "answer" },
+  expert: { title: "Ищут эксперта", priority: 0, action: "Подберите эксперта по компетенции", main: "answer" },
+  task: { title: "Просроченные задачи", priority: 0, action: "Выполните задачу или перенесите срок", main: "task" },
+  meeting: { title: "Контрольные встречи", priority: 0, action: "Подготовьтесь к встрече или перенесите её", main: "meeting" },
+  match: { title: "Есть запрос компании", priority: 1, action: "Проверьте условия и включите проект в подборку", main: "partner" },
+  stopped: { title: "Остановились", priority: 1, action: "Узнайте причину и нужна ли помощь", main: "message" },
+  revoked: { title: "Отозвали согласие", priority: 1, action: "Не используйте прежние сведения, при необходимости спросите команду", main: "open" },
+  sale: { title: "Первая продажа", priority: 1, action: "Предложите программу для роста", main: "program" },
+  pilot: { title: "Первый пилот", priority: 1, action: "Узнайте условия пилота и предложите эксперта", main: "pickExpert" },
+  stale: { title: "Нет обновлений 90 дней", priority: 1, action: "Попросите обновить сведения", main: "message" },
+  update: { title: "Обновили сведения", priority: 2, action: "Посмотрите, что изменилось", main: "open" }
+};
+export const priorities = ["Срочно", "Важно", "К сведению"];
+
+/**
+ * Поводы собираются из ленты, обращений, задач и запросов компаний. id это основание события: новое основание даёт новый id.
+ * Обработанные (base.queue с doneAt) пропускаем, isDone вернёт только их.
+ */
+export function attention(projects, base, today, isDone = false) {
   const items = [];
-  const push = (project, kind, rank, at, text) => items.push({ projectId: project.id, name: project.name, kind, rank, at, text });
-  const recent = at => at && at <= today && daysBetween(at, today) <= 30;
+  const marks = new Map((base.queue ?? []).map(mark => [mark.id, mark]));
+  const push = (project, kind, ground, at, text, extra = {}) => {
+    const id = [kind, project.id, ground].join(":");
+    const mark = marks.get(id);
+    if (Boolean(mark?.doneAt) !== isDone) return;
+    items.push({ id, projectId: project.id, name: project.name, kind, priority: kind === "meeting" && at > today ? 1 : eventKinds[kind].priority, at, text, action: eventKinds[kind].action, doneAt: mark?.doneAt ?? null, ownerId: mark?.assigneeId || extra.ownerId || base.care[project.id]?.trackerId || null, ...extra.refs });
+  };
+  const month = addDays(today, -30);
   for (const project of projects) {
     const state = stateAt(project, today);
-    for (const request of base.requests.filter(item => item.projectId === project.id && item.status === "new")) push(project, "request", 0, dayOf(request.createdAt), "Просит помощи: " + request.categoryLabel.toLowerCase());
-    for (const task of base.tasks.filter(item => item.projectId === project.id && !item.done && item.due && item.due < today)) push(project, "task", 1, task.due, "Просрочена задача: " + task.title);
-    if (project.isRevoked) { if (recent(project.revokedAt)) push(project, "revoked", 2, project.revokedAt, "Основатель отозвал согласие на передачу данных"); continue; }
-    if (project.origin === "founder" || project.updates.some(({ isLive }) => isLive)) {
-      const live = project.updates.findLast(({ isLive }) => isLive);
-      if (live && daysBetween(live.updatedAt, today) <= 7) push(project, "update", 1, live.updatedAt, "Основатель обновил данные" + changesText(project, live));
-    }
+    const care = base.care[project.id] ?? {};
+    for (const request of base.requests.filter(item => item.projectId === project.id && item.status === "new")) push(project, request.category === "expert" ? "expert" : "request", request.id, dayOf(request.createdAt), request.category === "expert" ? "Просит подобрать эксперта" : "Просит помощи: " + request.categoryLabel.toLowerCase(), { ownerId: request.assigneeId, refs: { requestId: request.id } });
+    for (const task of base.tasks.filter(item => item.projectId === project.id && !item.done && item.due && item.due < today)) push(project, "task", task.id + ":" + task.due, task.due, "Просрочена задача: " + task.title, { refs: { taskId: task.id } });
+    if (care.nextContact && state?.status !== "closed" && daysBetween(today, care.nextContact) <= 3) push(project, "meeting", care.nextContact, care.nextContact, care.nextContact < today ? "Встреча была назначена, а итога нет" : care.nextContact === today ? "Встреча сегодня" : "Скоро встреча");
+    if (project.isRevoked) { if (project.revokedAt >= month) push(project, "revoked", project.revokedAt, project.revokedAt, "Основатель отозвал согласие на передачу данных"); continue; }
+    const live = project.updates.findLast(({ isLive }) => isLive);
+    if (live && daysBetween(live.updatedAt, today) <= 7) push(project, "update", live.updatedAt, dayOf(live.updatedAt), "Основатель обновил данные" + changesText(project, live));
     const previous = project.updates.at(-2);
-    if (state && previous && state.status !== previous.status && ["paused", "closed"].includes(state.status) && recent(dayOf(state.updatedAt))) push(project, "stopped", 2, dayOf(state.updatedAt), state.status === "paused" ? "Команда приостановила работу" : "Команда сообщила о закрытии");
-    if (recent(milestones.sale.at(project, today)) && project.updates.length > 1) push(project, "sale", 3, milestones.sale.at(project, today), "Первая продажа");
-    if (recent(milestones.pilot.at(project, today)) && project.updates.length > 1) push(project, "pilot", 4, milestones.pilot.at(project, today), "Начался первый пилот");
-    if (isStale(project, today, 60)) push(project, "stale", 5, state ? dayOf(state.updatedAt) : dayOf(project.createdAt), state ? "Нет обновлений " + daysBetween(state.updatedAt, today) + " дн." : "Ещё не присылал данных");
+    if (state && previous && state.status !== previous.status && ["paused", "closed"].includes(state.status) && dayOf(state.updatedAt) >= month) push(project, "stopped", state.updatedAt, dayOf(state.updatedAt), state.status === "paused" ? "Команда приостановила работу" : "Команда сообщила о закрытии");
+    for (const kind of ["sale", "pilot"]) { const at = happened(project, kind, month, today); if (at) push(project, kind, at, at, kind === "sale" ? "Появились первые продажи" : "Начался первый пилот"); }
+    if (isStale(project, today, 90)) push(project, "stale", state?.updatedAt ?? "нет", state ? dayOf(state.updatedAt) : dayOf(project.createdAt), state ? "Нет обновлений " + dayWord(daysBetween(state.updatedAt, today)) : "Ещё не присылал данных");
   }
-  return items.sort((a, b) => a.rank - b.rank || (a.kind === "stale" ? a.at.localeCompare(b.at) : b.at.localeCompare(a.at)));
+  // Запрос компании: показываем только тех, кто подошёл по отрасли, стадии и словам запроса и сам разрешил показ.
+  for (const request of (base.partners ?? []).filter(({ status }) => ["new", "select"].includes(status))) for (const { project } of matchPartner(request, projects, today).rows.filter(({ met, found }) => found && met.length >= 4).slice(0, 3)) if (!request.picked.includes(project.id)) push(project, "match", request.id, dayOf(request.createdAt), "Подходит под запрос: " + request.company, { ownerId: request.ownerId, refs: { partnerId: request.id } });
+  return items.sort((a, b) => a.priority - b.priority || Object.keys(eventKinds).indexOf(a.kind) - Object.keys(eventKinds).indexOf(b.kind) || (["stale", "request", "expert", "task", "meeting"].includes(a.kind) ? a.at.localeCompare(b.at) : b.at.localeCompare(a.at)) || a.name.localeCompare(b.name, "ru"));
 }
 export function changesText(project, update) {
   const before = project.updates[project.updates.indexOf(update) - 1];
@@ -269,8 +334,8 @@ export function projectHistory(project, cohort, care, today) {
     if (project.part.finished) add(cohort.finishedAt, "Программа завершена", cohort.title, "program");
   }
   for (const { label, at } of Object.values(milestones)) add(at(project, today), label);
-  project.updates.forEach((update, index) => add(update.updatedAt, index ? "Обновление показателей" : "Первые данные от основателя", changesText(project, update).replace(/^: /u, "") || (index ? "Без изменений" : "")));
-  if (project.isRevoked) add(project.revokedAt, "Согласие на передачу данных отозвано");
+  project.updates.forEach((update, index) => add(update.updatedAt, index ? "Обновление показателей" : project.revocations?.length ? "Согласие дано заново" : "Первые данные от основателя", changesText(project, update).replace(/^: /u, "") || (index ? "Без изменений" : "")));
+  for (const at of project.revocations ?? []) add(at, "Согласие на передачу данных отозвано");
   for (const mark of care?.stageMarks ?? []) add(mark.at, "Сотрудник отметил стадию «" + (stages[mark.stage] ?? mark.stage) + "»", mark.reason, "staff");
   return events.map((event, index) => ({ ...event, index })).sort((a, b) => b.at.localeCompare(a.at) || b.index - a.index);
 }
@@ -285,7 +350,8 @@ const stop = new Set(["нужно", "нужен", "решение", "систе�
 /** Прозрачные правила без баллов: что выполнено, что нет, что спросить. Без согласия на показ партнёрам проект не попадает в список. */
 export function matchPartner(request, projects, today) {
   const wanted = words(request.technology + " " + request.task);
-  const rows = projects.flatMap(project => {
+  const rows = projects.flatMap(own => {
+    const project = viewFor("partners", own) ?? own;
     const state = stateAt(project, today);
     if (!state || state.status !== "active") return [];
     // Отрасль сравниваем отдельно, иначе её название совпадало бы само с собой.
@@ -301,23 +367,31 @@ export function matchPartner(request, projects, today) {
     if (state.stage) (isStage ? met : ask).push(isStage ? "Стадия: " + stages[state.stage] : "Стадия " + stages[state.stage] + ", а в запросе " + request.stages.map(key => stages[key]).join(", "));
     else ask.push("Стадия не указана");
     const pilot = milestones.pilot.at(project, today);
-    (pilot ? met : ask).push(pilot ? "Опыт пилотов: первый с " + pilot.slice(5, 7) + "." + pilot.slice(0, 4) : "Пилотов ещё не было");
+    (pilot ? met : ask).push(pilot ? "Опыт пилотов: первый с " + pilot.slice(5, 7) + "." + pilot.slice(0, 4) : lastKnown(project, "pilots", today) ? "Пилотов ещё не было" : "Про пилоты данных нет");
     const wants = state.needs.some(need => [needLabels.clients, needLabels.contacts].includes(need));
     (wants ? met : ask).push(wants ? "Команда ищет клиентов или партнёров" : "Готовность к пилоту: команда о ней не писала");
     if (request.pilot) ask.push("Требования к пилоту: " + request.pilot);
     if (isStale(project, today, 60)) ask.push("Данные старше 60 дней, сначала подтвердите их");
-    return [{ project, state, met, ask, found: found.length, hasConsent: state.consent.partners }];
+    return [{ project: own, state, met, ask, found: found.length, hasConsent: state.consent.partners }];
   }).sort((a, b) => b.met.length - a.met.length || b.found - a.found || a.project.name.localeCompare(b.project.name));
   return { rows: rows.filter(({ hasConsent }) => hasConsent), hidden: rows.filter(({ hasConsent }) => !hasConsent).length };
 }
 
 /** Что можно отдать наружу. Контактов здесь нет никогда, выручка только с отдельного разрешения. */
-export function partnerCard(project, today) {
-  const state = stateAt(project, today);
-  if (!state?.consent.partners) return null;
+export function partnerCard(own, today) {
+  const project = viewFor("partners", own);
+  const state = project && stateAt(project, today);
+  if (!state) return null;
   const pilot = milestones.pilot.at(project, today);
-  return { name: project.name, description: state.description, industry: state.industry.join(", "), stage: stages[state.stage] ?? "Не указана", pilots: pilot ? "Был пилот" : "Пилотов не было",
-    solution: state.sections.includes("details") ? state.details.solution : "", revenue: state.consent.partnerMoney ? lastKnown(project, "monthlyRevenue", today)?.value ?? null : null, checkedAt: dayOf(state.updatedAt) };
+  return { name: project.name, description: state.description, industry: state.industry.join(", "), stage: stages[state.stage] ?? "Не указана", pilots: pilot ? "Был пилот" : lastKnown(project, "pilots", today) ? "Пилотов не было" : "Нет данных",
+    solution: state.sections.includes("details") ? state.details.solution : "", revenue: lastKnown(project, "monthlyRevenue", today)?.value ?? null, checkedAt: dayOf(state.updatedAt) };
+}
+
+/** Что можно показать эксперту: то же, что Офису, но без денег и контактов. null: команда не разрешала. */
+export function expertCard(own, today) {
+  const state = stateAt(viewFor("experts", own) ?? { updates: [] }, today);
+  return state && { name: own.name, description: state.description, industry: state.industry.join(", "), stage: stages[state.stage] ?? "Не указана", problem: state.details.problem, solution: state.details.solution, needs: state.needs.join(", "),
+    facts: metrics.filter(({ key }) => shareGroups.growth.keys.includes(key) && state[key] !== null).map(metric => metric.label + ": " + sayMetric(metric, state[metric.key])), checkedAt: dayOf(state.updatedAt) };
 }
 
 /* Обращения и эксперты */

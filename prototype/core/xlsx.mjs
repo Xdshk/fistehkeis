@@ -1,6 +1,6 @@
 // Настоящий .xlsx: листы, форматы чисел и графики Excel. Текст пишется строкой, поэтому «=формула» из поля проекта не выполнится.
-import { zip, XML_HEAD, escapeXml, relations } from "./zip.mjs?v=20261225p";
-import { chartXml } from "./chart.mjs?v=20261225p";
+import { zip, XML_HEAD, escapeXml, relations } from "./zip.mjs?v=20261226b";
+import { chartXml } from "./chart.mjs?v=20261226b";
 
 const MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";

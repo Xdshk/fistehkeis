@@ -1,5 +1,6 @@
 // Общие детали кабинета: узлы, формы, окна, графики. Без данных и расчётов.
-import { monthName } from "../core/office-model.mjs?v=20261225p";
+import { monthName } from "../core/office-model.mjs?v=20261226b";
+import { dayOf, todayMoscow } from "../core/dates.mjs?v=20261226b";
 
 export function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -11,12 +12,14 @@ export function el(tag, props = {}, ...children) {
   node.append(...children.flat(Infinity).filter(child => child !== null && child !== undefined && child !== false));
   return node;
 }
+/** Заменяет содержимое узла. Пустые места пропускает: сам replaceChildren напечатал бы слово null. */
+export const fill = (node, ...children) => node.replaceChildren(...children.flat(Infinity).filter(child => child !== null && child !== undefined && child !== false));
 export const button = (text, className, onClick, props = {}) => { const node = el("button", { type: "button", className, ...props }, text); node.addEventListener("click", onClick); return node; };
 export const link = (text, href, className = "inline-link") => el("a", { href, className }, text);
 export const plural = (count, one, few, many) => count.toLocaleString("ru-RU") + " " + ({ one, few }[new Intl.PluralRules("ru").select(count)] ?? many);
 export const projectsWord = count => plural(count, "проект", "проекта", "проектов");
-export const dateText = (iso, isShort = false) => iso ? new Date(String(iso).slice(0, 10) + "T12:00:00Z").toLocaleDateString("ru-RU", { day: "numeric", month: isShort ? "short" : "long", year: "numeric", timeZone: "UTC" }).replace(/\s*г\.$/u, "") : "Не указана";
-export const today = () => { const now = new Date(); return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-"); };
+export const dateText = (iso, isShort = false) => dayOf(iso) ? new Date(dayOf(iso) + "T12:00:00Z").toLocaleDateString("ru-RU", { day: "numeric", month: isShort ? "short" : "long", year: "numeric", timeZone: "UTC" }).replace(/\s*г\.$/u, "") : "Не указана";
+export const today = () => todayMoscow();
 export const short = value => value >= 1e6 ? (value / 1e6).toLocaleString("ru-RU", { maximumFractionDigits: 1 }) + " млн" : value >= 1e4 ? Math.round(value / 1e3).toLocaleString("ru-RU") + " тыс." : value.toLocaleString("ru-RU");
 
 export function download(name, content, type) {
@@ -141,7 +144,7 @@ export const empty = (text, ...actions) => el("div", { className: "nothing" }, e
 /** Печать одной страницы: всё остальное скрыто стилями. */
 export function printPage(title, ...body) {
   const page = document.getElementById("print");
-  page.replaceChildren(...body.flat(Infinity).filter(Boolean));
+  fill(page, body);
   const before = document.title;
   document.title = title;
   window.print();

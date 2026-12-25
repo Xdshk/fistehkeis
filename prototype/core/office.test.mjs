@@ -18,8 +18,8 @@ const one = (updates, extra = {}) => buildProjects([{ id: "p", origin: "staff", 
 
 test("Демобаза: 45 стартапов в основном потоке, записи не противоречат друг другу", () => {
   assert.deepEqual(demoSeed.cohorts.map(({ id }) => demoSeed.projects.filter(({ cohortId }) => cohortId === id).length), [45, 20, 20]);
-  assert.equal(new Set(demoSeed.projects.map(({ id }) => id)).size, 85);
-  assert.equal(new Set(demoSeed.projects.map(({ name }) => name)).size, 85);
+  assert.equal(new Set(demoSeed.projects.map(({ id }) => id)).size, 91);
+  assert.equal(new Set(demoSeed.projects.map(({ name }) => name)).size, 91);
   for (const type of Object.keys(demoSeed)) for (const { id } of demoSeed[type]) assert.ok(isDemoId(id), type + " " + id);
   const ids = new Set(demoSeed.projects.map(({ id }) => id));
   for (const item of ["tasks", "notes", "touches", "requests"].flatMap(type => demoSeed[type])) assert.ok(ids.has(item.projectId));
@@ -40,7 +40,7 @@ test("Демобаза: 45 стартапов в основном потоке, 
 test("Показатели обзора совпадают с пересчётом вручную", () => {
   const value = Object.fromEntries(dashboard(demo.projects, year, demo).map(item => [item.key, item]));
   const last = demoSeed.projects.map(({ updates }) => [...updates].sort((a, b) => a.updatedAt < b.updatedAt ? 1 : -1)[0]);
-  assert.equal(value.all.value, 85);
+  assert.equal(value.all.value, 91);
   assert.equal(value.active.value, last.filter(({ status }) => status === "active").length);
   assert.equal(value.mvp.value, last.filter(({ stage }) => stage === "mvp").length);
   assert.equal(value.sale.value, demoSeed.projects.filter(({ updates }) => updates.some(item => item.payingCustomers > 0 || item.monthlyRevenue > 0)).length);
@@ -49,8 +49,8 @@ test("Показатели обзора совпадают с пересчёто
   assert.deepEqual([value.revenue.value, value.revenue.known], [revenue, known]);
   assert.equal(value.investments.value, demoSeed.projects.reduce((sum, { updates }) => sum + (updates.map(item => item.investments).filter(item => item !== null).at(-1) ?? 0), 0));
   assert.equal(value.stale.value, last.filter(({ status, updatedAt }) => status !== "closed" && updatedAt.slice(0, 10) < "2026-11-25").length);
-  assert.equal(stageSplit(demo.projects, TODAY).reduce((sum, { ids }) => sum + ids.length, 0), 85);
-  for (const item of Object.values(value)) assert.ok(new Set(item.ids).size === item.ids.length && item.ids.length <= 85);
+  assert.equal(stageSplit(demo.projects, TODAY).reduce((sum, { ids }) => sum + ids.length, 0), 91);
+  for (const item of Object.values(value)) assert.ok(new Set(item.ids).size === item.ids.length && item.ids.length <= 91);
 });
 
 test("Нет данных это не ноль", () => {
@@ -87,7 +87,7 @@ test("Периоды, месяцы и фильтры действуют вмес
   assert.equal(periodOf("мусор", TODAY).months.length, 12);
   assert.equal(monthName("2026-05"), "май");
   const pick = filters => demo.projects.filter(project => matches(project, filters, demo, TODAY));
-  assert.equal(pick({}).length, 85);
+  assert.equal(pick({}).length, 91);
   assert.equal(pick({ cohort: "demo-autumn-26" }).length, 45);
   assert.equal(pick({ q: "вибрации" }).length, 1);
   const both = pick({ cohort: "demo-autumn-26", stage: "pilot" });
@@ -113,7 +113,7 @@ test("Контрольные сроки: ответ, молчание, ожид�
   const summary = checkpointSummary([one([update("p", "2026-11-01", { status: "closed" })])], [cohort], 30, TODAY);
   assert.deepEqual([summary.due.length, summary.answered.length, summary.active.length], [1, 1, 0]);
   // Доля работающих не может быть больше доли ответивших.
-  for (const days of [30, 60, 90, 180, 365]) { const item = checkpointSummary(demo.projects, demo.cohorts, days, TODAY); assert.ok(item.active.length <= item.answered.length && item.answered.length <= item.due.length); assert.equal(item.due.length + item.notYet.length, demo.projects.filter(({ part }) => part.finished).length); }
+  for (const days of [30, 60, 90, 180, 365]) { const item = checkpointSummary(demo.projects, demo.cohorts, days, TODAY); assert.ok(item.active.length <= item.answered.length && item.answered.length <= item.due.length); assert.equal(item.due.length + item.notYet.length, demo.projects.filter(({ part }) => part?.finished).length); }
 });
 
 test("Путь потока: у долей верные знаменатели, неизвестное число заявок не ноль", () => {
@@ -169,7 +169,7 @@ test("Хранилище: правки поверх исходных данны�
   assert.equal(real.importUpdates(update("demo-x", "2026-12-20")).added, 0);
   assert.equal(real.importUpdates([{ schemaVersion: 2 }, null, { ...mine, monthlyRevenue: -1 }]).problems.length, 3);
   fake.importUpdates(update("demo-sfera", "2026-12-24", { monthlyRevenue: 200000 }));
-  assert.equal(baseOf(fake).projects.length, 85);
+  assert.equal(baseOf(fake).projects.length, 91);
   assert.deepEqual(baseOf(real).projects.map(({ id }) => id), ["real-1"]);
   real.addRequest({ projectId: "real-1", projectName: "Р", category: "grant", text: "Помогите" });
   const asked = fake.addRequest({ projectId: "demo-sfera", projectName: "Сфера", category: "clients", text: "Ищем завод" });

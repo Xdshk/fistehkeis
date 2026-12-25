@@ -1,12 +1,12 @@
 // Презентация из подтверждённых фактов. Что и где стоит на слайдах, описано в pitch-templates/.
 // Файл собирается в браузере. На слайды попадает только то, что подтвердил или вписал автор.
-import { sheetIntro } from "./outputs.mjs?v=20261225p";
-import { autoBlock } from "./auto-block.mjs?v=20261225p";
-import { sameTitle } from "./application.mjs?v=20261225p";
-import { zip, escapeXml, relations, XML_HEAD } from "./zip.mjs?v=20261225p";
-import { chartXml, chartWorkbook } from "./chart.mjs?v=20261225p";
-import { buildScene } from "./scene.mjs?v=20261225p";
-import { richRuns, splitBullet, plain } from "./text-fit.mjs?v=20261225p";
+import { sheetIntro } from "./outputs.mjs?v=20261226b";
+import { autoBlock } from "./auto-block.mjs?v=20261226b";
+import { sameTitle } from "./application.mjs?v=20261226b";
+import { zip, escapeXml, relations, XML_HEAD } from "./zip.mjs?v=20261226b";
+import { chartXml, chartWorkbook } from "./chart.mjs?v=20261226b";
+import { buildScene } from "./scene.mjs?v=20261226b";
+import { richRuns, splitBullet, plain } from "./text-fit.mjs?v=20261226b";
 
 const titled = (title, text) => title + ":" + (text.includes("\n") ? "\n" : " ") + text;
 

@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#0a0a0b">
   <title>Одна заявка</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=20261225p">
-  <script type="module" src="wave.mjs?v=20261225p"></script>
-  <script type="module" src="app.mjs?v=20261225p"></script>
+  <link rel="stylesheet" href="style.css?v=20261226b">
+  <script type="module" src="wave.mjs?v=20261226b"></script>
+  <script type="module" src="app.mjs?v=20261226b"></script>
 </head>
 <body>
   <div class="roles">
@@ -48,7 +48,7 @@
   </header>
 
   <div class="demo-bar" id="demo-bar" role="status" hidden>
-    <p><b>Демопроект «Сфера»</b> Данные вымышлены и не сохраняются, ваш проект на месте.</p>
+    <p><b>Демопроект «Сфера»</b> День демо: 25 декабря 2026. Данные вымышлены, ваш проект на месте.</p>
     <button type="button" class="btn-compact" id="leave-demo">Выйти из демо</button>
   </div>
 
@@ -111,12 +111,16 @@
         <p class="board-intro">Загрузите презентацию или заполните факты вручную. Сервис подберёт программы ОСП МФТИ, гранты и питчи под вашу стадию, соберёт лист PDF и сообщения.</p>
         <p class="telegram-note" id="telegram-note" hidden>Вы открыли страницу внутри Telegram. Чтобы сохранить PDF, откройте её в Safari или Chrome.</p>
         <div class="actions">
-          <button type="button" class="primary" id="start">Загрузить файл</button>
-          <button type="button" class="secondary" id="manual">Заполнить вручную</button>
-          <button type="button" class="text-btn" id="example">Открыть демопроект</button>
+          <a class="secondary" id="example" href="../demo/index.html">Посмотреть демо</a>
+          <button type="button" class="text-btn" id="manual">Заполнить вручную</button>
         </div>
-        <p class="hint" id="start-message" role="status"></p>
       </div>
+      <ol class="entry" aria-label="С чего начать">
+        <li><button type="button" id="start"><b>Загрузить проект</b><span>PDF, PPTX или текст. Факты появятся сами, вы их проверите.</span></button></li>
+        <li><button type="button" data-step="programs"><b>Найти возможности</b><span>Гранты, акселераторы и программы ОСП со сроками.</span></button></li>
+        <li><button type="button" id="materials"><b>Подготовить материалы</b><span>Презентация, лист проекта и черновик заявки.</span></button></li>
+      </ol>
+      <p class="hint" id="start-message" role="status"></p>
       <div class="home-files">
         <div class="slots single" id="slots"></div>
         <div class="files-foot">

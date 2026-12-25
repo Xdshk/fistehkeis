@@ -1,12 +1,12 @@
 // Карточка проекта. Слова основателя и записи сотрудников показаны раздельно: заметки видит только Офис.
-import { stages, projectStatuses, metrics, sayMetric, detailLabels, catalogStage } from "../core/profile.mjs?v=20261225p";
-import { recommendOpportunities, statusOf } from "../core/opportunities.mjs?v=20261225p";
-import { stateAt, projectHistory, matchExperts, daysBetween, dayOf, requestStatuses } from "../core/office-model.mjs?v=20261225p";
-import { drawLine } from "../ui/line-chart.mjs?v=20261225p";
-import { el, button, link, empty, table, openDialog, formOf, dateText } from "./kit.mjs?v=20261225p";
-import { archive, markStage } from "./registry.mjs?v=20261225p";
-import { remind, planContact, addTask, logTouch, taskRow } from "./monitoring.mjs?v=20261225p";
-import { answerRequest } from "./requests.mjs?v=20261225p";
+import { stages, projectStatuses, metrics, sayMetric, detailLabels, catalogStage } from "../core/profile.mjs?v=20261226b";
+import { recommendOpportunities, statusOf } from "../core/opportunities.mjs?v=20261226b";
+import { stateAt, projectHistory, matchExperts, daysBetween, dayOf, requestStatuses } from "../core/office-model.mjs?v=20261226b";
+import { drawLine } from "../ui/line-chart.mjs?v=20261226b";
+import { el, button, link, empty, table, openDialog, formOf, dateText } from "./kit.mjs?v=20261226b";
+import { archive, markStage } from "./registry.mjs?v=20261226b";
+import { remind, planContact, addTask, logTouch, taskRow } from "./monitoring.mjs?v=20261226b";
+import { answerRequest } from "./requests.mjs?v=20261226b";
 
 const tabs = { "": "Обзор", metrics: "Показатели", history: "История", documents: "Документы", care: "Сопровождение" };
 let metricKey = "monthlyRevenue";
@@ -41,7 +41,7 @@ function overview({ project, state, cohort, tracker }) {
   const detail = key => state?.details[key] || (isShared("details") ? "Не заполнено" : "Основатель не передавал");
   return el("div", { className: "card-grid" },
     facts([...["problem", "solution", "audience", "business"].map(key => [detailLabels[key], detail(key)]), ["Команда", state?.details.team || (state?.teamSize ? sayMetric({ unit: "" }, state.teamSize) + " чел." : "")], ["Нужно сейчас", state?.needs.join(", ")]]),
-    el("aside", { className: "card-side" }, facts([["Основатель", project.founder], ["Отрасль", state?.industry.join(", ")], ["Университет", project.university], ["Поток", cohort?.title ?? "Без потока"], ["Трекер", tracker?.name ?? "Не назначен"], ["Контакты", state?.contacts || "Нет разрешения на передачу"],
+    el("aside", { className: "card-side" }, facts([["Основатель", project.founder], ["Отрасль", state?.industry.join(", ")], ["Университет", project.notStudent ? "Не студенты" : project.university], ["Поток", cohort?.title ?? "Без потока"], ["Трекер", tracker?.name ?? "Не назначен"], ["Контакты", state?.contacts || "Нет разрешения на передачу"],
       ["Согласия", state ? ["Офис", state.consent.experts ? "эксперты" : "", state.consent.partners ? "партнёры" + (state.consent.partnerMoney ? " с выручкой" : " без выручки") : ""].filter(Boolean).join(", ") : ""]])));
 }
 

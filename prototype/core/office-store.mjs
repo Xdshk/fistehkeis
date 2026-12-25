@@ -1,12 +1,13 @@
 // Хранилище обоих кабинетов. Экраны знают только эти функции: чтобы перейти на сервер, меняется adapter, а не интерфейс.
 // Сейчас данные лежат в браузере: это синхронизация вкладок одного устройства, а не многопользовательская система.
-import { UPDATES_KEY, appendUpdate, readUpdate } from "./profile.mjs?v=20261225p";
-import { requestCategories } from "./office-model.mjs?v=20261225p";
-import { demoSeed } from "./office-demo.mjs?v=20261225p";
+import { UPDATES_KEY, appendUpdate, readUpdate } from "./profile.mjs?v=20261226b";
+import { requestCategories } from "./office-model.mjs?v=20261226b";
+import { DEMO_DAY, dayOf, stampNow } from "./dates.mjs?v=20261226b";
+import { demoSeed } from "./office-demo.mjs?v=20261226b";
 
 export const REQUESTS_KEY = "osp:requests:v1";
 const VERSION = 1;
-const stateKey = base => "osp:office:" + base + ":v1";
+export const stateKey = base => "osp:office:" + base + ":v1";
 export const bases = { demo: "Демо", work: "Рабочая" };
 const emptySeed = Object.fromEntries(Object.keys(demoSeed).map(type => [type, []]));
 /** Вымышленные записи узнаются по идентификатору и никогда не попадают в рабочую базу, и наоборот. */
@@ -21,6 +22,9 @@ export const browserAdapter = {
 
 const parse = text => { try { return JSON.parse(text); } catch { return null; } };
 const listOf = text => { const data = parse(text); return Array.isArray(data) ? data : []; };
+
+// Записи демо, сделанные до появления демо-дня, встают в этот же день перед новыми.
+const inDemoDay = (at, index) => (dayOf(at) > DEMO_DAY ? new Date(Date.parse(DEMO_DAY + "T09:00:00.000Z") + index * 1000).toISOString() : at);
 
 export function createStore(base, adapter = browserAdapter) {
   const seed = base === "demo" ? demoSeed : emptySeed;
@@ -55,7 +59,7 @@ export function createStore(base, adapter = browserAdapter) {
   }
 
   /** Обновления основателей из общего журнала. Испорченная запись не мешает остальным. */
-  const updates = () => listOf(adapter.read(UPDATES_KEY)).map(item => readUpdate(item).update).filter(update => update && mine(update.projectId)).map(update => ({ ...update, name: update.name.replace(/ \(демо\)$/u, ""), isLive: true }));
+  const updates = () => listOf(adapter.read(UPDATES_KEY)).map(item => readUpdate(item).update).filter(update => update && mine(update.projectId)).map((update, index) => ({ ...update, updatedAt: base === "demo" ? inDemoDay(update.updatedAt, index) : update.updatedAt, name: update.name.replace(/ \(демо\)$/u, ""), isLive: true }));
 
   /** Импорт файла: одно обновление или массив. Повтор той же записи пропускаем, негодные перечисляем. */
   function importUpdates(data) {
@@ -82,13 +86,14 @@ export function createStore(base, adapter = browserAdapter) {
   function requests() {
     const answers = new Map(list("answers").map(answer => [answer.id, answer]));
     return [...seed.requests, ...listOf(adapter.read(REQUESTS_KEY)).filter(item => item && mine(item.projectId) && Object.hasOwn(requestCategories, item.category))]
+      .map((request, index) => ({ ...request, createdAt: base === "demo" ? inDemoDay(request.createdAt, index) : request.createdAt }))
       .map(request => ({ assigneeId: null, reply: "", programId: "", expertId: "", status: "new", ...request, ...answers.get(request.id), categoryLabel: requestCategories[request.category].label }))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
   function addRequest({ projectId, projectName, category, text }) {
     const raw = adapter.read(REQUESTS_KEY);
     if (raw && !Array.isArray(parse(raw))) throw new Error("Список обращений в браузере повреждён.");
-    const request = { id: newId(base), projectId, projectName, category, text, createdAt: new Date().toISOString() };
+    const request = { id: newId(base), projectId, projectName, category, text, createdAt: stampNow(base === "demo", requests().map(({ createdAt }) => createdAt).sort().at(-1)) };
     adapter.write(REQUESTS_KEY, JSON.stringify([...listOf(raw), request]));
     forget();
     return request;

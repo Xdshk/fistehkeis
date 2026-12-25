@@ -1,8 +1,8 @@
 // Отчёт собирается один раз, а экран, XLSX, CSV и PDF показывают одно и то же.
-import { stages, projectStatuses, sayMetric, metrics } from "./profile.mjs?v=20261225p";
-import { domainLabels } from "./opportunities.mjs?v=20261225p";
-import { stateAt, lastKnown, matches, dashboard, stageSplit, revenueSeries, transitionSeries, activitySeries, milestones, cohortFunnel, share, checkpoints, checkpointSummary, monthName, dayOf, periods } from "./office-model.mjs?v=20261225p";
-import { buildXlsx, buildCsv } from "./xlsx.mjs?v=20261225p";
+import { stages, projectStatuses, sayMetric, metrics } from "./profile.mjs?v=20261226b";
+import { domainLabels } from "./opportunities.mjs?v=20261226b";
+import { stateAt, lastKnown, matches, dashboard, stageSplit, revenueSeries, transitionSeries, activitySeries, milestones, cohortFunnel, share, checkpoints, checkpointSummary, monthName, dayOf, periods } from "./office-model.mjs?v=20261226b";
+import { buildXlsx, buildCsv } from "./xlsx.mjs?v=20261226b";
 
 export const reportKinds = {
   all: "Все стартапы", program: "Программа", cohort: "Поток", graduates: "Выпускники", pilots: "Пилоты", funding: "Привлечённое финансирование"
@@ -26,7 +26,7 @@ export function projectRow(project, base, date) {
   const request = base.requests.find(item => item.projectId === project.id && !["solved", "closed"].includes(item.status));
   return { id: project.id, name: project.name, description: state?.description ?? "", industry: state?.industry.join(", ") ?? "", founder: project.founder ?? "", program: cohort?.program ?? "", cohort: cohort?.title ?? "", stage: stages[state?.stage] ?? "",
     status: project.isRevoked ? "Согласие отозвано" : projectStatuses[state?.status] ?? "Нет данных", ...Object.fromEntries(["monthlyRevenue", "payingCustomers", "pilots", "investments", "grants"].map(key => [key, lastKnown(project, key, date)?.value ?? null])),
-    request: request?.text ?? state?.needs.join(", ") ?? "", tracker: base.experts.find(({ id }) => id === base.care[project.id]?.trackerId)?.name ?? "", updatedAt: state ? dayOf(state.updatedAt) : "" };
+    request: project.isRevoked ? "" : request?.text ?? state?.needs.join(", ") ?? "", tracker: base.experts.find(({ id }) => id === base.care[project.id]?.trackerId)?.name ?? "", updatedAt: state ? dayOf(state.updatedAt) : "" };
 }
 
 const chart = (type, heading, unit, labels, series) => ({ type, title: heading, heading, unit, labels, series, accent: -1, axisX: "", axisY: "", calc: null });

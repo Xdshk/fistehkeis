@@ -62,7 +62,7 @@ test("Подсказка страницы выбирает место, свеж�
 
 test("Версия в адресах файлов одна, иначе браузер смешает старый и новый код", () => {
   const root = new URL("../", import.meta.url);
-  const text = ["ui/", "core/", "office/", "core/pitch-templates/"].flatMap(dir => readdirSync(new URL(dir, root)).filter(name => /\.(mjs|html)$/u.test(name) && !name.endsWith(".test.mjs")).map(name => readFileSync(new URL(dir + name, root), "utf8"))).join("\n");
+  const text = ["ui/", "core/", "office/", "core/pitch-templates/", "demo/", "research/"].flatMap(dir => readdirSync(new URL(dir, root)).filter(name => /\.(mjs|html)$/u.test(name) && !name.endsWith(".test.mjs")).map(name => readFileSync(new URL(dir + name, root), "utf8"))).join("\n");
   // Импорт без версии взял бы второй экземпляр модуля или старый файл из кеша.
   assert.deepEqual([...text.matchAll(/from "(\.[^"]+\.mjs)"/gu)].map(match => match[1]), []);
   const versions = [...text.matchAll(/(?:\?v=|VERSION = ")([\w-]+)/gu)].map(match => match[1]);

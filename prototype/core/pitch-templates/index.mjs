@@ -20,7 +20,7 @@
      noChart   график на этом слайде не предлагать: здесь люди или этапы, а не числа
    }
    key общий для всех шаблонов: поле с тем же ключом при смене шаблона сохраняет текст. */
-import { fiztechIdea } from "./fiztech-idea.mjs?v=20261225p";
-import { hypotheses } from "./hypotheses.mjs?v=20261225p";
+import { fiztechIdea } from "./fiztech-idea.mjs?v=20261226b";
+import { hypotheses } from "./hypotheses.mjs?v=20261226b";
 
 export const pitchTemplates = [fiztechIdea, hypotheses];

@@ -1,7 +1,9 @@
 // Обзор: что происходит с проектами и что требует внимания. Каждое число открывает список проектов.
-import { sayMetric } from "../core/profile.mjs?v=20261225p";
-import { dashboard, stageSplit, industrySplit, reachedFunnel, revenueSeries, transitionSeries, activitySeries, attention, monthName, share, cohortFunnel } from "../core/office-model.mjs?v=20261225p";
-import { el, button, link, panel, bars, columns, table, empty, projectsWord, plural, dateText, short } from "./kit.mjs?v=20261225p";
+import { sayMetric } from "../core/profile.mjs?v=20261226b";
+import { dashboard, stageSplit, industrySplit, reachedFunnel, revenueSeries, transitionSeries, activitySeries, monthName, share, cohortFunnel } from "../core/office-model.mjs?v=20261226b";
+import { renderDigest } from "./digest.mjs?v=20261226b";
+import { renderToday } from "./queue.mjs?v=20261226b";
+import { el, button, link, panel, bars, columns, table, empty, projectsWord, plural, dateText, short } from "./kit.mjs?v=20261226b";
 
 const all = ["program", "cohort", "stage", "year", "industry", "university", "tracker"];
 
@@ -10,7 +12,7 @@ export function renderOverview(app) {
   const period = app.period();
   const filters = app.filters();
   const projects = app.pick(filters, period.to);
-  const head = [el("div", { className: "view-head" }, el("div", {}, el("h1", {}, "Обзор"), el("p", { className: "section-sub" }, projectsWord(projects.length) + " на " + dateText(period.to) + (app.isDemo ? ", демоданные" : "")))), app.filterBar(all, true)];
+  const head = [el("div", { className: "view-head" }, el("div", {}, el("h1", {}, "Обзор"), el("p", { className: "section-sub" }, projectsWord(projects.length) + " на " + dateText(period.to) + (app.isDemo ? ", демоданные" : ""))), findProject(app)), app.filterBar(all, true)];
   if (!base.projects.length) return [head[0], empty("В рабочей базе пока нет проектов. Они появятся, когда основатель в этом браузере подтвердит передачу данных, или когда вы добавите проект либо импортируете обновления в реестре.", link("Открыть реестр", app.href("registry"), "btn-compact"))];
   if (!projects.length) return [...head, empty("С такими фильтрами проектов нет.")];
 
@@ -27,7 +29,6 @@ export function renderOverview(app) {
     return node;
   };
 
-  const events = attention(projects, base, today());
   const money = revenueSeries(projects, period);
   const moves = transitionSeries(projects, period);
   const active = activitySeries(projects, period);
@@ -36,7 +37,8 @@ export function renderOverview(app) {
   const cohorts = base.cohorts.filter(({ id }) => projects.some(({ cohortId }) => cohortId === id));
 
   return [...head,
-    el("div", { className: "overview-top" }, el("div", { className: "kpis" }, list.map(kpi)), renderAttention(app, events)),
+    el("div", { className: "overview-top" }, renderDigest(app, app.pick(filters, today())), renderToday(app, app.pick(filters, today()))),
+    el("h2", { className: "project-h2" }, "Портфель"), el("div", { className: "kpis" }, list.map(kpi)),
     el("div", { className: "panels" },
       el("div", { className: "wide" }, panel("Выручка по месяцам", "Сумма по проектам, которые сообщили цифру за месяц. Пропуски не заполняем.",
         columns(money.map(point => ({ ...point, values: [point.value], onClick: () => app.showProjects("Выручка, " + month(point.month), point.ids) })), { say: ({ month: key, value, known }) => month(key) + ": " + (value === null ? "нет данных" : sayMetric({ unit: "₽" }, value) + ", данные от " + known + " " + (known % 10 === 1 && known % 100 !== 11 ? "проекта" : "проектов")) }))),
@@ -63,17 +65,11 @@ export function compareCohorts(app, cohorts, projects, keys, hasLater = false) {
   ], "compare-cohorts");
 }
 
-const kinds = { request: "Новые запросы", update: "Обновили данные", task: "Просроченные задачи", stopped: "Остановились", revoked: "Отозвали согласие", sale: "Первая продажа", pilot: "Первый пилот", stale: "Нет обновлений 60 дней" };
-let openKind = "";
-function renderAttention(app, events) {
-  const groups = Object.entries(kinds).map(([key, title]) => [key, title, events.filter(({ kind }) => kind === key)]).filter(([, , list]) => list.length);
-  if (!groups.some(([key]) => key === openKind)) openKind = groups[0]?.[0] ?? "";
-  return el("section", { className: "attention", "aria-labelledby": "attention-title" }, el("h2", { id: "attention-title" }, "Требует внимания"),
-    groups.length ? groups.map(([key, title, list]) => el("div", { className: "attention-group" },
-      button("", "attention-head", () => { openKind = openKind === key ? "-" : key; app.render(); }, { id: "attention-" + key, "aria-expanded": String(openKind === key) }),
-      openKind === key ? el("ul", {}, list.slice(0, 6).map(item => el("li", {}, link(item.name, app.href("project/" + encodeURIComponent(item.projectId))), el("p", { className: "small" }, item.text)))) : null,
-      openKind === key && list.length > 6 ? button("Показать все: " + list.length, "text-btn", () => app.showProjects(title, [...new Set(list.map(({ projectId }) => projectId))])) : null))
-      .map((node, index) => { node.firstChild.append(el("span", {}, groups[index][1]), el("b", {}, String(groups[index][2].length))); return node; })
-      : el("p", { className: "small" }, "Сейчас ничего срочного: нет новых запросов, просроченных задач и молчащих команд."));
+// Самое частое дело: открыть карточку команды, не уходя в реестр.
+function findProject(app) {
+  const input = el("input", { type: "search", id: "find-project", placeholder: "Найти проект", "aria-label": "Найти проект по названию или описанию", autocomplete: "off" });
+  const form = el("form", { className: "find", role: "search" }, input, el("button", { type: "submit", className: "btn-compact" }, "Найти"));
+  form.addEventListener("submit", event => { event.preventDefault(); if (input.value.trim()) app.go("registry", { q: input.value.trim() }); else input.focus(); });
+  return form;
 }
 export { plural };

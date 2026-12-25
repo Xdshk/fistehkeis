@@ -1,5 +1,6 @@
 // «Мои заявки»: выбранные программы, статусы и сроки. Список живёт только в этом браузере.
-import { statuses, isDone, nearestDate, datesOf, daysLeft, byNearest, setStatus, readTracker, buildCalendar } from "../core/tracker.mjs?v=20261225p";
+import { todayMoscow } from "../core/dates.mjs?v=20261226b";
+import { statuses, isDone, nearestDate, datesOf, daysLeft, byNearest, setStatus, readTracker, buildCalendar } from "../core/tracker.mjs?v=20261226b";
 
 const TRACKER_KEY = "odna-zayavka:tracker";
 
@@ -32,7 +33,7 @@ export function mountTracker(root, { el, isDemo, items, actionOf, onChange }) {
       ...Object.entries(statuses).map(([key, title]) => el("option", { value: key }, title)));
     node.value = now;
     node.addEventListener("change", () => {
-      save(setStatus(fresh(), item, node.value, new Date().toISOString().slice(0, 10)));
+      save(setStatus(fresh(), item, node.value, todayMoscow()));
       onChange();
       (document.getElementById(focusId) ?? root.querySelector("h2"))?.focus({ preventScroll: true });
     });
@@ -47,7 +48,7 @@ export function mountTracker(root, { el, isDemo, items, actionOf, onChange }) {
   function when(item, status) {
     const near = nearestDate(item);
     if (item.isClosed) return "Приём закрыт, отметил Офис";
-    if (item.openFrom && item.openFrom > new Date().toISOString().slice(0, 10)) return "Приём откроется " + new Date(item.openFrom + "T12:00:00Z").toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
+    if (item.openFrom && item.openFrom > todayMoscow()) return "Приём откроется " + new Date(item.openFrom + "T12:00:00Z").toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
     if (near) return near.text + (isDone(status) && near.kind === "deadline" ? "" : ". " + daysLeft(near));
     const { deadline, event } = datesOf(item);
     const past = deadline ?? event;
