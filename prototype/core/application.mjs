@@ -49,12 +49,40 @@ function indexForm(form) {
   return labels;
 }
 
+// Живые заголовки слайдов без двоеточия: «ИЩУ СЕЛЛЕРОВ ДЛЯ ПИЛОТА», «От 150 000 ₽ на следующий этап»,
+// «ЧТО Я СДЕЛАЛ С ОТБОРА 31.10», «За что платит селлер?».
+const naturalHeaders = [
+  { key: "ask", pattern: /^(?:кого\s+ищ(?:у|ем)\b|запрос\s+(?:на|к)\s+\S)/iu, includeSelf: false, capsOnly: false },
+  { key: "ask", pattern: /^ищ(?:у|ем)\s+\S/iu, includeSelf: false, capsOnly: true },
+  { key: "ask", pattern: /^(?:от\s+[\d\s]+(?:₽|р\.|руб|тыс|млн).*(?:этап|пилот|запуск|развити)|нужн[оаы]?\s+[\d\s]+(?:₽|р\.|руб|тыс|млн))/iu, includeSelf: true, capsOnly: false },
+  { key: "stage", pattern: /^(?:что\s+(?:я|мы)\s+сделал[иа]?\b|первые\s+результат|текущие\s+результат|что\s+уже\s+(?:проверен|работает|сделан))/iu, includeSelf: false, capsOnly: false },
+  { key: "audience", pattern: /^(?:за\s+что\s+платит\b|кто\s+(?:наш|ваш)?\s*клиент\b|первый\s+клиент\b)/iu, includeSelf: false, capsOnly: false }
+];
+
+function matchNaturalHeader(line, labels, byField) {
+  const raw = line.trim().replace(/^[\s•●▪◦‣–—\-*#]+/u, "");
+  if (!raw || raw.length > 68 || /^\p{Ll}/u.test(raw) || /\.\s*$/u.test(raw)) return null;
+  const title = labelText(raw);
+  if (!title) return null;
+  const isAllCaps = raw === raw.toUpperCase() && /\p{Lu}/u.test(raw);
+  for (const { key, pattern, includeSelf, capsOnly } of naturalHeaders) {
+    if (capsOnly && !isAllCaps) continue;
+    if (byField.has(key) && pattern.test(title)) {
+      return { key, title, includeSelf };
+    }
+  }
+  return null;
+}
+
 // Отдельная строка считается заголовком, только если начинается не со строчной буквы:
 // «продукт» под именем на слайде команды означает роль, а не вопрос.
-function bareHeader(line, labels) {
+function bareHeader(line, labels, page = 0) {
   const text = line.trim().replace(/^[\s•●▪◦‣–—\-*#]+/u, "");
   const title = labelKey(line);
-  return /^\p{Ll}/u.test(text) || labels.strict.has(title) ? undefined : labels.get(title);
+  if (/^\p{Ll}/u.test(text)) return undefined;
+  // На титульном слайде «ПРОЕКТ» на отдельной строке стоит прямо над названием.
+  if (labels.strict.has(title)) return page === 1 ? labels.get(title) : undefined;
+  return labels.get(title);
 }
 
 function matchInlineHeader(line, labels) {
@@ -80,11 +108,12 @@ function matchInlineHeader(line, labels) {
   return null;
 }
 
-function isKnownHeader(line, labels) {
+function isKnownHeader(line, labels, byField, page = 0) {
   const trimmed = line.trim();
   if (!trimmed) return false;
   if (matchInlineHeader(trimmed, labels)) return true;
-  return bareHeader(trimmed, labels) !== undefined;
+  if (bareHeader(trimmed, labels, page) !== undefined) return true;
+  return byField ? matchNaturalHeader(trimmed, labels, byField) !== null : false;
 }
 
 // Строка со строчной буквы продолжает предыдущую, остальные оставляем отдельными строками.
@@ -123,7 +152,7 @@ function collectPage(text, labels, byField, source) {
       const parts = [inline.value];
       let end = i;
       while (end + 1 < lines.length && parts.length < MAX_LINES && continues(lines[end + 1]) &&
-             !isKnownHeader(lines[end + 1], labels)) {
+             !isKnownHeader(lines[end + 1], labels, byField, source.page)) {
         end += 1;
         parts.push(lines[end].trim());
       }
@@ -133,36 +162,71 @@ function collectPage(text, labels, byField, source) {
     }
 
     // 2. Заголовок поля на отдельной строке («Поле», «Поле:», «1. Поле?»), значение на следующей.
-    const headerKey = inline ? inline.key : bareHeader(line, labels);
+    const strictTitleOnCover = source.page === 1 && !inline && labels.strict.has(labelKey(line));
+    const exactKey = inline ? inline.key : bareHeader(line, labels, source.page);
+    const natural = exactKey ? null : matchNaturalHeader(line, labels, byField);
+    const headerKey = exactKey ?? natural?.key;
     if (!headerKey) continue;
 
     let start = i + 1;
     // Допускаем максимум одну пустую строку между заголовком и значением (как в PDF-анкетах).
     if (start < lines.length && !lines[start].trim()) start += 1;
-    if (start >= lines.length || !lines[start].trim() || isKnownHeader(lines[start], labels)) {
+    const nextMissing = start >= lines.length || !lines[start].trim() || isKnownHeader(lines[start], labels, byField, source.page);
+    if (nextMissing) {
+      if (natural?.includeSelf) {
+        recordMatch(byField, labels, headerKey, natural.title, clean(line), source, i + 1, i + 1);
+      }
       continue;
     }
 
-    const parts = [lines[start].trim()];
+    // На титульном слайде после «ПРОЕКТ» берём только строку с названием, а не подзаголовок.
+    if (strictTitleOnCover) {
+      recordMatch(byField, labels, headerKey, labelText(line), lines[start].trim(), source, start + 1, start + 1);
+      i = start;
+      continue;
+    }
+
+    const parts = natural?.includeSelf ? [clean(line), lines[start].trim()] : [lines[start].trim()];
+    let logicalLines = natural?.includeSelf ? 2 : 1;
     let end = start;
     let truncated = false;
     const numbered = /^\s*\d+[.)]\s/u.test(line);
     // Ответ идёт до пустой строки, следующего вопроса или конца страницы.
     while (end + 1 < lines.length) {
       const next = lines[end + 1].trim();
-      if (!next || isKnownHeader(next, labels) || /[:：?]$/u.test(next)) break;
+      if (!next || isKnownHeader(next, labels, byField, source.page) || /[:：?]$/u.test(next)) break;
       if (numbered && /^\d+[.)]\s/u.test(next)) break;
-      if (parts.length === MAX_LINES) {
+      const addsLine = !continues(next);
+      if ((addsLine && logicalLines === MAX_LINES) || parts.length >= MAX_LINES * 2) {
         truncated = true;
         break;
       }
       parts.push(next);
+      if (addsLine) logicalLines += 1;
       end += 1;
     }
 
-    recordMatch(byField, labels, headerKey, labelText(line), joinLines(parts), source, start + 1, end + 1, truncated);
+    const startLine = natural?.includeSelf ? i + 1 : start + 1;
+    recordMatch(byField, labels, headerKey, natural ? natural.title : labelText(line), joinLines(parts), source, startLine, end + 1, truncated);
     i = end;
   }
+}
+
+// Для многостраничной презентации без подписи «Проект» первая короткая строка титульного слайда — кандидат в название.
+function collectCoverTitle(pages, labels, byField, source) {
+  if (!byField.has("name") || pages.length < 3) return;
+  const alreadyHasName = [...byField.get("name").values()].some(option =>
+    option.sources.some(place => place.documentIndex === source.documentIndex)
+  );
+  if (alreadyHasName) return;
+  const lines = pages[0].split(/\r\n|[\r\n]/u);
+  const index = lines.findIndex(line => line.trim());
+  if (index < 0) return;
+  const first = lines[index].trim();
+  if (first.length < 2 || first.length > 48) return;
+  if (!/^\p{Lu}/u.test(first) || /^\d/u.test(first) || /\.\s*$/u.test(first)) return;
+  if (isKnownHeader(first, labels, byField, 1)) return;
+  recordMatch(byField, labels, "name", "Название проекта", first, { ...source, page: 1 }, index + 1, index + 1);
 }
 
 // «Проблема» и «Решение» на разных слайдах дополняют друг друга, а не спорят.
@@ -208,6 +272,7 @@ export function reviewDocuments(form, documents) {
     pages.forEach((text, pageIndex) => {
       collectPage(text, labels, byField, { ...source, page: pageIndex + 1 });
     });
+    collectCoverTitle(pages, labels, byField, source);
   });
 
   return form.map(({ key, label, combine = false }) => {

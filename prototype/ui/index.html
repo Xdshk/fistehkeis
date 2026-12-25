@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#0a0a0b">
   <title>Одна заявка</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=20261225d">
-  <script type="module" src="app.mjs?v=20261225d"></script>
+  <link rel="stylesheet" href="style.css?v=20261225e">
+  <script type="module" src="app.mjs?v=20261225e"></script>
 </head>
 <body>
   <header class="top">
@@ -93,13 +93,20 @@
         </div>
 
         <div class="view" id="view-sheet">
-          <article class="paper" id="sheet"></article>
+          <div class="sheet-toolbar">
+            <fieldset class="segments sheet-theme">
+              <legend>Оформление PDF</legend>
+              <label><input type="radio" name="sheet-theme" value="dark" checked> Тёмный лист</label>
+              <label><input type="radio" name="sheet-theme" value="light"> Светлый для печати</label>
+            </fieldset>
+          </div>
+          <article class="paper" id="sheet" data-sheet-theme="dark"></article>
           <div class="actions">
             <button type="button" class="primary" id="save-sheet">Сохранить PDF</button>
             <button type="button" class="secondary" id="copy-sheet">Скопировать текст</button>
           </div>
           <p class="hint" id="sheet-message" role="status"></p>
-          <p class="note">Откроется окно печати, выберите в нём «Сохранить как PDF». В следующий раз загрузите этот файл первым: сервис прочитает его и спросит, что изменилось.</p>
+          <p class="note">Откроется окно печати — выберите «Сохранить как PDF» и включите «Фоновая графика», чтобы сохранился тёмный фон. В следующий раз загрузите этот файл первым: сервис прочитает его и спросит, что изменилось.</p>
         </div>
 
         <div class="view" id="view-message" hidden>

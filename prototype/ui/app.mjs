@@ -1,8 +1,8 @@
 // Одна версия на все файлы: GitHub Pages кэширует их по отдельности. Меняем вместе с index.html.
-import { reviewDocuments, buildDraft, joinLines } from "../core/application.mjs?v=20261225d";
-import { forms, demoDocuments as exampleDocuments } from "../core/forms.mjs?v=20261225d";
-import { buildSheet, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261225d";
-import { readDocument, FileProblem } from "./extract.mjs?v=20261225d";
+import { reviewDocuments, buildDraft, joinLines } from "../core/application.mjs?v=20261225e";
+import { forms, demoDocuments as exampleDocuments } from "../core/forms.mjs?v=20261225e";
+import { buildSheet, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261225e";
+import { readDocument, FileProblem } from "./extract.mjs?v=20261225e";
 
 const $ = id => document.getElementById(id);
 const slotTitles = ["Старая заявка или презентация", "Документ посвежее, если есть"];
@@ -91,7 +91,12 @@ function excerpt(pages) {
 
 function renderSlots(focusSlot = null) {
   $("slots").replaceChildren(...slots.map((slot, index) => {
-    const input = el("input", { type: "file", accept: ".pdf,.txt,application/pdf,text/plain", id: "file-" + index, className: "file" });
+    const input = el("input", {
+      type: "file",
+      accept: ".pdf,.pptx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain",
+      id: "file-" + index,
+      className: "file"
+    });
     input.addEventListener("change", () => input.files[0] && load(index, input.files[0]));
     const { doc } = slot;
     const pick = (text, className) => el("label", { htmlFor: input.id, className: "pick " + className }, text);
@@ -115,10 +120,10 @@ function renderSlots(focusSlot = null) {
       );
     } else {
       input.disabled = Boolean(slot.loading);
-      box.append(el("p", { className: "slot-hint" }, el("span", { className: "drag-hint" }, "Перетащите PDF или TXT сюда. "), slotHints[index]));
+      box.append(el("p", { className: "slot-hint" }, el("span", { className: "drag-hint" }, "Перетащите PDF, PPTX или TXT сюда. "), slotHints[index]));
       if (slot.problem) box.append(el("p", { className: "problem", role: "alert" }, slot.problem));
       box.append(el("div", { className: "slot-foot" },
-        el("div", { className: "slot-actions" }, input, pick(slot.loading ? "Читаю файл" : "Выбрать PDF или TXT", "btn-compact"))));
+        el("div", { className: "slot-actions" }, input, pick(slot.loading ? "Читаю файл" : "Выбрать PDF, PPTX или TXT", "btn-compact"))));
     }
 
     box.addEventListener("dragover", event => { event.preventDefault(); box.classList.add("over"); });
@@ -449,21 +454,33 @@ function today() {
 }
 
 const recipient = () => document.querySelector('input[name="recipient"]:checked').value;
+const sheetTheme = () => document.querySelector('input[name="sheet-theme"]:checked')?.value ?? "dark";
 const application = () => buildApplication(applications.find(form => form.id === $("form-select").value), currentFacts());
+
+function applySheetTheme() {
+  const theme = sheetTheme();
+  $("sheet").dataset.sheetTheme = theme;
+  document.documentElement.dataset.printTheme = theme;
+}
 
 function renderResult() {
   const facts = currentFacts();
   const { name, sections } = buildSheet(facts);
+  const checkedOn = readableDate(today());
   const isEmpty = !name && sections.length === 0;
   $("result-title").textContent = isEmpty ? "Пока нечего отправлять" : "Готово к отправке";
   $("result-lead").textContent = isEmpty
     ? "Выберите или впишите хотя бы один факт на шаге «Сверка»."
     : "Проверьте лист и сохраните его в PDF или отправьте сообщением.";
   $("result").hidden = isEmpty;
+  applySheetTheme();
   $("sheet").replaceChildren(
-    ...(name ? [el("h2", {}, name)] : []),
-    ...sections.map(section => el("section", { className: "part-" + section.key }, el("h3", {}, section.title), el("p", {}, section.value))),
-    el("footer", {}, ...(name ? [el("p", {}, "Название проекта: " + name)] : []), el("p", {}, "Факты проверены автором " + readableDate(today())))
+    el("header", { className: "paper-head" },
+      el("div", { className: "paper-meta" }, el("span", {}, "Лист проекта"), el("span", {}, checkedOn)),
+      ...(name ? [el("h2", {}, name)] : [])),
+    el("div", { className: "paper-body" },
+      ...sections.map(section => el("section", { className: "part-" + section.key }, el("h3", {}, section.title), el("p", {}, section.value)))),
+    el("footer", {}, ...(name ? [el("p", {}, "Название проекта: " + name)] : []), el("p", {}, "Факты проверены автором " + checkedOn))
   );
   renderMessage();
   renderApplication();
@@ -569,6 +586,7 @@ $("start").addEventListener("click", startReview);
 $("build").addEventListener("click", () => go("draft"));
 for (const button of document.querySelectorAll("[data-view]")) button.addEventListener("click", () => showView(button.dataset.view));
 for (const input of document.querySelectorAll('input[name="recipient"]')) input.addEventListener("change", renderMessage);
+for (const input of document.querySelectorAll('input[name="sheet-theme"]')) input.addEventListener("change", applySheetTheme);
 $("letter").addEventListener("input", () => { messages[recipient()] = $("letter").value; grow($("letter")); });
 $("save-sheet").addEventListener("click", saveSheet);
 $("copy-sheet").addEventListener("click", event => copyText(sheetText(currentFacts(), readableDate(today())), event.currentTarget, $("sheet-message"), "Текст листа скопирован."));

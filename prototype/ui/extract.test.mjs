@@ -60,3 +60,73 @@ test("TXT читается, чужой формат и большой файл �
   await assert.rejects(readDocument(new File(["x"], "a.docx")), FileProblem);
   await assert.rejects(readDocument({ name: "a.pdf", size: 21 * 1024 * 1024 }), FileProblem);
 });
+
+test("Фолбэк-глифы вроде «₽» в конце потока PDF возвращаются на своё место по X", () => {
+  const span = (str, x, width, y = 700) => ({ str, transform: [12, 0, 0, 12, x, y], width, height: 12, hasEOL: false });
+  const items = [span("Подписка 990 ", 50, 72), span("против 15 900", 136, 78), span("₽", 124, 9)];
+  assert.equal(itemsToText(items), "Подписка 990 ₽ против 15 900");
+});
+
+// Минимальный валидный ZIP (без сжатия, method = 0) для проверки чтения PPTX без внешних библиотек.
+function makeZip(entries) {
+  const encoder = new TextEncoder();
+  const localParts = [];
+  const cdParts = [];
+  let offset = 0;
+  for (const [name, content] of entries) {
+    const nameBytes = encoder.encode(name);
+    const data = encoder.encode(content);
+    const local = new Uint8Array(30 + nameBytes.length + data.length);
+    const lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint32(18, data.length, true);
+    lv.setUint32(22, data.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    local.set(nameBytes, 30);
+    local.set(data, 30 + nameBytes.length);
+    localParts.push(local);
+
+    const cd = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(cd.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint32(20, data.length, true);
+    cv.setUint32(24, data.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint32(42, offset, true);
+    cd.set(nameBytes, 46);
+    cdParts.push(cd);
+    offset += local.length;
+  }
+  const cdSize = cdParts.reduce((sum, part) => sum + part.length, 0);
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, cdSize, true);
+  ev.setUint32(16, offset, true);
+  const out = new Uint8Array(offset + cdSize + eocd.length);
+  let cursor = 0;
+  for (const part of [...localParts, ...cdParts, eocd]) {
+    out.set(part, cursor);
+    cursor += part.length;
+  }
+  return out;
+}
+
+test("PPTX читается локально по порядку слайдов и берёт дату из свойств файла", async () => {
+  const slide = text => `<p:sld xmlns:p="urn:p" xmlns:a="urn:a"><a:p><a:r><a:t>${text}</a:t></a:r></a:p></p:sld>`;
+  const zip = makeZip([
+    ["ppt/slides/slide2.xml", slide("Проблема &amp; решение")],
+    ["ppt/slides/slide1.xml", slide("Проект: Тест")],
+    ["docProps/core.xml", "<cp:coreProperties><dcterms:modified>2026-11-24T12:00:00Z</dcterms:modified></cp:coreProperties>"]
+  ]);
+  const doc = await readDocument(new File([zip], "pitch.pptx"));
+  assert.deepEqual(doc.pages, ["Проект: Тест", "Проблема & решение"]);
+  assert.equal(doc.date, "2026-11-24");
+  assert.equal(doc.hasText, true);
+  await assert.rejects(readDocument(new File(["not a zip"], "broken.pptx")), FileProblem);
+});
