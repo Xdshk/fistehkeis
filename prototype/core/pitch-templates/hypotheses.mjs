@@ -4,7 +4,7 @@ const LIME = "BFFF00";
 const VIOLET = "8E5BBE";
 const INK = "111111";
 const TITLE = { font: "Arial", color: VIOLET, bold: true, size: 38 };
-const BODY = { font: "Arial", color: INK };
+const BODY = { font: "Arial", color: INK, accent: "7B45AD" };
 const BOLD = { font: "Arial", color: INK, bold: true };
 const SIZES = [16, 14, 12];
 
@@ -35,20 +35,23 @@ const rows = [
   ["barriers", "Барьеры", "Что мешает перейти к следующему шагу."]
 ];
 
+const cards = (accent, ...items) => ({ cards: { accent, items: items.map(([label, value, text]) => ({ label, value, text })) } });
+
 export const hypotheses = {
   id: "hypotheses",
   title: "Гипотезы и юнит-экономика",
   about: "Короткая защита: какие гипотезы проверяли, что показали цифры и к чему пришли.",
   fileName: "Гипотезы",
   images: {},
-  chartStyle: { colors: [VIOLET, "7FA800", "5B616E"], ink: INK, grid: "DADCE2", font: "Arial" },
+  chartStyle: { colors: ["8A52BC", "4C8F0A", "1F6FB8"], tint: "D9C8EA", ink: INK, muted: "5B616E", grid: "DADCE2", font: "Arial" },
+  cards: { font: "Arial", fill: "F3EEF8", dark: INK, ink: INK, muted: "5B616E", accent: "7B45AD", onDark: "FFFFFF", mutedOnDark: "C9CCD3", accentOnDark: LIME },
   slides: [
     {
       id: "cover",
       title: "Титул",
       fill: "FFFFFF",
       decor: [...bar("cover"), ...flower(790, 300, 380)],
-      labels: [{ text: "ПРОЕКТ", box: [36, 66, 300, 30], style: { ...BOLD, size: 16 }, anchor: "ctr" }],
+      labels: [{ before: "name", text: "ПРОЕКТ", box: [36, 66, 300, 30], style: { ...BOLD, size: 16 }, anchor: "ctr" }],
       fields: [
         { key: "name", label: "Название проекта", hint: "Как проект называется сейчас.", heading: true, box: [36, 98, 540, 130], style: TITLE, sizes: [54, 48, 40, 36, 32, 28, 24, 20], anchor: "t" },
         { key: "authors", label: "Участники", hint: "Имена участников, каждое с новой строки.", box: [36, 250, 500, 240], style: BOLD, sizes: [18, 16, 14, 12], gap: 0.7 }
@@ -60,7 +63,7 @@ export const hypotheses = {
       fill: "FFFFFF",
       decor: [...bar("goals"), divider],
       heading: { ...head("Цели"), box: [36, 58, 370, 54] },
-      labels: [{ text: "Следующие шаги", box: [440, 58, 420, 54], style: TITLE, anchor: "ctr" }],
+      labels: [{ before: "roadmap", text: "Следующие шаги", box: [440, 58, 420, 54], style: TITLE, anchor: "ctr" }],
       fields: [
         { key: "goals", label: "Цели", hint: "Чего хотите добиться этим проектом, 2–4 пункта с измеримым итогом.", box: [36, 126, 370, 370], style: BODY, sizes: SIZES, gap: 0.6 },
         { key: "roadmap", label: "Следующие шаги", hint: "Что сделать, чтобы дойти до целей, и что нужно от других.", box: [440, 126, 420, 370], style: BODY, sizes: SIZES, gap: 0.6 }
@@ -73,7 +76,9 @@ export const hypotheses = {
       decor: [...bar("hypotheses"), ...flower(850, 290, 250)],
       heading: head("Гипотезы"),
       fields: [{ key: "hypotheses", label: "Гипотезы", hint: "Какие предположения проверяли и как поймёте, что они верны.", box: [36, 126, 660, 370], style: BODY, sizes: [18, ...SIZES], gap: 0.6 }],
-      chart: { box: [320, 126, 420, 370], wide: [36, 126, 700, 370], fields: { hypotheses: [36, 126, 270, 370] } }
+      area: [36, 126, 700, 366],
+      side: 250,
+      start: cards(-1, ["ГИПОТЕЗА 1", "Что проверяли", "Что показал тест"], ["ГИПОТЕЗА 2", "Что проверяли", "Что показал тест"], ["ГИПОТЕЗА 3", "Что проверяли", "Что показал тест"])
     },
     {
       id: "details",
@@ -81,7 +86,7 @@ export const hypotheses = {
       fill: "FFFFFF",
       decor: [...bar("details"), divider],
       heading: head("Главная гипотеза"),
-      labels: [{ text: "В чём её суть", box: [440, 126, 460, 30], style: { ...BOLD, size: 16 }, anchor: "ctr" }],
+      labels: [{ before: "mechanics", text: "В чём её суть", box: [440, 126, 460, 30], style: { ...BOLD, size: 16 }, anchor: "ctr" }],
       fields: [
         { key: "hypothesis", label: "Главная гипотеза", hint: "Одна гипотеза, на которой держится проект.", box: [36, 126, 370, 370], style: BODY, sizes: SIZES, gap: 0.6 },
         { key: "mechanics", label: "В чём её суть", hint: "Почему это сработает: логика, проверка, результат теста.", box: [440, 160, 460, 336], style: BODY, sizes: SIZES, gap: 0.6 }
@@ -93,7 +98,7 @@ export const hypotheses = {
       fill: "FFFFFF",
       decor: [...bar("cjm"), ...rows.map((_, index) => ({ type: "rect", box: [36, 122 + index * 65, 170, 60], fill: index ? "F0F1F4" : LIME }))],
       heading: head("Путь клиента"),
-      labels: rows.map(([, text], index) => ({ text, box: [40, 122 + index * 65, 162, 60], style: { ...BOLD, size: 14 }, anchor: "ctr" })),
+      labels: rows.map(([key, text], index) => ({ before: key, text, box: [40, 122 + index * 65, 162, 60], style: { ...BOLD, size: 14 }, anchor: "ctr" })),
       fields: rows.map(([key, label, hint], index) => ({ key, label, hint, box: [214, 122 + index * 65, 700, 60], style: BODY, sizes: [14, 12, 11], anchor: "ctr", gap: 0 }))
     },
     {
@@ -106,7 +111,9 @@ export const hypotheses = {
         { key: "finance", label: "Показатели", hint: "Выручка, расходы, прибыль, CAC и LTV.", box: [36, 126, 400, 370], style: BODY, sizes: SIZES, gap: 0.6 },
         { key: "unit", label: "Вывод из цифр", hint: "Сходится ли экономика и что на неё сильнее всего влияет.", box: [460, 126, 440, 370], style: BODY, sizes: SIZES, gap: 0.6 }
       ],
-      chart: { box: [350, 122, 570, 376], wide: [36, 122, 884, 376], fields: { finance: [36, 126, 300, 200], unit: [36, 332, 300, 164] } }
+      area: [36, 126, 888, 366],
+      side: 290,
+      start: cards(3, ["ВЫРУЧКА", "Сумма в месяц", "Из чего складывается"], ["РАСХОДЫ", "Сумма в месяц", "Главные статьи"], ["CAC И LTV", "Привлечение и доход", "Факт или гипотеза"], ["ОСТАЁТСЯ", "Прибыль", "При каком условии"])
     },
     {
       id: "solution",
@@ -115,7 +122,9 @@ export const hypotheses = {
       decor: [...bar("solution"), ...flower(840, 300, 260)],
       heading: head("Итоговое решение"),
       fields: [{ key: "solution", label: "Итоговое решение", hint: "К какому решению пришли и в чём выигрыш для клиента.", box: [36, 126, 640, 370], style: BODY, sizes: [18, ...SIZES], gap: 0.6 }],
-      chart: { box: [320, 126, 400, 370], wide: [36, 126, 680, 370], fields: { solution: [36, 126, 270, 370] } }
+      area: [36, 126, 680, 366],
+      side: 250,
+      start: cards(-1, ["ШАГ 1", "Что делает клиент", "Что он получает на этом шаге"], ["ШАГ 2", "Что делаете вы", "Как это работает"], ["ШАГ 3", "Итог", "Выигрыш в деньгах или времени"])
     },
     {
       id: "team",
@@ -123,6 +132,9 @@ export const hypotheses = {
       fill: "FFFFFF",
       decor: [...bar("team"), ...flower(880, 460, 170)],
       heading: head("Команда"),
+      area: [36, 126, 760, 366],
+      side: 250,
+      start: cards(-1, ["РОЛЬ", "Имя", "Опыт и за что отвечает"], ["КОГО ИЩЕМ", "Роль", "Какие задачи закроет"]),
       fields: [{ key: "team", label: "Команда и роли", hint: "Кто в команде, роль и опыт каждого. Фото добавьте в PowerPoint.", box: [36, 126, 720, 370], style: BODY, sizes: [18, ...SIZES], gap: 0.6 }]
     },
     {

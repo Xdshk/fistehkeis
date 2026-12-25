@@ -1,21 +1,23 @@
 /* Шаблоны презентаций. Новый питч: один файл рядом и строка в этом списке, редактор и сборщик менять не нужно.
 
-   Шаблон: { id, title, about, fileName, images: { ключ: файл из ui/pitch/ }, chartStyle, slides }.
+   Шаблон: { id, title, about, fileName, images: { ключ: файл из ui/pitch/ }, chartStyle, cards: цвета карточек и таблиц, slides }.
    Размеры в пунктах, слайд 960×540. Место: [x, y, ширина, высота].
    Слайд: {
-     id        общий для одинаковых по смыслу слайдов разных шаблонов: по нему переезжает график,
+     id        общий для одинаковых по смыслу слайдов разных шаблонов: по нему переезжают карточки, таблица и график,
      title     имя в списке слайдов,
      image     фон-картинка или fill: цвет фона,
      decor     фигуры фона: { type: "rect" | "ellipse", box, fill?, line?, rotate? } или { text, box, style },
-     heading   { text, box, style, anchor } — заголовок слайда,
-     labels    такие же неизменные надписи поверх фона,
-     fields    [{ key, label, hint, box, style, sizes, anchor?, gap?, heading?, private? }] — то, что правит автор,
-               private: не сохранять в черновике браузера,
-     chart     { box, wide, fields: { ключ: место } } — где стоит график и куда сдвигается текст рядом с ним;
-               wide — место, когда текста на слайде нет. Без chart график на слайд не ставится
+     heading   { text, box, style, anchor } — заголовок, автор может его переписать,
+     labels    [{ text, box, style, anchor, before? }] — подписи; before: ключ поля, перед которым подпись стоит в файле,
+     fields    [{ key, label, hint, box, style, sizes, role?, anchor?, gap?, heading?, private? }] — тексты автора,
+               role: "lead" тезис под заголовком, "note" источник внизу; private: не сохранять в черновике браузера,
+     area      место под текст, карточки, таблицу, график или картинку. Без area блоки на слайд не ставятся,
+     side      ширина текста рядом с графиком, lift и drop: сколько места освобождают пустые тезис и источник,
+     start     заготовка пустого слайда: { cards: { accent, items: [{ label, value, text }] } }, value и text — подсказки,
+               или { table: { accent, rows, hints } }
    }
    key общий для всех шаблонов: поле с тем же ключом при смене шаблона сохраняет текст. */
-import { fiztechIdea } from "./fiztech-idea.mjs?v=20261225l";
-import { hypotheses } from "./hypotheses.mjs?v=20261225l";
+import { fiztechIdea } from "./fiztech-idea.mjs?v=20261225m";
+import { hypotheses } from "./hypotheses.mjs?v=20261225m";
 
 export const pitchTemplates = [fiztechIdea, hypotheses];

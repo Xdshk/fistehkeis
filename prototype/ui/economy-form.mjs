@@ -1,5 +1,5 @@
 // Форма калькулятора. Одна и та же на отдельной странице и внутри листа, формулы лежат в economy.mjs.
-import { calculate } from "./economy.mjs?v=20261225l";
+import { calculate } from "./economy.mjs?v=20261225m";
 
 const controls = [
   ["funnel", "visits", "Уникальные посетители", 2000],
