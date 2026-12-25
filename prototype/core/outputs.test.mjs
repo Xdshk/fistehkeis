@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { reviewDocuments } from "./application.mjs";
 import { forms } from "./forms.mjs";
 import { buildSheet, sheetIntro, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "./outputs.mjs";
@@ -17,7 +17,7 @@ test("Роль на слайде команды не становится наз
   const review = found(["Кому мы помогаем\nСети кофеен", "Нам уже платят\n2\nпилота", "Кто делает продукт\nАнна\nпродукт\nБорис\nразработка", "Проект\nРасписание смен"]);
   assert.deepEqual(review.name, []);
   assert.deepEqual(review.audience, ["Сети кофеен"]);
-  assert.deepEqual(review.stage, ["2 пилота"]);
+  assert.deepEqual(review.results, ["2 пилота"]);
   assert.deepEqual(review.team, ["Анна продукт\nБорис разработка"]);
   assert.deepEqual(found(["Проект: СменаПлан"]).name, ["СменаПлан"]);
 });
@@ -61,16 +61,19 @@ test("Подсказка страницы выбирает место, свеж�
 });
 
 test("Версия в адресах файлов одна, иначе браузер смешает старый и новый код", () => {
-  const text = ["index.html", "app.mjs", "economy.html", "economy-form.mjs", "pitch-editor.mjs", "slide-view.mjs", "../core/pitch.mjs", "slide-canvas.mjs", "../core/scene.mjs", "../core/arrange.mjs", "../core/text-fit.mjs", "../core/chart.mjs", "../core/pitch-templates/index.mjs"].map(name => readFileSync(new URL("../ui/" + name, import.meta.url), "utf8")).join("\n");
+  const root = new URL("../", import.meta.url);
+  const text = ["ui/", "core/", "office/", "core/pitch-templates/"].flatMap(dir => readdirSync(new URL(dir, root)).filter(name => /\.(mjs|html)$/u.test(name) && !name.endsWith(".test.mjs")).map(name => readFileSync(new URL(dir + name, root), "utf8"))).join("\n");
+  // Импорт без версии взял бы второй экземпляр модуля или старый файл из кеша.
+  assert.deepEqual([...text.matchAll(/from "(\.[^"]+\.mjs)"/gu)].map(match => match[1]), []);
   const versions = [...text.matchAll(/(?:\?v=|VERSION = ")([\w-]+)/gu)].map(match => match[1]);
   assert.ok(versions.length >= 6);
   assert.equal(new Set(versions).size, 1);
 });
 
 test("Число сохраняет подпись, без которой теряет смысл", () => {
-  const stage = reviewDocuments(fields, [{ name: "x", pages: ["Стадия: Пилот\n• Выручка за месяц — 80 тыс. ₽"] }]).find(field => field.key === "stage");
-  assert.deepEqual(stage.options.map(option => option.labelled ?? option.value),
-    ["Пилот", "Выручка за месяц: 80 тыс. ₽", "Пилот\nВыручка за месяц: 80 тыс. ₽"]);
+  const review = reviewDocuments(fields, [{ name: "x", pages: ["Стадия: Пилот\n• Выручка за месяц — 80 тыс. ₽"] }]);
+  const shown = key => review.find(field => field.key === key).options.map(option => option.labelled ?? option.value);
+  assert.deepEqual([shown("stage"), shown("results")], [["Пилот"], ["Выручка за месяц: 80 тыс. ₽"]]);
 });
 
 test("Реальные слайды презентации: титул «ПРОЕКТ», «Первые результаты», «Анализ рынка» и запрос", () => {
@@ -83,8 +86,8 @@ test("Реальные слайды презентации: титул «ПРО�
   ];
   const review = found(pages);
   assert.deepEqual(review.name, ["СменаПлан"]);
-  assert.deepEqual(review.audience, ["Сети кофеен от 5 точек"]);
-  assert.deepEqual(review.stage, ["5 пилотных точек\n2 оплаты"]);
+  assert.deepEqual(review.market, ["Сети кофеен от 5 точек"]);
+  assert.deepEqual(review.results, ["5 пилотных точек\n2 оплаты"]);
   assert.deepEqual(review.team, ["Анна — продукт"]);
   assert.ok(review.ask.includes("Маркетолог для привлечения"));
   assert.ok(review.ask.includes("Ищем 3 сети кофеен для проверки расписаний"));
@@ -99,7 +102,7 @@ test("Сторителлинг-презентация без подписи «П
   ];
   const review = found(pages);
   assert.deepEqual(review.name, ["СменаПлан"]);
-  assert.deepEqual(review.stage, ["5 тестовых аккаунтов и 2 пилота"]);
+  assert.deepEqual(review.results, ["5 тестовых аккаунтов и 2 пилота"]);
   assert.deepEqual(review.ask, ["От 150 000 ₽ на следующий этап\nЛимиты на данные и 10 пилотов"]);
 });
 
@@ -109,4 +112,13 @@ test("Описание под названием берётся дословно
   const tail = "Подробности. ".repeat(20).trim();
   assert.deepEqual(sheetIntro({ problem: "Считаем прибыль 1.5 раза быстрее. " + tail }), { intro: "Считаем прибыль 1.5 раза быстрее.", complete: false });
   assert.deepEqual(sheetIntro({ problem: "слово ".repeat(50).trim() }), { intro: "", complete: false });
+});
+
+test("Анкеты программ берут решение, рынок и клиентов, а не только один ответ", () => {
+  const facts = { problem: "Долго", solution: "Быстро", audience: "Заводы", market: "Большой", competitors: "Ручной труд", business: "Подписка" };
+  const field = (id, key) => buildApplication(forms.find(form => form.id === id), facts).fields.find(item => item.key === key);
+  assert.equal(field("sprint-2", "summary").value, "Проблема: Долго\nРешение: Быстро");
+  assert.equal(field("sprint-2", "summary").maxChars, 500);
+  assert.equal(field("skolkovo-resident", "commercialization").value, "Клиенты: Заводы\nРынок: Большой\nКонкуренты: Ручной труд\nБизнес-модель: Подписка");
+  assert.equal(field("sber-student", "team").value, "");
 });

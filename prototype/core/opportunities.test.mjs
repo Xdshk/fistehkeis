@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { opportunities, statusLabels, detectProfile, recommendOpportunities } from "./opportunities.mjs";
+import { opportunities, statusLabels, detectProfile, recommendOpportunities, statusOf } from "./opportunities.mjs";
 import { forms } from "./forms.mjs";
 
 test("Отрицание оплат в стадии не превращает пилот в продажи", () => {
@@ -121,4 +121,14 @@ test("Все 76 программ имеют валидный статус, ун�
     assert.ok(item.status && item.status !== "all" && statusLabels[item.status], "Неверный статус: " + item.id);
     if (item.applyFormId) assert.ok(formIds.has(item.applyFormId), "Нет анкеты: " + item.applyFormId);
   }
+});
+
+test("Статус набора: отметка сотрудника и даты важнее исходной записи", () => {
+  const now = Date.parse("2026-12-25T12:00:00+03:00");
+  assert.equal(statusOf({ status: "open", isClosed: true }, now), "closed");
+  assert.equal(statusOf({ status: "unannounced", deadline: "2027-03-01" }, now), "open");
+  assert.equal(statusOf({ status: "open", deadline: "2026-12-24" }, now), "closed");
+  assert.equal(statusOf({ status: "unannounced", openFrom: "2027-01-10", deadline: "2027-03-01" }, now), "soon");
+  assert.equal(statusOf({ status: "ongoing" }, now), "ongoing");
+  assert.equal(statusOf({}, now), null);
 });

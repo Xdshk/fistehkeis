@@ -30,6 +30,7 @@ const cards = (accent, ...items) => ({ cards: { accent, items: items.map(([label
 export const fiztechIdea = {
   id: "fiztech-idea",
   title: "Физтех.Идея",
+  official: true,
   about: "Шаблон акселератора Физтеха. Подробный рассказ о проекте по порядку.",
   fileName: "Физтех.Идея",
   images: { cover: "cover.jpg", slide: "slide.jpg" },

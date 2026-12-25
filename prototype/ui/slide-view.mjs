@@ -1,11 +1,11 @@
 // Превью слайда: рисует ту же раскладку, что уходит в файл, и даёт писать прямо на слайде.
-import { buildScene } from "../core/scene.mjs?v=20261225o";
-import { richRuns, joinRuns, splitBullet, plain } from "../core/text-fit.mjs?v=20261225o";
-import { unitOf } from "../core/arrange.mjs?v=20261225o";
-import { containBox } from "../core/pitch.mjs?v=20261225o";
-import { chartFrame, chartScale, formatValues, labelSide } from "../core/chart.mjs?v=20261225o";
+import { buildScene } from "../core/scene.mjs?v=20261225p";
+import { richRuns, joinRuns, splitBullet, plain } from "../core/text-fit.mjs?v=20261225p";
+import { unitOf } from "../core/arrange.mjs?v=20261225p";
+import { containBox } from "../core/pitch.mjs?v=20261225p";
+import { chartFrame, chartScale, formatValues, labelSide, partColors } from "../core/chart.mjs?v=20261225p";
 
-const VERSION = "20261225o";
+const VERSION = "20261225p";
 export const imageUrl = (template, key) => new URL("./pitch/" + template.images[key] + "?v=" + VERSION, import.meta.url).href;
 
 const make = (tag, className = "") => Object.assign(document.createElement(tag), { className });
@@ -99,13 +99,40 @@ function chartNode({ data, box }, style) {
     });
   }
 
-  const center = i => (data.type === "hbar" ? top : left) + view.slot * (i + 0.5);
-  if (data.type === "hbar") {
+  if (data.type === "pie") {
+    const { values } = data.series[0];
+    const total = values.reduce((sum, value) => sum + value, 0);
+    const [cx, cy, radius] = [left + w / 2, top + h / 2, w / 2];
+    const colors = partColors(style, values.length);
+    let from = 0;
+    values.forEach((value, i) => {
+      const share = value / total;
+      const at = (part, r) => [cx + r * Math.sin(2 * Math.PI * part), cy - r * Math.cos(2 * Math.PI * part)];
+      const name = data.labels[i] + ": " + say(value) + " " + data.unit;
+      if (share > 0.9999) mark("circle", { cx, cy, r: radius, fill: color(colors[i]) }, name);
+      else if (share) mark("path", { d: `M${cx} ${cy}L${at(from, radius)}A${radius} ${radius} 0 ${share > 0.5 ? 1 : 0} 1 ${at(from + share, radius)}Z`, fill: color(colors[i]), stroke: "#fff", "stroke-width": 1.5 }, name);
+      const [x, y] = at(from + share / 2, radius + 12);
+      if (share) text(x, y + 4, data.labels[i] + ", " + Math.round(share * 100) + "%", { "text-anchor": Math.abs(x - cx) < 14 ? "middle" : x > cx ? "start" : "end", "font-size": 13, fill: color(style.ink) });
+      from += share;
+    });
+    return placed(root, box);
+  }
+
+  const isFunnel = data.type === "funnel";
+  const isFlat = data.type === "hbar" || isFunnel;
+  const center = i => (isFlat ? top : left) + view.slot * (i + 0.5);
+  if (isFlat) {
     const x = value => left + (value - min) / (max - min) * w;
     const many = data.series.length;
     data.series.forEach((series, s) => series.values.forEach((value, i) => {
       const y = center(i) + (s - many / 2) * view.bar;
       const isMain = i === data.accent;
+      if (isFunnel) {
+        const space = (Math.max(...series.values) - value) / 2;
+        mark("rect", { x: x(space), y, width: Math.max(1, x(value) - x(0)), height: view.bar, fill: color(style.tint) }, data.labels[i] + ": " + say(value) + " " + data.unit);
+        text(x(space + value / 2), y + view.bar / 2 + 5, say(value), { "font-size": 13, fill: color(style.ink) });
+        return;
+      }
       mark("rect", { x: Math.min(x(0), x(value)), y, width: Math.abs(x(value) - x(0)), height: view.bar - (many > 1 ? 1.5 : 0), fill: color(data.accent >= 0 && !isMain ? style.tint : style.colors[s]) }, data.labels[i] + ": " + say(value) + " " + data.unit);
       text(value < 0 ? x(value) - 6 : x(value) + 6, y + view.bar / 2 + 5, say(value), { "text-anchor": value < 0 ? "end" : "start", "font-size": isMain ? 16 : 13, "font-weight": isMain ? 700 : 400, fill: color(isMain || data.accent < 0 ? style.ink : style.muted) });
     }));
@@ -113,6 +140,8 @@ function chartNode({ data, box }, style) {
     return placed(root, box);
   }
 
+  if (data.axisX) text(left + w / 2, top + h + 38, data.axisX);
+  if (data.axisY) text(12, top + h / 2, data.axisY, { transform: `rotate(-90 12 ${top + h / 2})` });
   const y = value => top + h - (value - min) / (max - min) * h;
   if (view.showAxis) for (let value = min; value <= max + step / 2; value += step) {
     root.append(svg("line", { x1: left, x2: left + w, y1: y(value), y2: y(value), stroke: color(style.grid) }));

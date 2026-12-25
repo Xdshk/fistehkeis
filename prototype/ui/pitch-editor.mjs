@@ -1,13 +1,14 @@
 // Редактор презентации. Всё о слайдах он берёт из описания шаблона, поэтому о конкретных шаблонах здесь ни слова.
-import { pitchTemplates } from "../core/pitch-templates/index.mjs?v=20261225o";
-import { draftPitch, buildPitch } from "../core/pitch.mjs?v=20261225o";
-import { blockTypes, readyBlock, editBlock, startCards, startTable, newCard, sizeKey, MAX_CARDS, MAX_TABLE } from "../core/scene.mjs?v=20261225o";
-import { plain } from "../core/text-fit.mjs?v=20261225o";
-import { arrangeSlides, emptyLayout, placeKey, unitOf, tones, MAX_EXTRAS } from "../core/arrange.mjs?v=20261225o";
-import { mountCanvas } from "./slide-canvas.mjs?v=20261225o";
-import { slideNode, sceneOf, moveSlide, readRich, writeRich, imageUrl } from "./slide-view.mjs?v=20261225o";
-import { emptyChart, readChart, chartTypes, chartHints, MAX_ROWS, MAX_SERIES } from "../core/chart.mjs?v=20261225o";
-import { sameTitle } from "../core/application.mjs?v=20261225o";
+import { pitchTemplates } from "../core/pitch-templates/index.mjs?v=20261225p";
+import { autoBlock } from "../core/auto-block.mjs?v=20261225p";
+import { draftPitch, buildPitch } from "../core/pitch.mjs?v=20261225p";
+import { blockTypes, readyBlock, editBlock, startCards, startTable, newCard, sizeKey, MAX_CARDS, MAX_TABLE } from "../core/scene.mjs?v=20261225p";
+import { plain } from "../core/text-fit.mjs?v=20261225p";
+import { arrangeSlides, emptyLayout, placeKey, unitOf, unitBox, tones, MAX_EXTRAS } from "../core/arrange.mjs?v=20261225p";
+import { mountCanvas } from "./slide-canvas.mjs?v=20261225p";
+import { slideNode, sceneOf, moveSlide, readRich, writeRich, imageUrl } from "./slide-view.mjs?v=20261225p";
+import { emptyChart, readChart, chartTypes, chartHints, hasAxes, parseTable, MAX_ROWS, MAX_SERIES } from "../core/chart.mjs?v=20261225p";
+import { sameTitle } from "../core/application.mjs?v=20261225p";
 
 const STORE_KEY = "odna-zayavka:pitch";
 const allFields = pitchTemplates.flatMap(template => template.slides.flatMap(slide => slide.fields));
@@ -20,7 +21,9 @@ const chartIcons = {
   bar: icon('<path class="soft" d="M10 20h8v14h-8zM28 14h8v20h-8z"/><path d="M46 5h8v29h-8z"/>'),
   hbar: icon('<path d="M6 4h50v7H6z"/><path class="soft" d="M6 15h33v7H6zM6 26h19v7H6z"/>'),
   line: icon('<path class="wash" d="M6 26l17-9 17 4 18-15v28H6z"/><path class="stroke" d="M6 26l17-9 17 4 18-15"/><circle cx="58" cy="6" r="3.5"/>'),
-  stack: icon('<path d="M10 22h8v12h-8zM28 18h8v16h-8zM46 14h8v20h-8z"/><path class="soft" d="M10 13h8v8h-8zM28 8h8v9h-8zM46 3h8v10h-8z"/>')
+  stack: icon('<path d="M10 22h8v12h-8zM28 18h8v16h-8zM46 14h8v20h-8z"/><path class="soft" d="M10 13h8v8h-8zM28 8h8v9h-8zM46 3h8v10h-8z"/>'),
+  pie: icon('<path class="soft" d="M32 18V3a15 15 0 1 0 14.3 19.5z"/><path d="M34 16V2a15 15 0 0 1 13.6 18.6z"/>'),
+  funnel: icon('<path class="soft" d="M6 3h52v8H6z"/><path class="soft" d="M17 14h30v8H17z"/><path d="M27 25h10v8H27z"/>')
 };
 
 function el(tag, props = {}, ...children) {
@@ -96,7 +99,7 @@ export function forgetPitch(name) {
 /* Редактор */
 
 /**
- * source(): { facts, parts, economy, calc } — подтверждённые факты; economy и calc только после «Добавить расчёт».
+ * source(): { facts, economy, calc } — подтверждённые факты; economy и calc только после «Добавить расчёт».
  * canStore(): false для вымышленного примера, его черновик в браузер не пишем.
  */
 export function mountPitchEditor(root, { source, canStore, openEconomy }) {
@@ -113,6 +116,7 @@ export function mountPitchEditor(root, { source, canStore, openEconomy }) {
     <nav class="pitch-list" aria-label="Слайды"></nav>
     <div class="pitch-order">
       <button type="button" class="btn-compact" data-slide="add">Добавить слайд</button>
+      <button type="button" class="btn-compact" data-slide="copy">Копия</button>
       <button type="button" class="btn-compact" data-slide="up" aria-label="Поднять слайд">↑</button>
       <button type="button" class="btn-compact" data-slide="down" aria-label="Опустить слайд">↓</button>
       <button type="button" class="text-btn" data-slide="remove">Убрать слайд</button>
@@ -138,6 +142,7 @@ export function mountPitchEditor(root, { source, canStore, openEconomy }) {
       <span class="tool-sizes"><button type="button" data-tool="smaller" aria-label="Уменьшить текст">A−</button><output aria-label="Размер текста"></output><button type="button" data-tool="bigger" aria-label="Увеличить текст">A+</button></span>
       <button type="button" data-tool="align" title="Выравнивание текста">Слева</button>
       </span>
+      <button type="button" data-tool="center" hidden title="Поставить по центру слайда">В центр</button>
       <button type="button" data-tool="auto" hidden>Авторазмер</button>
       <button type="button" data-tool="tone" hidden></button>
       <button type="button" data-tool="home" hidden>Вернуть на место</button>
@@ -153,20 +158,43 @@ export function mountPitchEditor(root, { source, canStore, openEconomy }) {
     <details class="pitch-texts"><summary>Все тексты слайда списком</summary><div class="pitch-fields"></div></details>
   </div>
 </div>
+<section class="pitch-ready" id="pitch-ready" aria-labelledby="pitch-ready-title" tabindex="-1">
+  <h2 id="pitch-ready-title"></h2>
+  <p class="small" id="pitch-ready-about"></p>
+  <ul class="ready-list"></ul>
+</section>
+<dialog class="pitch-show" aria-label="Показ презентации">
+  <div class="show-slide"></div>
+  <div class="show-bar"><button type="button" class="btn-compact" data-show="prev">Назад</button><span id="show-count" role="status"></span><button type="button" class="btn-compact" data-show="next">Дальше</button><button type="button" class="btn-compact" data-show="close">Закрыть</button></div>
+</dialog>
 <div class="pitch-foot">
-  <div><p id="pitch-summary" role="status"></p><p class="small" id="pitch-saved"></p></div>
+  <div><p id="pitch-summary" role="status"></p><p class="small"><span id="pitch-saved"></span> <button type="button" class="text-btn" id="pitch-gaps" hidden>Что дописать</button></p></div>
+  <button type="button" class="secondary" id="pitch-play">Показать</button>
   <button type="button" class="primary" id="download-pitch">Скачать .pptx</button>
   <p class="hint" id="pitch-message" role="status"></p>
 </div>`;
   const find = selector => root.querySelector(selector);
 
   const slideNow = () => state.template.slides.find(({ id }) => id === state.slide) ?? state.template.slides[0];
-  const textOf = key => state.edits[key]?.text ?? draft[key]?.text ?? "";
+  // Ровный ответ сам становится блоком (core/auto-block.mjs). auto в блоке автора: текст факта, из которого блок вырос.
+  const autoOf = slide => (slide?.area && draft[slide.id]?.block && !state.edits[slide.id] ? draft[slide.id].block : null);
+  const blockOf = slide => state.blocks[slide.id] ?? autoOf(slide) ?? undefined;
+  const isStale = slide => slide.area && isText(state.blocks[slide.id]?.auto) && state.blocks[slide.id].auto !== draft[slide.id]?.text;
+  // Что стоит в поле, пока автор его не трогал: ответ целиком или то, что не вошло в блок.
+  function baseOf(key) {
+    const fact = draft[key];
+    if (!fact) return "";
+    const slide = state.template.slides.find(({ id }) => id === key);
+    const block = state.blocks[key];
+    const inBlock = slide?.area && fact.block && (block ? isText(block.auto) && block.type !== "text" : !state.edits[key] || state.edits[key].base === fact.rest);
+    return inBlock ? fact.rest : fact.text;
+  }
+  const textOf = key => state.edits[key]?.text ?? baseOf(key);
   const compact = matchMedia("(max-width: 700px)");
   let active = null;    // { id, node }: текст, в котором стоит курсор
-  const texts = () => ({ ...Object.fromEntries(Object.entries(draft).map(([key, { text }]) => [key, text])), ...Object.fromEntries(Object.entries(state.edits).map(([key, { text }]) => [key, text])) });
-  const dataOf = () => ({ texts: texts(), blocks: state.blocks, sizes: state.sizes, layout: state.layout });
-  const chartOf = slide => (slide.area && state.blocks[slide.id]?.type === "chart" ? readChart(state.blocks[slide.id].chart).data : null);
+  const texts = () => ({ ...Object.fromEntries(Object.keys(draft).map(key => [key, baseOf(key)])), ...Object.fromEntries(Object.entries(state.edits).map(([key, { text }]) => [key, text])) });
+  const dataOf = () => ({ texts: texts(), blocks: { ...Object.fromEntries(state.template.slides.map(slide => [slide.id, autoOf(slide)]).filter(([, block]) => block)), ...state.blocks }, sizes: state.sizes, layout: state.layout });
+  const chartOf = slide => (slide.area && blockOf(slide)?.type === "chart" ? readChart(blockOf(slide).chart).data : null);
   const placeOf = (part, slide = slideNow()) => placeKey(state.base, slide, part);
   const extrasOf = slide => state.layout.extras[placeKey(state.base, slide)] ?? [];
   const isHidden = (slide, part) => Boolean(state.layout.hidden[placeOf(part, slide)]);
@@ -175,7 +203,7 @@ export function mountPitchEditor(root, { source, canStore, openEconomy }) {
     if (!state.template.slides.some(({ id }) => id === state.slide)) state.slide = state.template.slides[0].id;
   };
   const mainFields = slide => slide.fields.filter(({ role }) => !role);
-  const hasBlock = slide => Boolean(slide.area && readyBlock(slide, state.blocks[slide.id]));
+  const hasBlock = slide => Boolean(slide.area && readyBlock(slide, blockOf(slide)));
   // Готовые карточки, таблица или график закрывают слайд и без отдельного текста.
   const isGap = (field, slide) => !isHidden(slide, "field:" + field.key) && !extrasOf(slide).length && (!plain(textOf(field.key)).trim() ? !hasBlock(slide) : !state.edits[field.key] && Boolean(draft[field.key]?.thin) && !hasBlock(slide));
   const scene = () => sceneOf(state.template, slideNow(), dataOf(), { edit: true });
@@ -243,7 +271,8 @@ export function mountPitchEditor(root, { source, canStore, openEconomy }) {
   // Блок появляется, как только автор начал писать в заготовке.
   function ownBlock(type) {
     const slide = slideNow();
-    const block = state.blocks[slide.id] ??= { type };
+    const auto = autoOf(slide);
+    const block = state.blocks[slide.id] ??= auto ? { ...structuredClone(auto), auto: draft[slide.id].text } : { type };
     if (type === "cards") block.cards ??= startCards(slide);
     if (type === "table") block.table ??= startTable(slide);
     if (type === "chart") block.chart ??= emptyChart();
@@ -256,7 +285,12 @@ export function mountPitchEditor(root, { source, canStore, openEconomy }) {
     else if (kind === "card") ownBlock("cards").cards.items[index][part] = text;
     else if (kind === "cell") ownBlock("table").table.rows[index][part] = text;
     // Пустой заголовок или подпись возвращаются к тексту шаблона.
-    else if (kind === "field") editText(item.key, text, draft[item.key]?.text ?? "");
+    else if (kind === "field") {
+      const base = baseOf(item.key);
+      // Правят строку рядом с автоблоком: закрепляем и сам блок, иначе он исчезнет.
+      if (autoOf(slideNow()) && item.key === slideNow().id) ownBlock();
+      editText(item.key, text, base);
+    }
     else editText(item.key, text || item.hint, item.hint);
     refresh("text:" + item.id);
   }
@@ -320,7 +354,7 @@ export function mountPitchEditor(root, { source, canStore, openEconomy }) {
     find(".pitch-list").replaceChildren(...state.template.slides.map((slide, index) => {
       const fields = mainFields(slide);
       const gaps = fields.filter(field => isGap(field, slide)).length;
-      const block = hasBlock(slide) ? blockTypes[state.blocks[slide.id].type].toLowerCase() : "";
+      const block = hasBlock(slide) ? blockTypes[blockOf(slide).type].toLowerCase() : "";
       const status = fields.length && fields.every(({ key }) => !textOf(key).trim()) && gaps ? "Пусто" : gaps ? "Дописать" : "";
       const item = button("", "pitch-item", () => { state.slide = slide.id; render(); });
       if (slide === current) item.setAttribute("aria-current", "true");
@@ -583,6 +617,7 @@ export function mountPitchEditor(root, { source, canStore, openEconomy }) {
     const at = order.indexOf(slideNow().id);
     if (act === "up" || act === "down") moveSlideTo(order[at], at + (act === "up" ? -1 : 1));
     if (act === "add") { const id = "own-" + newId(); setOrder([...order.slice(0, at + 1), id, ...order.slice(at + 1)], id); }
+    if (act === "copy") copySlide();
     if (act === "remove") { setOrder(order.filter((_, i) => i !== at), order[at + 1] ?? order[at - 1]); find("#pitch-message").textContent = "Слайд убран. Вернуть его можно кнопкой ↶."; }
     if (act === "restore") {
       const all = state.base.slides.map(({ id }) => id);
@@ -592,12 +627,39 @@ export function mountPitchEditor(root, { source, canStore, openEconomy }) {
       setOrder(order, missing[0]);
     }
   });
+  // Копия строится на пустом слайде шаблона: заголовок, тексты, блок, размеры и свои элементы переезжают вместе.
+  function copySlide() {
+    const slide = slideNow();
+    const id = "own-" + newId();
+    const order = orderNow();
+    const keyOf = role => id + "-" + (role ?? "text");
+    const put = (key, text, base = "") => { if (text && text !== base) state.edits[key] = { text, base }; };
+    if (slide.heading) put(state.base.id + ":" + id, textOf(state.base.id + ":" + slide.id) || slide.heading.text, state.base.blank.heading.text);
+    for (const role of ["lead", "note"]) put(keyOf(role), slide.fields.filter(field => field.role === role).map(({ key }) => textOf(key)).join("\n"));
+    put(keyOf(), mainFields(slide).map(({ key }) => textOf(key)).filter(Boolean).join("\n"));
+    const block = blockOf(slide);
+    if (block) { state.blocks[id] = structuredClone(block); delete state.blocks[id].auto; }
+    const from = placeOf("", slide);
+    const main = mainFields(slide)[0]?.key;
+    const rename = key => slide.fields.reduce((text, field) => (text.endsWith("/field:" + field.key) ? text.slice(0, -field.key.length) + (field.role || field.key === main ? keyOf(field.role) : "none") : text), key.replace(from, state.base.id + "/" + id));
+    const { moves, hidden, aligns, extras } = state.layout;
+    for (const list of [state.sizes, moves, hidden, aligns]) for (const key of Object.keys(list)) if (key.startsWith(from + "/")) list[rename(key)] = structuredClone(list[key]);
+    if (extras[from]) extras[state.base.id + "/" + id] = extras[from].map(item => structuredClone(item));
+    setOrder([...order.slice(0, order.indexOf(slide.id) + 1), id, ...order.slice(order.indexOf(slide.id) + 1)], id);
+  }
+  function skipSlides(ids) {
+    const order = orderNow().filter(id => !ids.includes(id));
+    if (!order.length) return;
+    setOrder(order, order.includes(state.slide) ? state.slide : order[0]);
+    find("#pitch-message").textContent = plural(ids.length, "слайд пропущен", "слайда пропущены", "слайдов пропущены") + ". Вернуть можно кнопкой ↶ или «Вернуть убранные».";
+  }
   function renderOrder() {
     const order = orderNow();
     const at = order.indexOf(slideNow().id);
     const act = name => find('[data-slide="' + name + '"]');
     act("up").disabled = at === 0;
     act("down").disabled = at === order.length - 1;
+    act("copy").disabled = !slideNow().area;
     act("remove").disabled = order.length === 1;
     act("restore").hidden = state.base.slides.every(({ id }) => order.includes(id));
   }
@@ -623,6 +685,7 @@ export function mountPitchEditor(root, { source, canStore, openEconomy }) {
     tool("undo").disabled = !past.length;
     tool("redo").disabled = !future.length;
     tool("remove").hidden = !unit;
+    tool("center").hidden = !unit;
     tool("home").hidden = !unit || !state.layout.moves[placeOf(unit)];
     const plate = unit?.startsWith("own:") && extrasOf(slideNow()).find(({ id, type }) => type === "plate" && unit === "own:" + id);
     tool("tone").hidden = !plate;
@@ -649,6 +712,15 @@ export function mountPitchEditor(root, { source, canStore, openEconomy }) {
     const unit = canvas.selected;
     if (name === "remove" && unit) { removePart(unit); return; }
     if (name === "home" && unit) { changeBlock(() => { delete state.layout.moves[placeOf(unit)]; }); return; }
+    if (name === "center" && unit) {
+      const box = unitBox(scene(), unit);
+      changeBlock(() => {
+        const moved = [Math.round((960 - box[2]) / 2), ...box.slice(1)];
+        if (unit.startsWith("own:")) extrasOf(slideNow()).find(({ id }) => "own:" + id === unit).box = moved;
+        else state.layout.moves[placeOf(unit)] = moved;
+      });
+      return;
+    }
     if (name === "tone") {
       const plate = extrasOf(slideNow()).find(({ id }) => unit === "own:" + id);
       const names = Object.keys(tones);
@@ -735,7 +807,7 @@ export function mountPitchEditor(root, { source, canStore, openEconomy }) {
       area.dataset.hint = item.hint ?? "Текст";
       writeRich(area, item.text, { ...item, gap: 0 });
       const row = el("div", { className: "pitch-row" }, el("div", { className: "pitch-row-head" }, el("span", { className: "pitch-label" }, item.label)));
-      const stale = item.key && state.edits[item.key] && draft[item.key] && state.edits[item.key].base !== draft[item.key].text;
+      const stale = item.key && state.edits[item.key] && draft[item.key] && state.edits[item.key].base !== baseOf(item.key);
       const note = (stale ? "Факт на «Сверке» изменился после вашей правки. " : "") + (draft[item.key]?.note || "");
       if (note) row.append(el("p", { className: "small" }, note));
       row.append(area);
@@ -760,7 +832,7 @@ export function mountPitchEditor(root, { source, canStore, openEconomy }) {
     const box = find(".pitch-block");
     box.hidden = !slide.area;
     if (!slide.area) return;
-    const block = state.blocks[slide.id];
+    const block = blockOf(slide);
     const shown = block?.type ?? editBlock(slide, undefined, mainFields(slide).some(({ key }) => textOf(key).trim()))?.type ?? "text";
     const types = el("fieldset", { className: "segments recipient" }, el("legend", {}, "Что на слайде"), ...Object.entries(blockTypes).filter(([type]) => type !== "chart" || !slide.noChart || shown === "chart").map(([type, name]) => {
       const radio = el("input", { type: "radio", name: "block-type", value: type, checked: shown === type });
@@ -834,7 +906,7 @@ export function mountPitchEditor(root, { source, canStore, openEconomy }) {
   /* График */
 
   function changeChart(change, rebuild = false) {
-    change(state.blocks[slideNow().id].chart);
+    change(ownBlock("chart").chart);
     find("#pitch-message").textContent = "";
     save();
     renderPreview();
@@ -845,7 +917,7 @@ export function mountPitchEditor(root, { source, canStore, openEconomy }) {
   }
 
   function renderChartStatus() {
-    const { chart } = state.blocks[slideNow().id];
+    const { chart } = blockOf(slideNow());
     const { data, problem } = readChart(chart);
     // Отмечаем и то значение, которое выделилось само.
     const main = chart.accent ?? data?.accent;
@@ -869,9 +941,9 @@ export function mountPitchEditor(root, { source, canStore, openEconomy }) {
     const slide = slideNow();
     const box = find(".pitch-chart");
     const { calc } = source();
-    box.hidden = !slide.area || state.blocks[slide.id]?.type !== "chart";
+    box.hidden = !slide.area || blockOf(slide)?.type !== "chart";
     if (box.hidden) { box.replaceChildren(); return; }
-    const { chart } = ownBlock("chart");
+    const chart = blockOf(slide).chart ?? ownBlock("chart").chart;
     const title = el("h3", {}, "Данные графика");
     const field = (id, label, value, placeholder, change) => {
       const input = el("input", { type: "text", id, value, placeholder, autocomplete: "off" });
@@ -886,21 +958,37 @@ export function mountPitchEditor(root, { source, canStore, openEconomy }) {
       label.append(el("b", {}, name), el("span", {}, chartHints[type]));
       return label;
     }));
+    const paste = event => {
+      const table = parseTable(event.clipboardData.getData("text/plain"));
+      if (!table) return;
+      event.preventDefault();
+      if (!isBlank && !confirm("Заменить числа в таблице вставленными?")) return;
+      const { lost, title, unit, ...cells } = table;
+      changeChart(chart => {
+        delete chart.accent;
+        Object.assign(chart, cells, { calc: null });
+        while (chart.rows.length < 2) chart.rows.push({ label: "", values: chart.series.map(() => "") });
+        if (!chart.title.trim()) chart.title = title;
+        if (!chart.unit.trim()) chart.unit = unit;
+      }, true);
+      find("#chart-calc-note").textContent = "Вставлено строк: " + cells.rows.length + "." + (lost ? " Лишнее не поместилось: до " + MAX_ROWS + " строк и " + MAX_SERIES + " столбцов чисел." : "");
+    };
     const cell = (label, value, placeholder, change, numeric = false) => {
       const input = el("input", { type: "text", value, placeholder, autocomplete: "off", "aria-label": label });
       if (numeric) input.inputMode = "decimal";
       input.addEventListener("input", () => changeChart(chart => { change(chart, input.value); chart.calc = null; }));
+      input.addEventListener("paste", paste);
       return el("td", {}, input);
     };
     const single = chart.series.length === 1;
-    const canAccent = single && chart.type !== "stack";
+    const canAccent = single && !["stack", "pie", "funnel"].includes(chart.type);
     const accented = r => {
       const radio = el("input", { type: "radio", name: "chart-accent", checked: chart.accent === r, "aria-label": "Выделить цветом строку " + (r + 1) });
       radio.addEventListener("change", () => changeChart(chart => { chart.accent = r; }));
       return el("td", { className: "chart-accent" }, radio);
     };
     const table = el("table", { className: "chart-table" },
-      el("caption", {}, "Числа пишите без единиц: 1 200,5"),
+      el("caption", {}, "Числа пишите без единиц: 1 200,5. Диапазон из Excel или Google Таблиц можно вставить в любую ячейку"),
       el("thead", {}, el("tr", {}, el("th", { scope: "col" }, "Подпись"),
         ...chart.series.map((name, s) => {
           if (single) return el("th", { scope: "col" }, "Число");
@@ -914,12 +1002,12 @@ export function mountPitchEditor(root, { source, canStore, openEconomy }) {
         ...(canAccent ? [accented(r)] : []),
         el("td", {}, button("×", "chart-remove", () => changeChart(chart => { chart.rows.splice(r, 1); chart.calc = null; if (chart.accent === r) delete chart.accent; else if (chart.accent > r) chart.accent--; }, true), { "aria-label": "Убрать строку " + (r + 1), disabled: chart.rows.length <= 2 }))))));
 
-    const places = state.template.slides.filter(item => item.area && (item === slide || !item.noChart && isBlankBlock("chart", state.blocks[item.id])));
+    const places = state.template.slides.filter(item => item.area && (item === slide || !item.noChart && isBlankBlock("chart", blockOf(item))));
     const select = el("select", { id: "chart-slide" }, ...places.map(item => el("option", { value: item.id }, (state.template.slides.indexOf(item) + 1) + ". " + item.title)));
     select.value = slide.id;
     select.addEventListener("change", () => {
       state.blocks[select.value] = { ...state.blocks[select.value], type: "chart", chart };
-      delete state.blocks[slide.id].chart;
+      delete ownBlock("text").chart;
       state.blocks[slide.id].type = "text";
       state.slide = select.value;
       save();
@@ -927,18 +1015,26 @@ export function mountPitchEditor(root, { source, canStore, openEconomy }) {
       find("#chart-slide").focus({ preventScroll: true });
     });
     const isBlank = chart.rows.every(({ label, values }) => !label.trim() && values.every(value => !value.trim()));
-    const fromCalc = button("Взять цифры из калькулятора", "btn-compact", () => {
-      if (!isBlank && !confirmed(fromCalc, "Заменить числа в таблице?")) return;
-      changeChart(chart => {
-        const number = value => String(Math.round(value * 100) / 100).replace(".", ",").replace("-", "−");
-        delete chart.accent;
-        Object.assign(chart, { type: "hbar", title: "Выручка и расходы за месяц, прогноз", unit: "₽", series: [""], calc: JSON.stringify(calc),
-          rows: [{ label: "Выручка", values: [number(calc.revenue)] }, { label: "Расходы до налогов", values: [number(calc.expenses)] }] });
-      }, true);
-    }, { id: "chart-calc", disabled: !calc });
+    const number = value => String(Math.round(value * 100) / 100).replace(".", ",").replace("-", "−");
+    const rows = list => list.map(([label, value]) => ({ label, values: [number(value)] }));
+    const fromCalculator = (text, id, chartFrom, isReady) => {
+      const node = button(text, "btn-compact", () => {
+        if (!isBlank && !confirmed(node, "Заменить числа в таблице?")) return;
+        changeChart(chart => {
+          delete chart.accent;
+          Object.assign(chart, { series: [""], calc: JSON.stringify(calc), axisX: "", axisY: "" }, chartFrom());
+        }, true);
+      }, { id, disabled: !isReady });
+      return node;
+    };
+    const fromCalc = fromCalculator("Взять цифры из калькулятора", "chart-calc", () => ({ type: "hbar", title: "Выручка и расходы за месяц, прогноз", unit: "₽", rows: rows([["Выручка", calc.revenue], ["Расходы до налогов", calc.expenses]]) }), calc);
+    const funnelCalc = fromCalculator("Воронка", "chart-funnel", () => ({ type: "funnel", title: "Воронка за месяц, прогноз", unit: "человек",
+      rows: rows(calc.funnel.map(([label, value], i, all) => [i && all[i - 1][1] ? label + ", " + (value / all[i - 1][1]).toLocaleString("ru-RU", { style: "percent", maximumFractionDigits: 1 }).replace(/\s/gu, "") : label, value])) }), calc?.funnel?.[0][1]);
+    const scenarioCalc = fromCalculator("Три сценария", "chart-scenarios", () => ({ type: "bar", title: "Выручка и прибыль по сценариям, прогноз", unit: "₽", series: ["Выручка", "Прибыль после налогов"],
+      rows: calc.scenarios.map(({ title, revenue, profit }) => ({ label: title, values: [number(revenue), number(profit)] })) }), calc?.scenarios);
     const remove = button("Убрать график", "text-btn", () => {
       if (!isBlank && !confirmed(remove, "Точно убрать график?")) return;
-      changeBlock(() => { delete state.blocks[slide.id].chart; state.blocks[slide.id].type = "text"; });
+      changeBlock(() => { delete ownBlock("text").chart; state.blocks[slide.id].type = "text"; });
       find('[name="block-type"]:checked').focus({ preventScroll: true });
     });
 
@@ -946,6 +1042,9 @@ export function mountPitchEditor(root, { source, canStore, openEconomy }) {
       el("div", { className: "chart-fields" },
         field("chart-title", "Название", chart.title, "Выручка по месяцам", (chart, value) => { chart.title = value; }),
         field("chart-unit", "Единицы", chart.unit, "тыс. ₽", (chart, value) => { chart.unit = value; }),
+        ...(hasAxes(chart.type) ? [
+          field("chart-axis-x", "Подпись оси снизу", chart.axisX ?? "", "Можно не заполнять", (chart, value) => { chart.axisX = value; }),
+          field("chart-axis-y", "Подпись оси слева", chart.axisY ?? "", "Можно не заполнять", (chart, value) => { chart.axisY = value; })] : []),
         el("label", { className: "chart-field" }, "На каком слайде", select)),
       el("div", { className: "chart-scroll" }, table),
       el("div", { className: "chart-actions" },
@@ -955,7 +1054,8 @@ export function mountPitchEditor(root, { source, canStore, openEconomy }) {
           const last = chart.series.length - 1;
           if (chart.rows.some(row => row.values[last].trim()) && !confirmed(event.currentTarget, "Точно убрать столбец?")) return;
           changeChart(chart => { chart.series.pop(); chart.rows.forEach(row => row.values.pop()); chart.calc = null; }, true);
-        })]), fromCalc, remove),
+        })]), remove),
+      el("div", { className: "chart-actions" }, el("span", { className: "small" }, "Из калькулятора:"), fromCalc, funnelCalc, scenarioCalc),
       ...(calc ? [] : [el("p", { className: "small" }, "Калькулятор: впишите свои цифры и нажмите «Добавить расчёт». ", button("Открыть калькулятор", "text-btn", openEconomy))]),
       el("p", { className: "small", id: "chart-calc-note" }), el("p", { className: "chart-status", id: "chart-status", role: "status" }));
     renderChartStatus();
@@ -964,11 +1064,81 @@ export function mountPitchEditor(root, { source, canStore, openEconomy }) {
   /* Итог и выгрузка */
 
   // Графики, которые автор начал, но они ещё не готовы.
-  const brokenCharts = () => state.template.slides.filter(slide => slide.area && state.blocks[slide.id]?.type === "chart" && !chartOf(slide));
+  const brokenCharts = () => state.template.slides.filter(slide => slide.area && blockOf(slide)?.type === "chart" && !chartOf(slide));
+
+  const gapsOf = slide => mainFields(slide).filter(field => isGap(field, slide));
+
+  function renderReady() {
+    const { slides } = state.template;
+    const empty = slides.filter(slide => gapsOf(slide).length);
+    const stale = slides.filter(isStale);
+    const skipped = state.base.slides.filter(({ id }) => !slides.some(slide => slide.id === id));
+    find("#pitch-ready").hidden = !empty.length && !stale.length && !skipped.length;
+    find("#pitch-ready-title").textContent = empty.length ? "Чего не хватает" : stale.length ? "Проверьте свои правки" : "Пропущенные слайды";
+    find("#pitch-ready-about").textContent = empty.length ? "Допишите, пропустите слайд или оставьте как есть: в PowerPoint на пустом месте будет подсказка, в показе её не видно."
+      : stale.length ? "Ваши правки важнее и остались на месте." : "Их не будет в файле.";
+    const go = slide => { state.slide = slide.id; render(); find(".pitch-tools").scrollIntoView({ block: "start" }); };
+    const row = (title, about, ...actions) => el("li", {}, el("div", {}, el("b", {}, title), el("p", { className: "small" }, about)), el("div", { className: "ready-actions" }, ...actions));
+    const official = state.base.official ? " Слайд есть в шаблоне акселератора: если его нет в файле, уточните у организаторов, можно ли так." : "";
+    find(".ready-list").replaceChildren(
+      ...empty.map(slide => row(slide.title, gapsOf(slide).map(({ label, hint }) => (mainFields(slide).length > 1 ? label + ": " : "") + hint).join(" "),
+        button("Дописать", "btn-compact", () => {
+          go(slide);
+          const item = scene().find(({ key }) => key === gapsOf(slide)[0]?.key) ?? scene().find(({ id }) => id?.startsWith("card:"));
+          if (compact.matches) find(".pitch-texts").open = true;
+          focusEnd(find((compact.matches ? '.pitch-fields [data-id="' + item?.id + '"] .rich' : '.pitch-preview [data-id="' + item?.id + '"] .slide-words')));
+        }),
+        ...(slides.length > 1 ? [button("Пропустить", "text-btn", () => skipSlides([slide.id]), { "aria-label": "Пропустить слайд «" + slide.title + "»" })] : []))),
+      ...(empty.length > 1 && empty.length < slides.length ? [row("Пропустить все пустые", "В файле останется слайдов: " + (slides.length - empty.length) + "." + official, button("Пропустить все", "btn-compact", () => skipSlides(empty.map(({ id }) => id)), { id: "skip-empty" }))] : []),
+      ...stale.map(slide => row(slide.title, "Факт на «Сверке» изменился после того, как вы правили этот слайд.", button("Проверить", "btn-compact", () => go(slide)),
+        button("Взять из фактов", "text-btn", () => changeBlock(() => { delete state.blocks[slide.id]; delete state.edits[slide.id]; })))),
+      ...(skipped.length ? [row("Пропущено: " + skipped.map(({ title }) => title).join(", "), "Их можно вернуть в любой момент." + official, button("Вернуть", "btn-compact", () => find('[data-slide="restore"]').click()))] : []));
+  }
+  find("#pitch-gaps").addEventListener("click", () => { find("#pitch-ready").scrollIntoView({ block: "center" }); find("#pitch-ready").focus({ preventScroll: true }); });
+
+  /* Показ на весь экран: без подсказок, ровно то, что уйдёт в файл */
+
+  let shown = 0;
+  function renderShow() {
+    const { slides } = state.template;
+    shown = Math.min(slides.length - 1, Math.max(0, shown));
+    find(".show-slide").replaceChildren(slideNode(state.template, slides[shown], dataOf()));
+    find("#show-count").textContent = shown + 1 + " из " + slides.length;
+    find('[data-show="prev"]').disabled = shown === 0;
+    find('[data-show="next"]').disabled = shown === slides.length - 1;
+  }
+  function openShow() {
+    shown = state.template.slides.indexOf(slideNow());
+    renderShow();
+    const dialog = find(".pitch-show");
+    dialog.showModal();
+    // Во встроенных браузерах полного экрана может не быть, окно всё равно занимает всю страницу.
+    dialog.requestFullscreen?.().catch(() => {});
+  }
+  find("#pitch-play").addEventListener("click", openShow);
+  const turnShow = step => { shown += step; renderShow(); };
+  find(".pitch-show").addEventListener("click", event => {
+    const act = event.target.closest("[data-show]")?.dataset.show;
+    if (act === "close") find(".pitch-show").close();
+    else if (act) turnShow(act === "next" ? 1 : -1);
+  });
+  find(".pitch-show").addEventListener("keydown", event => {
+    const step = { ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[event.key];
+    if (step) { event.preventDefault(); turnShow(step); }
+  });
+  find(".pitch-show").addEventListener("close", () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    state.slide = state.template.slides[shown].id;
+    render();
+    find("#pitch-play").focus({ preventScroll: true });
+  });
+  document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && find(".pitch-show").open) find(".pitch-show").close(); });
 
   function renderSummary() {
     const { slides } = state.template;
-    const gaps = slides.filter(slide => mainFields(slide).some(field => isGap(field, slide))).length;
+    renderReady();
+    const gaps = slides.filter(slide => gapsOf(slide).length).length;
+    find("#pitch-gaps").hidden = !gaps;
     const data = dataOf();
     const long = slides.filter(slide => sceneOf(state.template, slide, data).some(({ fits }) => fits === false)).map(({ title }) => "«" + title + "»");
     const parts = [gaps ? "Готово " + (slides.length - gaps) + " из " + plural(slides.length, "слайда", "слайдов", "слайдов") + ", пустые места останутся с подсказкой." : "Все слайды заполнены, проверьте тексты."];
@@ -991,7 +1161,7 @@ export function mountPitchEditor(root, { source, canStore, openEconomy }) {
         return [key, new Uint8Array(await response.arrayBuffer())];
       })));
       const file = new Blob([buildPitch(template, dataOf(), { images })], { type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" });
-      const name = plain(textOf("name")).replace(/[\\/:*?"<>|\s]+/gu, " ").trim().slice(0, 80) || "Проект";
+      const name = (canStore() ? "" : "Демо, ") + plain(textOf("name")).replace(/[\\/:*?"<>|\s]+/gu, " ").trim().slice(0, 80) || "Проект";
       const link = el("a", { href: URL.createObjectURL(file), download: name + ", " + template.fileName + ".pptx" });
       document.body.append(link);
       link.click();
@@ -1023,8 +1193,9 @@ export function mountPitchEditor(root, { source, canStore, openEconomy }) {
   return {
     // Факты могли измениться на «Сверке»: неправленые поля берут новое, правки остаются.
     open() {
-      const { facts, parts, economy } = source();
-      draft = draftPitch(facts, { parts, economy });
+      const { facts, economy, extra = {} } = source();
+      draft = draftPitch(facts, { economy });
+      for (const [key, text] of Object.entries(extra)) draft[key] = { text, note: "", block: autoBlock(text)?.block ?? null, rest: "" };
       const name = facts.name ?? "";
       if (!state) {
         const saved = canStore() ? readDraft(name) : null;

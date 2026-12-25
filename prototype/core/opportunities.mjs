@@ -376,6 +376,7 @@ export const opportunities = [
     "cost": "Бесплатно",
     "legal": "Без юрлица",
     "url": "https://elka.dpir.party/",
+    "eventDate": "2027-01-08",
     "dates": "Подведение итогов 8 января 2027",
     "expiresAt": "2027-01-08T00:00:00+03:00"
   },
@@ -432,6 +433,7 @@ export const opportunities = [
     "cost": "190 000 ₽ (Fast Track) / бесплатно (sk.ru)",
     "legal": "Нужно ЮЛ РФ для статуса",
     "url": "https://fasttrack.sk.ru/",
+    "eventDate": "2027-01-13",
     "dates": "Потоки Fast Track: 13–21 января 2027",
     "expiresAt": "2027-01-22T00:00:00+03:00",
     "applyFormId": "skolkovo-resident"
@@ -2249,7 +2251,8 @@ const pilotPattern = /пилот|регистрац|аккаунт|пользо�
 const mvpPattern = /\bmvp\b|прототип|рабоч\p{L}*\s+продукт|работающ\p{L}*\s+продукт|бета|демо|сайт|бот|приложен|сервис|сборщик/iu;
 
 export function detectProfile(facts = {}) {
-  const stageText = String(facts.stage ?? "").trim();
+  // Стадию подтверждают и сами слова автора, и его результаты.
+  const stageText = [facts.stage, facts.results].map(text => String(text ?? "").trim()).filter(Boolean).join("\n");
   const fullText = Object.values(facts).map(v => String(v ?? "")).join("\n");
 
   const explicitlyNoSales = noSalesPattern.test(stageText);
@@ -2313,7 +2316,7 @@ export function diagnoseGaps(facts = {}, profile = detectProfile(facts)) {
   const val = key => String(facts[key] ?? "").trim();
   const problem = val("problem");
   const audience = val("audience");
-  const stage = val("stage");
+  const stage = [val("stage"), val("results")].filter(Boolean).join("\n");
   const team = val("team");
   const ask = val("ask");
 
@@ -2376,7 +2379,7 @@ export function diagnoseGaps(facts = {}, profile = detectProfile(facts)) {
   if (!problem) {
     gaps.push({
       field: "problem",
-      title: "Не заполнена проблема и решение",
+      title: "Не заполнена проблема",
       detail: "Сформулируйте в 2–3 предложениях, какую задачу клиент решает сейчас дорого или долго и что меняет ваш продукт."
     });
   }
@@ -2471,11 +2474,82 @@ export function buildNextSteps(facts = {}, profile = detectProfile(facts), rawTe
   return (byStage[profile.stage] ?? byStage.idea).filter(Boolean).slice(0, 4);
 }
 
-export function recommendOpportunities(facts = {}, { rawText = "", now = Date.now() } = {}) {
-  const hasFacts = Object.values(facts).some(value => String(value ?? "").trim());
-  const profile = detectProfile(facts);
+// Требования, которые прямо видны в описании программы. Остальное честно отправляем проверять на официальную страницу.
+const hints = [
+  [/студент|аспирант/iu, "Участник учится: студент или аспирант", facts => (/студент|аспирант|бакалавр|магистр|учусь/iu.test(facts) ? "В ваших фактах учёба упомянута, проверьте, подходит ли вуз и форма." : "В ваших фактах об учёбе ничего нет.")],
+  [/(\d+)[–-](\d+)\s+лет/iu, "Возраст", () => "Возраст в фактах не хранится, сверьте сами."],
+  [/из\s+\d+-\d+\s+человек/iu, "Размер команды", () => "Сверьте с числом людей в вашей команде."],
+  [/18\+/u, "Участие с 18 лет", () => "Возраст в фактах не хранится, сверьте сами."],
+  [/компани/iu, "Может понадобиться юрлицо", facts => (/\bооо\b|\bип\b|юрлиц|самозанят/iu.test(facts) ? "Статус в ваших фактах есть, сверьте его с условиями." : "О статусе (самозанятый, ИП, ООО) в ваших фактах ничего нет.")],
+  [/участник\p{L}*\s+проекта|резидент/iu, "Может понадобиться статус участника или резидента", () => "Уточните, выдаётся ли он до подачи."],
+  [/москв|кластер «ломоносов»|физтех\.клуб|очн/iu, "Очное участие", () => "Город проекта в фактах не хранится: проверьте, сможете ли приехать."],
+  [/петербург/iu, "Финал в Санкт-Петербурге", () => "Заложите дорогу."]
+];
+const factTitles = { name: "название", problem: "проблема", solution: "решение", audience: "для кого", stage: "стадия", results: "результаты", team: "команда", ask: "запрос", market: "рынок", business: "бизнес-модель" };
 
-  const active = opportunities.filter(item => !item.expiresAt || now < Date.parse(item.expiresAt));
+/** Статус набора с учётом правок сотрудника: его отметка и даты важнее записи в исходном списке. */
+export function statusOf(item, now = Date.now()) {
+  if (item.isClosed) return "closed";
+  const today = new Date(now + 3 * 3600000).toISOString().slice(0, 10);
+  if (item.openFrom && item.openFrom > today) return "soon";
+  if (item.deadline) return item.deadline < today ? "closed" : "open";
+  return item.status ?? null;
+}
+
+/**
+ * Почему программа попала в подборку: только совпадения по словам каталога и фактам автора, без процентов.
+ * needed: ключи фактов, которые понадобятся для заявки. Поля каталога requirements, documents, benefits (списки строк) показываем как есть, когда они появятся.
+ */
+export function explainOpportunity(item, facts, profile, needed = ["name", "problem", "solution", "stage", "team"]) {
+  const text = Object.values(facts).join("\n");
+  const about = item.title + ". " + item.summary;
+  const hasStage = Boolean(profile.isStageKnown || String(facts.stage ?? "").trim() || String(facts.results ?? "").trim());
+  const matched = [];
+  const check = [];
+  if (!hasStage) check.push("Стадия в фактах не указана, поэтому подбор приблизительный.");
+  else if (item.stages.includes(profile.stage)) matched.push("Стадия: " + stageLabels[profile.stage]);
+  else check.push("Программа для другой стадии: " + item.stages.map(key => stageLabels[key]).join(", ") + ".");
+  const domains = item.domains.filter(key => key !== "all" && profile.domains.includes(key));
+  if (domains.length) matched.push("Направление: " + domains.map(key => domainLabels[key]).join(", "));
+  else if (item.domains.includes("all")) matched.push("Направление: берут любые проекты");
+  else check.push("Направление программы: " + item.domains.map(key => domainLabels[key]).join(", ") + ". В ваших фактах совпадения не нашлось.");
+  // Цель считаем совпавшей, только если автор сам её назвал в запросе.
+  const goals = String(facts.ask ?? "").trim() ? item.goals.filter(key => profile.goals.includes(key)) : [];
+  if (goals.length) matched.push("Ваша задача: " + goals.map(key => goalLabels[key].toLowerCase()).join(", "));
+  else if (!String(facts.ask ?? "").trim()) check.push("Запрос не заполнен: неизвестно, что вам нужно сейчас.");
+  if (/работающ\p{L}*\s+mvp|прототип/iu.test(about) && profile.stage === "idea") check.push("Нужен работающий прототип, а в фактах его нет.");
+  const status = statusOf(item);
+  if (status === "closed") check.push("Приём завершён. " + (item.schedule ? item.schedule + "." : "Следите за новым набором."));
+  if (status === "unannounced") check.push("Набор пока не объявлен: можно готовить черновик.");
+  if (item.legal && item.legal !== "Без юрлица") check.push("Кто может участвовать: " + item.legal + ".");
+  if (item.cost && !/^бесплатно$/iu.test(item.cost)) check.push("Стоимость: " + item.cost + ".");
+  if (Array.isArray(item.requirements)) check.push(...item.requirements);
+  else {
+    for (const [pattern, title, answer] of hints) if (pattern.test(about) && !(item.legal && title.includes("юрлицо"))) check.push(title + ". " + answer(text));
+    check.push("Полные требования в каталоге не записаны. Сверьте их на официальной странице.");
+  }
+  const missing = needed.filter(key => !String(facts[key] ?? "").trim()).map(key => factTitles[key] ?? key);
+  return {
+    matched, check, missing,
+    documents: Array.isArray(item.documents) ? item.documents : null,
+    benefits: Array.isArray(item.benefits) ? item.benefits : [...(item.funding ? ["Поддержка: " + item.funding] : []), item.summary],
+    next: missing.length ? "Допишите на «Сверке»: " + missing.join(", ") + "."
+      : item.applyFormId ? "Откройте поля заявки, проверьте черновик и перенесите его в форму на сайте программы."
+        : item.messageRecipient ? "Соберите пост, поправьте под себя и отправьте в чат."
+          : "Откройте официальную страницу и проверьте срок и условия."
+  };
+}
+
+export function recommendOpportunities(facts = {}, { rawText = "", now = Date.now(), known = {}, items: catalog = opportunities } = {}) {
+  const hasFacts = Object.values(facts).some(value => String(value ?? "").trim());
+  // known: стадия и темы, которые автор выбрал в профиле. Они важнее догадок по тексту.
+  const found = detectProfile(facts);
+  const domains = [...new Set([...(known.domains ?? []), ...found.domains])];
+  const stage = known.stage ?? found.stage;
+  const profile = { ...found, stage, stageLabel: stageLabels[stage], domains, domainLabels: domains.map(key => domainLabels[key]), isStageKnown: Boolean(known.stage),
+    ...(known.goals?.length ? { goals: known.goals, goalLabels: known.goals.map(key => goalLabels[key]) } : {}) };
+
+  const active = catalog.filter(item => !item.expiresAt || now < Date.parse(item.expiresAt));
   const statusBoost = { open: 18, soon: 10, ongoing: 6, unannounced: 0, closed: -6 };
   const evaluated = active.map(item => {
     const specificDomains = item.domains.filter(domain => domain !== "all");
@@ -2492,7 +2566,7 @@ export function recommendOpportunities(facts = {}, { rawText = "", now = Date.no
       (item.category === "osp" ? 30 : 0) +
       matchedGoals.length * 14 +
       matchedDomains.length * 12 +
-      (statusBoost[item.status] ?? 0) +
+      (statusBoost[statusOf(item, now)] ?? 0) +
       paidPenalty +
       (item.stages[0] === profile.stage ? 4 : 2) +
       (item.applyFormId || item.messageRecipient ? 4 : 0);
@@ -2500,7 +2574,8 @@ export function recommendOpportunities(facts = {}, { rawText = "", now = Date.no
     return {
       ...item,
       categoryLabel: categoryLabels[item.category],
-      statusLabel: statusLabels[item.status] ?? "",
+      status: statusOf(item, now),
+      statusLabel: statusLabels[statusOf(item, now)] ?? "",
       goalLabels: item.goals.map(key => goalLabels[key]),
       matchedDomains,
       matchedGoals,

@@ -102,8 +102,37 @@ test("Пустой заголовок перед следующим заголо
   assert.equal(review[3].state, "missing");
 });
 
+// Прежний демопроект: короткая заявка и презентация с подписями вразнобой.
+const twoVersions = [
+  {
+    name: "Заявка_весна.pdf",
+    date: "2026-04-12",
+    pages: [
+      [
+        "1. Название проекта: Тестовый стенд «Сфера»",
+        "2. Стадия проекта: Прототип (MVP без продаж)",
+        "Проблема и решение:",
+        "Инженеры вручную сверяют логи датчиков перед испытаниями.",
+        "Наш сервис находит аномалии за 2 минуты до запуска стенда.",
+        "• Платящие клиенты — 0, проведено 4 интервью",
+        "Команда: 2 студента МФТИ (разработка и алгоритмы)"
+      ].join("\n")
+    ]
+  },
+  {
+    name: "Презентация_демо.pdf",
+    date: "2026-12-10",
+    pages: [
+      "Название проекта\nТестовый стенд «Сфера»",
+      "Текущая стадия\nПилот на 2 производствах, 1 платящий клиент\n\nКлиенты\n2 пилотных завода, 1 оплаченный контракт (80 тыс. ₽/мес)",
+      "Состав команды\n3 человека: 2 разработчика МФТИ + менеджер по продажам\n\nВыручка за месяц — 80 тыс. ₽",
+      "Что дальше\nИщем 3 производства для платного пилота\nЗапуск за две недели"
+    ]
+  }
+];
+
 test("Реальные формы «Физтех.Идея» и «Студенческий стартап» проходят валидацию и находят расхождения", () => {
-  const ideaReview = reviewDocuments(formById("phystech-idea"), demoDocuments);
+  const ideaReview = reviewDocuments(formById("phystech-idea"), twoVersions);
   const byKey = Object.fromEntries(ideaReview.map(f => [f.key, f]));
   assert.equal(byKey.name.state, "confirm");
   assert.equal(byKey.name.options[0].sources.length, 2);
@@ -114,7 +143,7 @@ test("Реальные формы «Физтех.Идея» и «Студенч�
   assert.equal(byKey.team.state, "conflict");
   assert.equal(byKey.goal.state, "missing");
 
-  const fsiReview = reviewDocuments(formById("student-startup"), demoDocuments);
+  const fsiReview = reviewDocuments(formById("student-startup"), twoVersions);
   const fsiByKey = Object.fromEntries(fsiReview.map(f => [f.key, f]));
   assert.equal(fsiByKey.stage.state, "conflict");
   assert.equal(fsiByKey.commercialization.state, "confirm");
@@ -162,14 +191,31 @@ test("One-pager собирает слайды презентации, стади
   const pages = ["Проблема\nДолго", "Решение\nБыстро", "ЦА\nКофейни", "Стадия: Пилот\nВыручка: 40 тыс. ₽", "Команда\nДвое", "Что ищем\nСети от 10 точек"];
   const review = reviewDocuments(formById("one-pager"), [{ name: "Питч.pdf", pages }]);
   const by = Object.fromEntries(review.map(field => [field.key, field]));
-  assert.deepEqual(review.map(field => field.key), ["name", "problem", "audience", "stage", "team", "ask"]);
+  assert.deepEqual(formById("one-pager").filter(field => !field.extra).map(field => field.key), ["name", "problem", "solution", "audience", "stage", "results", "team", "ask"]);
   assert.equal(by.name.state, "missing");
-  assert.equal(by.problem.options.at(-1).value, "Долго\nБыстро");
-  assert.equal(by.stage.options.at(-1).value, "Пилот\n40 тыс. ₽");
+  assert.deepEqual(["problem", "solution", "stage", "results"].map(key => by[key].options.map(option => option.labelled ?? option.value)), [["Долго"], ["Быстро"], ["Пилот"], ["Выручка: 40 тыс. ₽"]]);
   assert.equal(by.ask.options[0].value, "Сети от 10 точек");
   assert.ok(buildDraft(review).fields.every(field => field.value === ""));
   assert.equal(buildDraft(review, { stage: "Пилот" }).officeUpdate, null);
   assert.deepEqual(buildDraft(review, { stage: "Пилот" }, { shareStatus: true }).officeUpdate, { stage: "Пилот" });
+});
+
+test("Общий заголовок «Проблема и решение» делится, только когда решение начинается явно", () => {
+  const read = page => Object.fromEntries(reviewDocuments(formById("one-pager"), [{ name: "x", pages: [page] }]).map(field => [field.key, field.options]));
+  const split = read("Проблема и решение\nЛоги сверяют вручную.\nНаш сервис находит аномалии за 2 минуты.");
+  assert.deepEqual([split.problem[0].value, split.solution[0].value], ["Логи сверяют вручную.", "Наш сервис находит аномалии за 2 минуты."]);
+  assert.deepEqual([split.problem[0].sources[0].line, split.solution[0].sources[0].line], [2, 3]);
+  const whole = read("Проблема и решение\nЛоги сверяют вручную.\nЭто занимает день.");
+  assert.equal(whole.problem[0].value.replace(/\n/gu, " "), "Логи сверяют вручную. Это занимает день.");
+  assert.deepEqual(whole.solution, []);
+});
+
+test("Демопроект отвечает на все вопросы, версии расходятся в стадии, результатах и команде", () => {
+  const review = reviewDocuments(formById("one-pager"), demoDocuments);
+  assert.deepEqual(review.filter(field => !field.options.length).map(field => field.key), []);
+  const state = Object.fromEntries(review.map(field => [field.key, field.state]));
+  assert.equal(state.name, "confirm");
+  for (const key of ["stage", "results", "team"]) assert.equal(state[key], "conflict", key);
 });
 
 test("В one-pager старая и новая стадия из двух документов расходятся", () => {

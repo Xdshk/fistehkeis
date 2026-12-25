@@ -1,7 +1,7 @@
 // Слайд как список готовых элементов: из него строятся и превью, и файл PowerPoint. Размеры в пунктах, слайд 960×540.
-import { readChart } from "./chart.mjs?v=20261225o";
-import { plain, heightOf, fitText, tableHeights, TABLE_SIZES } from "./text-fit.mjs?v=20261225o";
-import { applyLayout } from "./arrange.mjs?v=20261225o";
+import { readChart } from "./chart.mjs?v=20261225p";
+import { plain, heightOf, fitText, tableHeights, TABLE_SIZES } from "./text-fit.mjs?v=20261225p";
+import { applyLayout } from "./arrange.mjs?v=20261225p";
 
 /* Блок слайда: карточки, таблица, график или картинка. Автор может переключать вид, данные других видов остаются в черновике. */
 
@@ -165,16 +165,16 @@ export function buildScene(template, slide, { texts = {}, blocks = {}, sizes = {
     const labelHeight = has("label") ? 24 : 0;
     const valueHeight = has("value") ? Math.max(...shown("value").map(text => heightOf(text, valueSize, inner - 15, 0, true))) + 4 : 0;
     const room = h - 22 - labelHeight - valueHeight;
-    const textSize = own("text") ?? common("text", [15, 14, 13, 12, 11, 10], room);
+    const textSize = own("text") ?? common("text", [20, 18, 16, 15, 14, 13, 12, 11, 10], Math.min(room, 130));
     const textHeight = has("text") ? Math.max(...shown("text").map(text => heightOf(text, textSize, inner - 15, 0.35))) + 4 : 0;
-    const height = Math.min(h, Math.max(150, 22 + labelHeight + valueHeight + textHeight));
+    const height = Math.min(h, Math.max(190, 22 + labelHeight + valueHeight + textHeight));
     items.forEach((item, index) => {
       const isDark = index === accent;
       const style = styles(isDark);
       const left = x + index * (width + gap);
       nodes.push({ type: "rect", unit: "card:" + item.index, box: [left, y, width, height], fill: isDark ? look.dark : look.fill, radius: 9 });
       let top = y + 10;
-      if (labelHeight) put(item, "label", [left + 11, top, inner, labelHeight], style.label, [11, 10, 9], "ctr");
+      if (labelHeight) put(item, "label", [left + 11, top, inner, labelHeight], style.label, [14, 13, 12, 11, 10, 9], "ctr");
       top += labelHeight;
       if (valueHeight) put(item, "value", [left + 11, top, inner, valueHeight], style.value, [valueSize]);
       top += valueHeight;

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a0a0b">
+  <title>Кабинет МФТИ</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../ui/style.css?v=20261225p">
+  <link rel="stylesheet" href="office.css?v=20261225p">
+  <script type="module" src="app.mjs?v=20261225p"></script>
+</head>
+<body class="office">
+  <div class="roles">
+    <div class="roles-inner">
+      <nav aria-label="Режим прототипа">
+        <a href="../ui/index.html" id="role-founder">Основатель</a>
+        <span aria-current="page">Кабинет МФТИ</span>
+      </nav>
+      <p>Демо-переключение ролей: входа и прав доступа пока нет</p>
+    </div>
+  </div>
+  <div class="frame">
+    <aside class="side">
+      <div class="side-top">
+        <a class="side-brand" href="#/overview">Одна заявка<span>Кабинет МФТИ</span></a>
+        <button type="button" class="btn-compact" id="menu" aria-expanded="false" aria-controls="side-nav">Разделы</button>
+      </div>
+      <div class="side-body" id="side-nav">
+        <nav aria-label="Разделы кабинета" id="nav"></nav>
+        <div class="side-base" id="base-switch"></div>
+      </div>
+    </aside>
+    <main id="view" tabindex="-1"></main>
+  </div>
+  <article id="print" aria-hidden="true"></article>
+</body>
+</html>
