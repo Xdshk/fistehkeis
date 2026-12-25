@@ -49,15 +49,27 @@ test("Инженерный проект с выручкой получает «�
   assert.ok(result.items.some(item => item.id === "skolkovo-fast-track"));
   assert.ok(!result.items.some(item => item.id === "ya-v-dele"));
   assert.equal(result.gaps.length, 0);
-  assert.equal(result.allItems.length, 13);
+  assert.equal(result.allItems.length, 14);
   assert.equal(result.allItems.find(item => item.id === "ya-v-dele").recommended, false);
 });
 
-test("Без заполненного проекта доступны все 13 программ и нет ложных замечаний", () => {
+test("Без заполненного проекта доступны все 14 программ, цели определяются по запросу", () => {
   const empty = recommendOpportunities({});
   assert.equal(empty.hasFacts, false);
-  assert.equal(empty.allItems.length, 13);
-  assert.equal(empty.items.length, 13);
+  assert.equal(empty.allItems.length, 14);
+  assert.equal(empty.items.length, 14);
   assert.equal(empty.items[0].category, "osp");
   assert.deepEqual(empty.gaps, []);
+
+  const needMoneyAndClients = recommendOpportunities({
+    name: "Выгодно ли?",
+    stage: "2 пилота",
+    team: "Сергей — разработка и продукт",
+    ask: "От 150 000 ₽ на этап, ищу маркетолога в команду, 3 селлеров на пилот и контакты карго"
+  });
+  assert.ok(needMoneyAndClients.profile.goals.includes("money"));
+  assert.ok(needMoneyAndClients.profile.goals.includes("team"));
+  assert.ok(needMoneyAndClients.profile.goals.includes("clients"));
+  assert.ok(needMoneyAndClients.profile.goals.includes("contacts"));
+  assert.ok(needMoneyAndClients.items.some(item => item.id === "mipt-network-chat" && item.messageRecipient === "community"));
 });

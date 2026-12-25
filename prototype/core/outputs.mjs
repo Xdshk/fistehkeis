@@ -31,10 +31,12 @@ export function sheetText(facts, checkedOn) {
   ].filter(Boolean).join("\n\n");
 }
 
-// Клиенту важны задача и результат, инвестору ещё рынок и команда.
+// Клиенту важны задача и результат, инвестору ещё рынок и команда, чату — суть и запрос на тесты или поиск в команду.
 const messageOrder = {
   client: [["problem", ""], ["stage", "Что уже есть"], ["ask", "Следующий шаг"]],
-  investor: [["problem", ""], ["audience", "Для кого"], ["stage", "Что уже есть"], ["team", "Команда"], ["ask", "Запрос"]]
+  investor: [["problem", ""], ["audience", "Для кого"], ["stage", "Что уже есть"], ["team", "Команда"], ["ask", "Запрос"]],
+  community: [["problem", "Что делаем"], ["audience", "Для кого"], ["stage", "Что уже готово"], ["ask", "Кого ищу на тест / в команду"]],
+  teammate: [["problem", "О проекте"], ["stage", "Что уже сделано"], ["team", "Кто уже в команде"], ["ask", "Кого ищу в команду"]]
 };
 
 export function buildMessage(facts, recipient, checkedOn) {
@@ -48,7 +50,12 @@ export function buildMessage(facts, recipient, checkedOn) {
   });
   const name = oneLine(value(facts, "name"));
   if (!name && !parts.length) return "";
-  return ["Здравствуйте!" + (name ? " Пишу о проекте " + name + "." : ""), ...parts, "Данные на " + checkedOn + "."].join("\n\n");
+  const opening = recipient === "community"
+    ? "Всем привет!" + (name ? " Делаю проект " + name + "." : "")
+    : recipient === "teammate"
+      ? "Всем привет! Ищу людей в команду" + (name ? " проекта " + name + "." : ".")
+      : "Здравствуйте!" + (name ? " Пишу о проекте " + name + "." : "");
+  return [opening, ...parts, "Данные на " + checkedOn + "."].join("\n\n");
 }
 
 // Поля заявок, которые называются иначе, но спрашивают о том же.

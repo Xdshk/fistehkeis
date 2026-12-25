@@ -29,23 +29,47 @@ export const categoryLabels = {
   contest: "Конкурсы"
 };
 
+// Реальные задачи основателя по пути проекта: сначала деньги/опыт и тесты, затем первые клиенты и контакты для роста.
+export const goalLabels = {
+  all: "Любая задача",
+  money: "Деньги и гранты",
+  team: "Поиск команды",
+  tests: "Тесты и фидбэк",
+  clients: "Первые клиенты",
+  contacts: "Контакты и рост"
+};
+
 export const opportunities = [
   {
     id: "phystech-idea",
     title: "Физтех.Идея и Физтех.Идея+",
     organizer: "ОСП МФТИ",
     category: "osp",
+    goals: ["team", "tests", "clients", "contacts"],
     stages: ["idea", "mvp", "pilot"],
     domains: ["all", "ai", "games", "b2b", "ecom", "hardware", "student"],
-    summary: "Акселератор на 2–3 месяца: трекеры, проверка спроса, MVP, эксперты и выход на демо-день. Участие бесплатное.",
+    summary: "Акселератор на 2–3 месяца: сбор команды, трекеры, проверка спроса, MVP, эксперты и выход на демо-день. Бесплатно.",
     url: "https://inc.mipt.ru/",
     applyFormId: "phystech-idea"
+  },
+  {
+    id: "mipt-network-chat",
+    title: "Чат-нетворкинг программ ОСП МФТИ (1 000+ человек)",
+    organizer: "ОСП МФТИ",
+    category: "osp",
+    goals: ["team", "tests", "clients", "contacts"],
+    stages: ["idea", "mvp", "pilot", "sales"],
+    domains: ["all"],
+    summary: "Живое комьюнити участников и выпускников: найти сооснователя или маркетолога в команду, первых тестеров, фидбэк и контакты.",
+    url: "https://t.me/phystech_accelerators",
+    messageRecipient: "community"
   },
   {
     id: "mipt-pizza-pitch",
     title: "Пицца-питчи МФТИ",
     organizer: "ОСП МФТИ",
     category: "osp",
+    goals: ["tests", "contacts"],
     stages: ["idea", "mvp", "pilot"],
     domains: ["all"],
     summary: "Очный разбор проектов: 3 минуты на выступление и 5 минут жёстких вопросов от предпринимателей и экспертов.",
@@ -56,6 +80,7 @@ export const opportunities = [
     title: "Подготовка к грантам в ОСП МФТИ",
     organizer: "ОСП МФТИ",
     category: "osp",
+    goals: ["money"],
     stages: ["idea", "mvp", "pilot"],
     domains: ["all", "student", "ai", "hardware", "b2b"],
     summary: "Разбор заявки с экспертами Офиса перед подачей на «Студенческий стартап» и другие конкурсы.",
@@ -64,12 +89,13 @@ export const opportunities = [
   },
   {
     id: "mipt-partner-tracks",
-    title: "Партнёрские треки и кейс-чемпионаты ОСП",
+    title: "Кейс-чемпионаты, хакатоны и партнёрские треки ОСП",
     organizer: "ОСП МФТИ и партнёры",
     category: "osp",
+    goals: ["money", "team", "clients", "contacts"],
     stages: ["idea", "mvp", "pilot", "sales"],
-    domains: ["ai", "b2b", "ecom", "hardware", "games"],
-    summary: "Совместные треки, хакатоны и облачные гранты с технологическими компаниями (Yandex Cloud, MTS и др.).",
+    domains: ["all", "ai", "b2b", "ecom", "hardware", "games"],
+    summary: "Призовые кейс-чемпионаты, облачные гранты (Yandex Cloud и др.) и выход на корпоративных заказчиков без своего бюджета.",
     url: "https://vk.com/acceleration_mipt"
   },
   {
@@ -77,9 +103,10 @@ export const opportunities = [
     title: "Студенческий стартап (грант 1 млн ₽)",
     organizer: "Фонд содействия инновациям",
     category: "grant",
+    goals: ["money"],
     stages: ["idea", "mvp", "pilot"],
     domains: ["all", "student", "ai", "b2b", "ecom", "hardware", "edtech", "medtech"],
-    summary: "Грант 1 млн ₽ на 12 месяцев для студентов и аспирантов на запуск технологического стартапа.",
+    summary: "Грант 1 млн ₽ на 12 месяцев для студентов и аспирантов на разработку и запуск технологического стартапа.",
     url: "https://fasie.ru/studstartup/",
     applyFormId: "student-startup"
   },
@@ -88,6 +115,7 @@ export const opportunities = [
     title: "Программа «УМНИК» (грант 500 тыс. ₽)",
     organizer: "Фонд содействия инновациям",
     category: "grant",
+    goals: ["money"],
     stages: ["idea", "mvp"],
     domains: ["hardware", "ai", "medtech"],
     summary: "Грант на научно-исследовательскую разработку для молодых исследователей 18–35 лет по 6 научно-техническим трекам.",
@@ -98,6 +126,7 @@ export const opportunities = [
     title: "Программа «Старт-1»",
     organizer: "Фонд содействия инновациям",
     category: "grant",
+    goals: ["money"],
     stages: ["mvp", "pilot", "sales"],
     domains: ["hardware", "ai", "b2b", "medtech"],
     summary: "Грантовое финансирование НИОКР для команд с прототипом, готовых выходить на коммерциализацию и продажи.",
@@ -108,6 +137,7 @@ export const opportunities = [
     title: "Росмолодёжь.Гранты",
     organizer: "Росмолодёжь",
     category: "grant",
+    goals: ["money", "tests"],
     stages: ["idea", "mvp", "pilot"],
     domains: ["edtech", "student", "games"],
     summary: "Гранты для молодёжных, образовательных и технологических инициатив на проведение пилотов и мероприятий.",
@@ -118,6 +148,7 @@ export const opportunities = [
     title: "Академия инноваторов",
     organizer: "Московский инновационный кластер",
     category: "accelerator",
+    goals: ["team", "tests", "clients", "contacts"],
     stages: ["idea", "mvp", "pilot"],
     domains: ["all", "b2b", "ecom", "ai", "edtech", "medtech"],
     summary: "Бесплатная акселерационная программа в Москве: доработка продукта, пилоты, поиск первых клиентов и инвесторов.",
@@ -128,6 +159,7 @@ export const opportunities = [
     title: "Fast Track и статус резидента Сколково",
     organizer: "Фонд «Сколково»",
     category: "accelerator",
+    goals: ["clients", "contacts", "money"],
     stages: ["mvp", "pilot", "sales"],
     domains: ["ai", "hardware", "b2b", "medtech"],
     summary: "Экспертиза технологического проекта, налоговые льготы резидента и доступ к корпоративным заказчикам.",
@@ -138,6 +170,7 @@ export const opportunities = [
     title: "Питч-сессии Московского венчурного фонда",
     organizer: "Московский венчурный фонд",
     category: "forum",
+    goals: ["contacts", "money"],
     stages: ["pilot", "sales"],
     domains: ["all", "b2b", "ecom", "ai", "hardware"],
     summary: "Очные питч-сессии в кластере «Ломоносов» перед частными инвесторами, фондами и технологическими партнёрами.",
@@ -148,6 +181,7 @@ export const opportunities = [
     title: "Форум «Сильные идеи для нового времени»",
     organizer: "АСИ и Росконгресс",
     category: "forum",
+    goals: ["contacts", "clients"],
     stages: ["mvp", "pilot", "sales"],
     domains: ["all", "hardware", "ai", "b2b", "edtech", "medtech"],
     summary: "Федеральный отбор технологических и предпринимательских проектов с экспертной оценкой и поддержкой партнёров.",
@@ -158,9 +192,10 @@ export const opportunities = [
     title: "Программа и конкурс «Я в деле»",
     organizer: "Я в деле",
     category: "contest",
+    goals: ["money", "team", "tests", "contacts"],
     stages: ["idea", "mvp"],
     domains: ["all", "student", "ecom", "b2b", "edtech"],
-    summary: "Студенческий предпринимательский конкурс с наставниками, защитами проектов и выходом на федеральный финал.",
+    summary: "Студенческий предпринимательский конкурс с наставниками, защитами проектов, опытом и выходом на финал.",
     url: "https://явделе.рф/"
   }
 ];
@@ -200,11 +235,30 @@ export function detectProfile(facts = {}) {
     .filter(([, pattern]) => pattern.test(fullText))
     .map(([key]) => key);
 
+  // Определяем приоритетные задачи основателя по запросу и стадии.
+  const askText = String(facts.ask ?? "").trim();
+  const teamText = String(facts.team ?? "").trim();
+  const goals = [];
+  if (/грант|бюджет|инвестиц|раунд|₽|р\.|руб|тыс|млн|финанс|разработк/iu.test(askText)) goals.push("money");
+  if (/в команду|команд|маркетолог|разработчик|дизайнер|сооснов|напарник|продажник|привлечен/iu.test(askText) ||
+      (teamText && /разработ|програм|продукт/iu.test(teamText) && !/продаж|маркетинг|привлечен|менеджер/iu.test(teamText))) {
+    goals.push("team");
+  }
+  if (/тест|фидбэк|обратн|интервью|проверить|разбер/iu.test(askText)) goals.push("tests");
+  if (/пилот|клиент|продавц|селлер|продаж|заказчик|компан/iu.test(askText)) goals.push("clients");
+  if (/контакт|эксперт|трекер|ментор|партн[её]р|инвестор|знакомств/iu.test(askText)) goals.push("contacts");
+  if (goals.length === 0) {
+    const byStage = { idea: ["money", "team", "tests"], mvp: ["tests", "team", "money"], pilot: ["clients", "contacts"], sales: ["contacts", "clients"] };
+    goals.push(...byStage[stage]);
+  }
+
   return {
     stage,
     stageLabel: stageLabels[stage],
     domains,
     domainLabels: domains.map(key => domainLabels[key]),
+    goals,
+    goalLabels: goals.map(key => goalLabels[key]),
     explicitlyNoSales
   };
 }
@@ -306,6 +360,7 @@ export function recommendOpportunities(facts = {}) {
   const evaluated = opportunities.map(item => {
     const specificDomains = item.domains.filter(domain => domain !== "all");
     const matchedDomains = specificDomains.filter(domain => profile.domains.includes(domain));
+    const matchedGoals = item.goals.filter(goal => profile.goals.includes(goal));
     const allowsAll = item.domains.includes("all");
     const stageMatch = item.stages.includes(profile.stage);
     const domainMatch = allowsAll || matchedDomains.length > 0 || profile.domains.length === 0;
@@ -313,14 +368,17 @@ export function recommendOpportunities(facts = {}) {
     const score =
       (recommended ? 100 : 0) +
       (item.category === "osp" ? 30 : 0) +
+      matchedGoals.length * 12 +
       matchedDomains.length * 10 +
       (item.stages[0] === profile.stage ? 4 : 2) +
-      (item.applyFormId ? 3 : 0);
+      (item.applyFormId || item.messageRecipient ? 3 : 0);
     const stageHint = item.stages.map(key => stageLabels[key]).join(", ");
     return {
       ...item,
       categoryLabel: categoryLabels[item.category],
+      goalLabels: item.goals.map(key => goalLabels[key]),
       matchedDomains,
+      matchedGoals,
       recommended,
       score,
       reason: recommended

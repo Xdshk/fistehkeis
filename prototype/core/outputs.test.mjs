@@ -33,6 +33,8 @@ test("Сообщение содержит только факты автора, 
   assert.ok(client.startsWith("Здравствуйте! Пишу о проекте СменаПлан."));
   assert.ok(!client.includes("Борис"));
   assert.ok(buildMessage(facts, "investor", "25 декабря 2026").includes("Команда:\nАнна, продукт"));
+  assert.ok(buildMessage(facts, "community", "25 декабря 2026").startsWith("Всем привет! Делаю проект СменаПлан."));
+  assert.ok(buildMessage(facts, "teammate", "25 декабря 2026").startsWith("Всем привет! Ищу людей в команду проекта СменаПлан."));
   assert.ok(!buildMessage({ name: "А" }, "client", "сегодня").includes("Что уже есть"));
   assert.equal(buildMessage({}, "client", "сегодня"), "");
   assert.throws(() => buildMessage(facts, "press", "сегодня"), RangeError);
