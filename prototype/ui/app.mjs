@@ -1,12 +1,17 @@
 // Одна версия на все файлы: GitHub Pages кэширует их по отдельности. Меняем вместе с index.html.
-import { reviewDocuments, buildDraft, joinLines } from "../core/application.mjs?v=20261225c";
-import { forms, demoDocuments as exampleDocuments } from "../core/forms.mjs?v=20261225c";
-import { buildSheet, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261225c";
-import { readDocument, FileProblem } from "./extract.mjs?v=20261225c";
+import { reviewDocuments, buildDraft, joinLines } from "../core/application.mjs?v=20261225d";
+import { forms, demoDocuments as exampleDocuments } from "../core/forms.mjs?v=20261225d";
+import { buildSheet, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261225d";
+import { readDocument, FileProblem } from "./extract.mjs?v=20261225d";
 
 const $ = id => document.getElementById(id);
 const slotTitles = ["Старая заявка или презентация", "Документ посвежее, если есть"];
-const slotHints = ["Любой документ, который вы уже отправляли.", "Покажет, что изменилось с тех пор."];
+const slotHints = [
+  "Подойдёт презентация или заявка, которую вы уже отправляли.",
+  "Добавьте более свежий файл, чтобы увидеть расхождения и устаревшие цифры."
+];
+// На экране поля называются так же, как в готовом листе.
+const fieldTitles = { problem: "Проблема и решение", audience: "Для кого", stage: "Стадия и результат" };
 const slots = [{}, {}];      // { doc } | { problem } | { loading: true } | {}
 const factFields = forms.find(form => form.id === "one-pager").fields;
 const applications = forms.filter(form => form.id !== "one-pager");
@@ -78,33 +83,42 @@ function factsChanged() {
 
 /* Документы */
 
+// Первые строки помогают узнать файл, не открывая его.
+function excerpt(pages) {
+  const page = pages.find(text => text.trim()) ?? "";
+  return page.split(/[\r\n]+/u).map(line => line.replace(/\s+/gu, " ").trim()).filter(Boolean).slice(0, 4).join("\n");
+}
+
 function renderSlots(focusSlot = null) {
   $("slots").replaceChildren(...slots.map((slot, index) => {
     const input = el("input", { type: "file", accept: ".pdf,.txt,application/pdf,text/plain", id: "file-" + index, className: "file" });
     input.addEventListener("change", () => input.files[0] && load(index, input.files[0]));
     const { doc } = slot;
+    const pick = (text, className) => el("label", { htmlFor: input.id, className: "pick " + className }, text);
     const box = el("div", { className: "slot mark-" + index },
-      el("h2", {}, slotTitles[index]));
+      el("h2", { className: "slot-role" }, slotTitles[index]));
 
     if (doc) {
       const date = el("input", { type: "date", value: doc.date ?? "", id: "date-" + index });
       date.addEventListener("change", () => { doc.date = date.value || null; resetReview(); });
-      const remove = el("button", { type: "button", className: "link" }, "Убрать");
+      const remove = el("button", { type: "button", className: "text-btn" }, "Убрать");
       remove.addEventListener("click", () => { slots[index] = {}; resetReview(); renderSlots(index); });
       box.append(
-        el("p", { className: "file-name" }, el("span", { className: "marked" }, doc.name)),
-        el("p", {}, plural(doc.pages.length, "страница", "страницы", "страниц")),
-        el("label", { htmlFor: date.id }, "Дата документа"), date,
-        el("p", { className: "small" }, "Взята из файла. Исправьте, если она неверна.")
+        el("p", { className: "file-name" }, doc.name),
+        el("p", { className: "slot-pages" }, plural(doc.pages.length, "страница", "страницы", "страниц")),
+        doc.hasText
+          ? el("p", { className: "folio-excerpt" }, excerpt(doc.pages))
+          : el("p", { className: "problem" }, "В файле нет текста, похоже на скан. Ответы можно будет ввести вручную."),
+        el("div", { className: "slot-foot" },
+          el("div", { className: "date-row" }, el("label", { htmlFor: date.id }, doc.date ? "Дата" : "Укажите дату"), date),
+          el("div", { className: "slot-actions" }, input, pick("Заменить файл", "text-btn"), remove))
       );
-      if (!doc.hasText) {
-        box.append(el("p", { className: "problem" }, "В файле нет текста, похоже на скан. Ответы можно будет ввести вручную."));
-      }
-      box.append(el("div", { className: "slot-actions" }, input, el("label", { htmlFor: input.id, className: "pick" }, "Заменить файл"), remove));
     } else {
-      box.append(el("p", {}, slotHints[index], el("span", { className: "drag-hint" }, " Файл можно перетащить сюда.")), input, el("label", { htmlFor: input.id, className: "pick" }, slot.loading ? "Читаю файл" : "Выбрать PDF или TXT"));
       input.disabled = Boolean(slot.loading);
+      box.append(el("p", { className: "slot-hint" }, el("span", { className: "drag-hint" }, "Перетащите PDF или TXT сюда. "), slotHints[index]));
       if (slot.problem) box.append(el("p", { className: "problem", role: "alert" }, slot.problem));
+      box.append(el("div", { className: "slot-foot" },
+        el("div", { className: "slot-actions" }, input, pick(slot.loading ? "Читаю файл" : "Выбрать PDF или TXT", "btn-compact"))));
     }
 
     box.addEventListener("dragover", event => { event.preventDefault(); box.classList.add("over"); });
@@ -147,7 +161,8 @@ function startReview() {
     return;
   }
   if (review.length === 0) {
-    review = reviewDocuments(factFields, used.map(({ doc: { name, date, pages } }) => ({ name, date, pages })));
+    review = reviewDocuments(factFields, used.map(({ doc: { name, date, pages } }) => ({ name, date, pages })))
+      .map(field => ({ ...field, label: fieldTitles[field.key] ?? field.label }));
     renderReview();
   }
   show("review");
@@ -162,7 +177,7 @@ const answerOf = option => option.labelled ?? option.value;
 
 function markClass(option) {
   const marks = new Set(option.sources.map(slotOf));
-  return marks.size > 1 ? "marked mark-both" : "marked mark-" + [...marks][0];
+  return marks.size > 1 ? "mark-both" : "mark-" + [...marks][0];
 }
 
 // Несколько мест одного документа дополняют друг друга, это не расхождение.
@@ -182,6 +197,13 @@ function describe(field) {
   return "Нашлось в одном документе от " + (sources[0].date ? readableDate(sources[0].date) : "неизвестной даты") + ". Всё ещё верно?";
 }
 
+function statusOf(field) {
+  if (field.state === "missing") return "Не нашлось";
+  if (complements(field)) return "Несколько мест";
+  if (field.state === "conflict") return "Расходятся";
+  return new Set(field.options[0].sources.map(slotOf)).size > 1 ? "В обоих документах" : "Один документ";
+}
+
 function choose(key, choice, value) {
   choices[key] = choice;
   answers[key] = value;
@@ -196,7 +218,7 @@ function grow(area) {
 }
 
 function pickButton(key, label) {
-  const button = el("button", { type: "button", className: "link", id: "pick-" + key }, "Взять из документа");
+  const button = el("button", { type: "button", className: "btn-compact", id: "pick-" + key }, "Взять из документа");
   button.addEventListener("click", () => startPicking(key, label, button));
   return button;
 }
@@ -204,39 +226,47 @@ function pickButton(key, label) {
 function renderField(field) {
   const { key, label, options, state } = field;
   const own = el("textarea", { id: "own-" + key, className: "own-input", rows: 1, value: ownText[key] ?? "", autocomplete: "off" });
+  own.placeholder = "Вписать свой ответ";
   own.addEventListener("input", () => grow(own));
+  const status = el("span", { className: "field-status" + (statusOf(field) === "Расходятся" ? " is-conflict" : "") }, statusOf(field));
 
   if (state === "missing") {
     own.addEventListener("input", () => { ownText[key] = own.value; delete picked[key]; choose(key, "own", own.value); });
     own.setAttribute("aria-describedby", "about-" + key);
     return el("div", { className: "field" },
-      el("h2", {}, el("label", { htmlFor: own.id }, label)),
-      el("p", { id: "about-" + key, className: "about" }, describe(field)), own,
+      el("div", { className: "field-head" }, el("h2", {}, el("label", { htmlFor: own.id }, label)), status),
+      el("p", { id: "about-" + key, className: "about" }, describe(field)),
+      el("div", { className: "option option-own only-own" }, own),
       el("div", { className: "field-actions" }, pickButton(key, label)));
   }
 
   const group = el("fieldset", { className: "field" },
-    el("legend", {}, label),
+    el("legend", {}, el("span", { className: "field-head" }, el("span", {}, label), status)),
     el("p", { className: "about" }, describe(field)));
 
   options.forEach((option, index) => {
     const radio = el("input", { type: "radio", name: key, id: key + "-" + index });
     radio.addEventListener("change", () => { choose(key, index, answerOf(option)); picking = null; renderSource(option.sources[0]); });
     const places = el("ul", { className: "places" }, ...option.sources.map(source => {
-      const open = el("button", { type: "button", className: "link" },
+      const open = el("button", { type: "button", className: "source-link" },
         source.name + ", " + readableDate(source.date) + ", стр. " + source.page);
       open.addEventListener("click", () => { picking = null; renderSource(source, open); });
       return el("li", {}, open);
     }));
-    group.append(el("div", { className: "option" }, radio,
-      el("div", {}, el("label", { htmlFor: radio.id }, el("span", { className: markClass(option) }, option.combined ? "Всё вместе из «" + option.sources[0].name + "»" : answerOf(option))),
+    const row = el("div", { className: "option " + markClass(option) }, radio,
+      el("div", {},
+        el("label", { htmlFor: radio.id },
+          ...(option.combined ? [el("span", { className: "combined" }, "Всё вместе из «" + option.sources[0].name + "»")] : []),
+          el("span", { className: "value" }, answerOf(option))),
         ...(option.truncated ? [el("p", { className: "small" }, "Это начало. В документе текст длиннее, откройте источник.")] : []),
-        ...(option.combined ? [] : [places]))));
+        places));
+    // Нажимается вся строка, а не только кружок и текст.
+    row.addEventListener("click", event => { if (!event.target.closest("button, label, input")) radio.click(); });
+    group.append(row);
   });
 
   const ownRadio = el("input", { type: "radio", name: key, id: key + "-own", "aria-label": "Свой ответ" });
   ownRadio.addEventListener("change", () => { choose(key, "own", own.value); own.focus(); });
-  own.placeholder = "Свой ответ";
   own.setAttribute("aria-label", "Свой ответ: " + label);
   own.addEventListener("input", () => {
     ownRadio.checked = true;
@@ -244,7 +274,7 @@ function renderField(field) {
     delete picked[key];
     choose(key, "own", own.value);
   });
-  const clear = el("button", { type: "button", className: "link" }, "Оставить пустым");
+  const clear = el("button", { type: "button", className: "text-btn", id: "clear-" + key }, "Оставить пустым");
   clear.addEventListener("click", () => {
     for (const input of group.querySelectorAll('input[type="radio"]')) input.checked = false;
     own.value = "";
@@ -255,6 +285,7 @@ function renderField(field) {
     delete answers[key];
     factsChanged();
     updateProgress();
+    $("pick-" + key).focus({ preventScroll: true });
   });
   group.append(el("div", { className: "option option-own" }, ownRadio, own),
     el("div", { className: "field-actions" }, pickButton(key, label), clear));
@@ -277,12 +308,15 @@ function renderReview() {
 
 function updateProgress() {
   const done = review.filter(({ key }) => answers[key]?.trim()).length;
-  $("progress").textContent = "Готово " + done + " из " + review.length + ". Пустое в лист не попадёт.";
-  if (done === review.length) $("progress").textContent = "Все факты проверены.";
+  $("progress-top").textContent = done === review.length ? "Все поля заполнены" : "Заполнено " + done + " из " + review.length;
+  $("progress").textContent = $("progress-top").textContent + (done === review.length ? "." : ". Пустое в лист не попадёт.");
+  for (const { key, state } of review) {
+    if (state !== "missing") $("clear-" + key).hidden = !answers[key]?.trim() && !ownText[key];
+  }
 }
 
 // На узком экране документ открывается поверх полей, на широком стоит рядом.
-const narrow = window.matchMedia("(max-width: 820px)");
+const narrow = window.matchMedia("(max-width: 900px)");
 let sourceOpener = null;
 let shownPlace = null;
 
@@ -310,34 +344,35 @@ function renderSource({ documentIndex, page, line, endLine = null }, opener = nu
   const move = number => renderSource({ documentIndex, page: number, line: null }, opener);
   const lines = doc.pages[page - 1].split(/\r\n|[\r\n]/u);
   const lastLine = endLine ?? line;
-  const previous = el("button", { type: "button", className: "link", disabled: page === 1 }, "Предыдущая");
-  const next = el("button", { type: "button", className: "link", disabled: page === doc.pages.length }, "Следующая");
+  const previous = el("button", { type: "button", disabled: page === 1, "aria-label": "Предыдущая страница" }, "Назад");
+  const next = el("button", { type: "button", disabled: page === doc.pages.length, "aria-label": "Следующая страница" }, "Дальше");
   previous.addEventListener("click", () => move(page - 1));
   next.addEventListener("click", () => move(page + 1));
-  const close = el("button", { type: "button", className: "link close" + (pickingNow ? " always" : "") }, pickingNow ? "Отменить выбор" : "Закрыть документ");
+  const close = el("button", { type: "button", className: "btn-compact close" }, pickingNow ? "Отменить" : "Закрыть");
   close.addEventListener("click", closeSource);
+  const tabs = used.map((item, index) => {
+    const tab = el("button", { type: "button", className: "source-tab mark-" + item.slot, "aria-pressed": String(index === documentIndex) }, item.doc.name);
+    tab.addEventListener("click", () => { if (index !== documentIndex) renderSource({ documentIndex: index, page: 1, line: null }, opener); });
+    return tab;
+  });
 
   panel.className = "source mark-" + slot + (pickingNow ? " picking" : "");
   sourceOpener = opener;
   setSourceOpen(Boolean(opener) && narrow.matches);
   panel.replaceChildren(
-    ...(pickingNow ? [el("p", { className: "pick-title" }, "Нажмите на строки для поля «" + picking.label + "»")] : []),
-    el("div", { className: "source-head" }, el("p", { className: "file-name" }, doc.name), el("p", {}, readableDate(doc.date)), close),
+    el("div", { className: "source-tabs" }, ...tabs),
+    el("div", { className: "source-head" },
+      ...(pickingNow ? [el("p", { className: "pick-title" }, "Нажмите на строки для поля «" + picking.label + "»")] : []), close),
+    el("div", { className: "source-bar" }, el("span", {}, readableDate(doc.date)),
+      el("div", { className: "pager" }, previous, el("span", {}, page + " из " + doc.pages.length), next)),
     el("div", { className: "page" }, ...(lines.some(text => text.trim())
       ? lines.map((text, index) => {
-          const isMarked = line != null && index + 1 >= line && index + 1 <= lastLine;
           if (pickingNow && text.trim()) return lineButton(text, { documentIndex, page, line: index + 1 });
-          return el("p", {}, isMarked ? el("mark", {}, text) : text);
+          const isMarked = line != null && index + 1 >= line && index + 1 <= lastLine;
+          return documentLine(index + 1, isMarked ? el("mark", {}, text) : text, "div", { className: isMarked ? " is-marked" : "" });
         })
-      : [el("p", {}, "На этой странице нет текста.")])),
-    el("div", { className: "pager" }, previous, el("span", {}, page + " из " + doc.pages.length), next)
+      : [el("p", { className: "no-text" }, "На этой странице нет текста.")]))
   );
-  if (used.length > 1) {
-    const other = 1 - documentIndex;
-    const swap = el("button", { type: "button", className: "link" }, "Открыть " + used[other].doc.name);
-    swap.addEventListener("click", () => renderSource({ documentIndex: other, page: 1, line: null }, opener));
-    panel.append(swap);
-  }
   if (pickingNow) {
     const take = el("button", { type: "button", className: "primary", id: "take-lines" });
     take.addEventListener("click", takeLines);
@@ -346,7 +381,7 @@ function renderSource({ documentIndex, page, line, endLine = null }, opener = nu
   }
   const mark = panel.querySelector("mark");
   const pageBox = panel.querySelector(".page");
-  if (mark) pageBox.scrollTop = mark.offsetTop - pageBox.offsetTop - 60;
+  if (mark) pageBox.scrollTop += mark.getBoundingClientRect().top - pageBox.getBoundingClientRect().top - 60;
   if (opener) panel.focus({ preventScroll: true });
 }
 
@@ -357,9 +392,14 @@ function startPicking(key, label, opener) {
   renderSource(suggestPlace(used.map(({ doc }) => doc), key), opener);
 }
 
+function documentLine(number, text, tag = "div", props = {}) {
+  return el(tag, { ...props, className: "doc-line" + (props.className ?? "") },
+    el("span", { className: "doc-line-num", "aria-hidden": "true" }, String(number)), el("span", {}, text));
+}
+
 function lineButton(text, place) {
   const id = [place.documentIndex, place.page, place.line].join(":");
-  const button = el("button", { type: "button", className: "line", "aria-pressed": String(picking.lines.has(id)) }, text);
+  const button = documentLine(place.line, text, "button", { type: "button", className: " pickable", "aria-pressed": String(picking.lines.has(id)) });
   button.addEventListener("click", () => {
     if (!picking.lines.delete(id)) picking.lines.set(id, { ...place, text });
     button.setAttribute("aria-pressed", String(picking.lines.has(id)));

@@ -6,44 +6,69 @@
   <meta name="theme-color" content="#0a0a0b">
   <title>Одна заявка</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=20261225c">
-  <script type="module" src="app.mjs?v=20261225c"></script>
+  <link rel="stylesheet" href="style.css?v=20261225d">
+  <script type="module" src="app.mjs?v=20261225d"></script>
 </head>
 <body>
   <header class="top">
-    <p class="brand">Одна заявка</p>
-    <nav aria-label="Шаги">
-      <ol class="steps">
-        <li><button type="button" data-step="documents">1. Документы</button></li>
-        <li><button type="button" data-step="review">2. Сверка</button></li>
-        <li><button type="button" data-step="draft">3. Результат</button></li>
-      </ol>
-    </nav>
+    <div class="top-inner">
+      <div class="brand-group">
+        <button type="button" class="brand" data-step="documents">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+              <rect x="2" y="4" width="8" height="10" rx="1.5" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M5.5 4V2.8C5.5 2.36 5.86 2 6.3 2H12.7C13.14 2 13.5 2.36 13.5 2.8V10.7C13.5 11.14 13.14 11.5 12.7 11.5H10" stroke="currentColor" stroke-width="1.5"/>
+            </svg>
+          </span>
+          <span class="brand-name">Одна заявка</span>
+        </button>
+        <nav aria-label="Шаги">
+          <ol class="steps">
+            <li><button type="button" data-step="documents">1. Документы</button></li>
+            <li><button type="button" data-step="review">2. Сверка</button></li>
+            <li><button type="button" data-step="draft">3. Результат</button></li>
+          </ol>
+        </nav>
+      </div>
+      <p class="privacy-note">Файлы не покидают браузер</p>
+    </div>
   </header>
 
   <main>
     <section id="documents" class="screen">
-      <h1 tabindex="-1">Проверьте факты проекта перед отправкой</h1>
-      <p class="lead">Загрузите презентацию или старую заявку. Сервис покажет, что могло устареть, и соберёт свежий лист о проекте для клиента или инвестора.</p>
-      <p class="note" id="telegram-note" hidden>Вы открыли страницу внутри Telegram. Чтобы сохранить PDF, откройте её в Safari или Chrome.</p>
-      <div class="slots" id="slots"></div>
-      <div class="actions">
-        <button type="button" class="primary" id="start">Сверить документы</button>
-        <button type="button" class="link" id="example">Открыть вымышленный пример</button>
+      <div class="home-grid">
+        <div>
+          <h1 tabindex="-1">Проверьте факты проекта перед отправкой</h1>
+          <p class="lead">Загрузите презентацию или старую заявку. Сервис покажет, что могло устареть, и соберёт свежий лист о проекте для клиента или инвестора.</p>
+          <p class="telegram-note" id="telegram-note" hidden>Вы открыли страницу внутри Telegram. Чтобы сохранить PDF, откройте её в Safari или Chrome.</p>
+          <div class="actions">
+            <button type="button" class="primary" id="start">Сверить документы</button>
+            <button type="button" class="secondary" id="example">Открыть вымышленный пример</button>
+          </div>
+          <p class="hint" id="start-message" role="status"></p>
+          <p class="note">Файлы обрабатываются в вашем браузере и никуда не отправляются. Для теста берите документы без личных данных.</p>
+        </div>
+        <div class="slots" id="slots"></div>
       </div>
-      <p class="hint" id="start-message" role="status"></p>
-      <p class="note">Файлы обрабатываются в вашем браузере и никуда не отправляются. Для теста берите документы без личных данных.</p>
     </section>
 
     <section id="review" class="screen" hidden>
-      <h1 tabindex="-1">Проверьте, что верно сейчас</h1>
-      <p class="lead" id="review-summary"></p>
+      <div class="section-head">
+        <div>
+          <h1 tabindex="-1">Проверьте, что верно сейчас</h1>
+          <p class="section-sub" id="review-summary"></p>
+        </div>
+        <div class="head-controls">
+          <span class="progress-text" id="progress-top"></span>
+          <button type="button" class="primary" data-step="draft">Собрать лист</button>
+        </div>
+      </div>
       <div class="desk">
         <div>
           <div id="fields"></div>
           <div class="actions">
             <button type="button" class="primary" id="build">Собрать лист</button>
-            <p class="hint" id="progress" role="status"></p>
+            <p class="progress-text" id="progress" role="status"></p>
           </div>
         </div>
         <aside class="source" id="source" aria-label="Документ" tabindex="-1"></aside>
@@ -53,11 +78,15 @@
     <div class="backdrop" id="backdrop" hidden></div>
 
     <section id="draft" class="screen" hidden>
-      <h1 tabindex="-1" id="result-title">Готово к отправке</h1>
-      <p class="lead" id="result-lead"></p>
-      <button type="button" class="link back" data-step="review">Исправить факты</button>
+      <div class="section-head">
+        <div>
+          <h1 tabindex="-1" id="result-title">Готово к отправке</h1>
+          <p class="section-sub" id="result-lead"></p>
+        </div>
+        <button type="button" class="secondary" data-step="review">Исправить факты</button>
+      </div>
       <div id="result">
-        <div class="views" role="group" aria-label="Вид результата">
+        <div class="segments" role="group" aria-label="Вид результата">
           <button type="button" data-view="sheet">Лист</button>
           <button type="button" data-view="message">Сообщение</button>
           <button type="button" data-view="form">Заявка</button>
@@ -67,14 +96,14 @@
           <article class="paper" id="sheet"></article>
           <div class="actions">
             <button type="button" class="primary" id="save-sheet">Сохранить PDF</button>
-            <button type="button" class="link" id="copy-sheet">Скопировать текст</button>
+            <button type="button" class="secondary" id="copy-sheet">Скопировать текст</button>
           </div>
           <p class="hint" id="sheet-message" role="status"></p>
           <p class="note">Откроется окно печати, выберите в нём «Сохранить как PDF». В следующий раз загрузите этот файл первым: сервис прочитает его и спросит, что изменилось.</p>
         </div>
 
         <div class="view" id="view-message" hidden>
-          <fieldset class="recipient">
+          <fieldset class="segments recipient">
             <legend>Кому пишете</legend>
             <label><input type="radio" name="recipient" value="client" checked> Клиенту</label>
             <label><input type="radio" name="recipient" value="investor"> Инвестору</label>
@@ -99,7 +128,7 @@
         </div>
         <textarea id="copy-fallback" readonly hidden rows="6" aria-label="Текст для копирования"></textarea>
 
-        <section class="office">
+        <section class="office-card">
           <h2>Обновить статус в Офисе МФТИ</h2>
           <p>Офис студенческого предпринимательства увидит только эту строку. Лист и сообщение доступны вам при любом ответе.</p>
           <dl class="office-row" id="office-row">
@@ -108,9 +137,11 @@
             <div><dt>Запрос</dt><dd id="office-ask"></dd></div>
             <div><dt>Проверено</dt><dd id="office-date"></dd></div>
           </dl>
-          <label class="check"><input type="checkbox" id="share"> <span>Разрешаю передать эту строку Офису</span></label>
-          <p id="share-result" role="status"></p>
-          <button type="button" class="link" id="copy-office" hidden>Скопировать строку</button>
+          <div class="consent-row">
+            <label class="check"><input type="checkbox" id="share"> <span>Разрешаю передать эту строку Офису</span></label>
+            <button type="button" class="btn-compact" id="copy-office" hidden>Скопировать строку в Excel</button>
+          </div>
+          <p class="office-state" id="share-result" role="status"></p>
           <p class="hint" id="office-message" role="status"></p>
         </section>
         <p class="counts" id="counts"></p>
