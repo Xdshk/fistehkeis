@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#0a0a0b">
   <title>Одна заявка</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=20261225k">
-  <script type="module" src="wave.mjs?v=20261225k"></script>
-  <script type="module" src="app.mjs?v=20261225k"></script>
+  <link rel="stylesheet" href="style.css?v=20261225l">
+  <script type="module" src="wave.mjs?v=20261225l"></script>
+  <script type="module" src="app.mjs?v=20261225l"></script>
 </head>
 <body>
   <header class="top">
@@ -147,6 +147,7 @@
       <div class="segments" id="result-tabs" role="group" aria-label="Вид результата">
         <button type="button" data-view="programs">Программы</button>
         <button type="button" data-view="sheet">Лист</button>
+        <button type="button" data-view="pitch">Презентация</button>
         <button type="button" data-view="message">Сообщение</button>
         <button type="button" data-view="form">Заявка</button>
       </div>
@@ -203,6 +204,8 @@
           </div>
           <article class="paper" id="sheet" data-sheet-theme="dark"></article>
         </div>
+
+        <div class="view" id="view-pitch" hidden></div>
 
         <div class="view" id="view-message" hidden>
           <fieldset class="segments recipient">
@@ -264,20 +267,6 @@
     <div class="actions">
       <button type="button" class="primary" id="print-sheet">Сохранить PDF</button>
       <button type="button" class="text-btn" data-close>Отмена</button>
-    </div>
-  </dialog>
-
-  <dialog class="export pitch" id="pitch-dialog" aria-labelledby="pitch-title">
-    <div class="pitch-head">
-      <h2 id="pitch-title">Презентация «Физтех.Идея»</h2>
-      <p id="pitch-summary" role="status"></p>
-      <div class="pitch-gaps" id="pitch-gaps"></div>
-    </div>
-    <div id="pitch-fields"></div>
-    <div class="pitch-foot">
-      <button type="button" class="primary" id="download-pitch">Скачать .pptx</button>
-      <button type="button" class="text-btn" data-close>Закрыть</button>
-      <p class="hint" id="pitch-message" role="status"></p>
     </div>
   </dialog>
 </body>

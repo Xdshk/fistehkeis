@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { reviewDocuments } from "./application.mjs";
 import { forms, demoDocuments } from "./forms.mjs";
-import { pitchSlides, draftPitch, fitText, buildPitch } from "./pitch.mjs";
+import { draftPitch, buildPitch, layoutSlide, withoutName } from "./pitch.mjs";
+import { pitchTemplates } from "./pitch-templates/index.mjs";
+import { emptyChart, parseNumber, readChart, chartXml } from "./chart.mjs";
 import { readDocument } from "../ui/extract.mjs";
 import { economySummary, whyNotOwn } from "../ui/economy-form.mjs";
 
@@ -11,17 +13,22 @@ const facts = {
   stage: "2 пилота", team: "Анна, продукт", ask: "Ищем 5 сетей"
 };
 const images = { cover: new Uint8Array([1]), slide: new Uint8Array([2]) };
+const [idea, hypotheses] = pitchTemplates;
+const optionsOf = pages => Object.fromEntries(reviewDocuments(forms[0].fields, [{ name: "x", pages }]).map(field => [field.key, field.options.map(option => option.value)]));
+const table = (rows, extra = {}) => ({ ...emptyChart(), unit: "₽", rows: rows.map(([label, ...values]) => ({ label, values })), ...extra });
+const months = table([["Октябрь", "120"], ["Ноябрь", "1 350,5"], ["Декабрь", "−20"]], { title: "Выручка" });
 const textsOf = draft => Object.fromEntries(Object.entries(draft).map(([key, { text }]) => [key, text]));
 
 test("Слайды заполняются только подтверждёнными фактами, остальное остаётся пустым", () => {
   const draft = draftPitch(facts);
-  assert.equal(draft.problem.text, "Для кого: Сети кофеен\nРасписание ведут вручную\nСобираем смены за 5 минут");
+  assert.equal(draft.problem.text, "Расписание ведут вручную\nСобираем смены за 5 минут\nДля кого: Сети кофеен");
   assert.equal(draft.team.text, facts.team);
-  for (const key of ["solution", "product", "technology", "market", "business", "competitors", "finance", "contacts"]) assert.equal(draft[key].text, "", key);
+  for (const key of ["solution", "product", "market", "business", "finance"]) assert.equal(draft[key].text, "", key);
   assert.ok(draft.solution.note.includes("вместе"));
   assert.ok(Object.values(draftPitch({})).every(({ text }) => text === ""));
   assert.equal(draftPitch({ audience: "Кофейни" }).problem.thin, true);
-  assert.deepEqual(Object.keys(draft), pitchSlides.map(({ key }) => key));
+  const keys = new Set(pitchTemplates.flatMap(({ slides }) => slides.flatMap(({ fields }) => fields.map(({ key }) => key))));
+  assert.deepEqual(Object.keys(draft).filter(key => !keys.has(key)), []);
 });
 
 test("Подписи документа раскладывают ответ по слайдам, расчёт попадает только явно", () => {
@@ -32,28 +39,97 @@ test("Подписи документа раскладывают ответ по
   const draft = draftPitch({ problem: answer("problem"), audience: answer("audience") }, { parts: { problem: pick("problem").parts, audience: pick("audience").parts }, economy: ["Прибыль: +1 ₽"] });
   assert.equal(draft.solution.text, "Быстро");
   assert.equal(draft.solution.note, "");
-  assert.equal(draft.problem.text, "Для кого: Кофейни\nДолго");
+  assert.equal(draft.problem.text, "Долго\nДля кого: Кофейни");
   assert.equal(draft.market.text, "Рынок: 10 тыс. кофеен");
   assert.equal(draft.business.text, "Подписка");
   assert.equal(draft.finance.text, "Прибыль: +1 ₽");
 });
 
-test("Готовый PPTX содержит 13 слайдов по порядку шаблона и читается обратно", async () => {
-  const bytes = buildPitch({ ...textsOf(draftPitch(facts)), contacts: "a < b & \"c\"" }, images, new Date("2026-12-25T12:00:00Z"));
-  const { pages, date } = await readDocument(new File([bytes], "pitch.pptx"));
-  assert.equal(pages.length, 13);
-  assert.equal(date, "2026-12-25");
-  assert.ok(pages[0].startsWith("СменаПлан"));
-  assert.deepEqual(pages.slice(1, 12).map(page => page.split("\n")[0]), pitchSlides.slice(2, -1).map(({ title }) => title));
-  // Пустой слайд состоит из одного заголовка: подсказка шаблона живёт в макете, а не в тексте.
-  assert.equal(pages[4], "Технология");
-  assert.equal(pages[12], "СПАСИБО ЗА\nВНИМАНИЕ\na < b & \"c\"");
+test("Готовый PPTX идёт по порядку шаблона и читается обратно", async () => {
+  const texts = { ...textsOf(draftPitch(facts)), contacts: "a < b & \"c\"" };
+  for (const template of pitchTemplates) {
+    const { pages, date } = await readDocument(new File([buildPitch(template, texts, { images, savedAt: new Date("2026-12-25T12:00:00Z") })], "pitch.pptx"));
+    assert.equal(pages.length, template.slides.length);
+    assert.equal(date, "2026-12-25");
+    assert.deepEqual(pages.slice(1).map(page => page.split("\n")[0]), template.slides.slice(1).map(({ heading }) => heading.text.split("\n")[0]));
+    const back = optionsOf(pages);
+    assert.deepEqual(back.name, [facts.name], template.id);
+    assert.deepEqual(back.team, [facts.team], template.id);
+    assert.deepEqual(back.ask, [facts.ask], template.id);
+    if (template === idea) {
+      // Пустой слайд состоит из одного заголовка: подсказка шаблона живёт в макете, а не в тексте.
+      assert.equal(pages[4], "Технология");
+      assert.equal(pages[12], "СПАСИБО ЗА\nВНИМАНИЕ\na < b & \"c\"");
+      assert.deepEqual(back.audience, [facts.audience]);
+    }
+  }
+});
+
+test("Файл с одним названием при повторной загрузке не заполняет другие поля", async () => {
+  const name = "ВыгодноЛи?";
+  const economy = ["Прибыль после налогов: +38 000 ₽", "Выручка: 150 000 ₽, расходы до налогов: 103 000 ₽", "Прогноз по цифрам автора, режим: НПД"];
+  for (const template of pitchTemplates) for (const extra of [{}, { economy }]) {
+    const { pages } = await readDocument(new File([buildPitch(template, textsOf(draftPitch({ name }, extra)), { images })], "x.pptx"));
+    assert.deepEqual(optionsOf(pages), { name: [name], problem: [], audience: [], stage: [], team: [], ask: [] }, template.id);
+  }
+});
+
+test("Название, попавшее в поля сохранённого проекта, не считается ответом", () => {
+  const broken = { name: "ВыгодноЛи?", problem: "ВыгодноЛи?\nНе считают прибыль", audience: "ВыгодноЛи?", stage: "", team: "ВыгодноЛи?", ask: "ВыгодноЛи? ищет 5 селлеров" };
+  assert.deepEqual(withoutName(broken), { name: "ВыгодноЛи?", problem: "Не считают прибыль", audience: "", stage: "", team: "", ask: "ВыгодноЛи? ищет 5 селлеров" });
+  const draft = draftPitch(broken);
+  for (const key of ["market", "team", "finance"]) assert.equal(draft[key].text, "", key);
+  assert.equal(draft.problem.text, "Не считают прибыль");
+});
+
+test("Описание шаблонов полное: уникальные ключи, картинки объявлены, места внутри слайда", () => {
+  for (const template of pitchTemplates) {
+    const keys = template.slides.flatMap(({ fields }) => fields.map(({ key }) => key));
+    assert.equal(new Set(keys).size, keys.length, template.id);
+    assert.equal(new Set(template.slides.map(({ id }) => id)).size, template.slides.length);
+    for (const slide of template.slides) {
+      assert.ok(slide.image ? template.images[slide.image] : /^[\dA-F]{6}$/u.test(slide.fill), slide.id);
+      const boxes = [...slide.fields.map(({ box }) => box), ...(slide.chart ? [slide.chart.box, slide.chart.wide, ...Object.values(slide.chart.fields)] : [])];
+      for (const [x, y, w, h] of boxes) assert.ok(x >= 0 && y >= 0 && x + w <= 960 && y + h <= 540, template.id + " " + slide.id);
+      for (const { hint, label } of slide.fields) assert.ok(hint && label);
+    }
+  }
 });
 
 test("Длинный текст уменьшается, а непоместившийся получает предупреждение", () => {
-  assert.deepEqual(fitText("team", "Анна"), { size: 18, fits: true });
-  assert.ok(fitText("team", "слово ".repeat(220).trim()).size < 18);
-  assert.equal(fitText("team", "слово ".repeat(900).trim()).fits, false);
+  const team = idea.slides.find(({ id }) => id === "team");
+  const fit = team10 => layoutSlide(team, { team: team10 }).fields[0];
+  assert.deepEqual([fit("Анна").size, fit("Анна").fits], [18, true]);
+  assert.ok(fit("слово ".repeat(220).trim()).size < 18);
+  assert.equal(fit("слово ".repeat(900).trim()).fits, false);
+});
+
+test("Числа графика разбираются как ввёл автор, неполная таблица не даёт график", () => {
+  assert.deepEqual(["1 200,5", "−3", "0", "12.5", "1\u00a0000"].map(parseNumber), [1200.5, -3, 0, 12.5, 1000]);
+  assert.deepEqual(["", "5 ₽", "1,200,5", "1e5", "-", "12%"].map(parseNumber), Array(6).fill(null));
+  assert.deepEqual(readChart(months).data.series, [{ name: "Выручка", values: [120, 1350.5, -20] }]);
+  assert.equal(readChart(emptyChart()).data, null);
+  for (const chart of [table([["Октябрь", "5"], ["Ноябрь", ""]]), table([["Октябрь", "5"], ["", "6"]]), table([["Октябрь", "5"]]), table([["А", "много"], ["Б", "1"]]), { ...months, unit: "" }]) {
+    const { data, problem } = readChart(chart);
+    assert.equal(data, null);
+    assert.ok(problem);
+  }
+});
+
+test("График уходит в файл с книгой Excel и ровно теми же числами, без данных его нет", async () => {
+  const data = readChart(months).data;
+  for (const type of ["bar", "line"]) {
+    const xml = chartXml({ ...data, type }, idea.chartStyle);
+    assert.ok(xml.includes(type === "bar" ? "<c:barChart>" : "<c:lineChart>"));
+    assert.deepEqual([...xml.match(/<c:numCache>.*?<\/c:numCache>/u)[0].matchAll(/<c:v>([^<]*)<\/c:v>/gu)].map(match => match[1]), ["120", "1350.5", "-20"]);
+  }
+  const text = charts => new TextDecoder().decode(buildPitch(hypotheses, { name: "Икс" }, { charts }));
+  const made = text({ finance: data });
+  assert.ok(made.includes("ppt/charts/chart1.xml") && made.includes("ppt/embeddings/chart1.xlsx") && made.includes("<v>1350.5</v>"));
+  assert.ok(!text({}).includes("ppt/charts/chart"));
+  // Числа графика при повторной загрузке не становятся ответами.
+  const { pages } = await readDocument(new File([buildPitch(hypotheses, { name: "Икс" }, { charts: { finance: data } })], "x.pptx"));
+  assert.deepEqual(Object.values(optionsOf(pages)).flat(), ["Икс"]);
 });
 
 test("Название на каждом слайде не заполняет другие поля", () => {

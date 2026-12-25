@@ -21,6 +21,8 @@ const labelKey = text => labelText(text).toLowerCase().replace(/ё/gu, "е");
 
 // Разделы, которых нет среди полей. Они заканчивают предыдущий ответ, сами ничего не заполняют.
 const otherSections = new Set(["экономика проекта за месяц"]);
+// Итог нашего калькулятора узнаём и без заголовка: на слайде он стоит под «Финансовыми показателями».
+const isForecast = line => otherSections.has(labelKey(line)) || /^(?:прибыль|убыток|выход в ноль) после налогов:/iu.test(line.trim());
 
 function indexForm(form) {
   if (!Array.isArray(form) || form.length === 0) {
@@ -115,7 +117,7 @@ function isKnownHeader(line, labels, byField, page = 0) {
   const trimmed = line.trim();
   if (!trimmed) return false;
   if (matchInlineHeader(trimmed, labels)) return true;
-  if (otherSections.has(labelKey(trimmed)) || bareHeader(trimmed, labels, page) !== undefined) return true;
+  if (isForecast(trimmed) || bareHeader(trimmed, labels, page) !== undefined) return true;
   return byField ? matchNaturalHeader(trimmed, labels, byField) !== null : false;
 }
 
@@ -187,7 +189,7 @@ function collectPage(lines, labels, byField, source) {
     if (!line.trim()) continue;
 
     // Итог экономики из нашего листа не ответ: «Выручка: …» внутри него посчитана, а не достигнута.
-    if (otherSections.has(labelKey(line))) {
+    if (isForecast(line)) {
       while (lines[i + 1]?.trim() && bareHeader(lines[i + 1], labels, source.page) === undefined && matchInlineHeader(lines[i + 1], labels)?.key !== "name") i += 1;
       continue;
     }

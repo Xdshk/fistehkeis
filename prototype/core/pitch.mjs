@@ -1,31 +1,23 @@
-// Презентация по шаблону «Физтех.Идея 2026»: 13 слайдов, порядок, заголовки и места текста как в шаблоне.
+// Презентация из подтверждённых фактов. Что и где стоит на слайдах, описано в pitch-templates/.
 // Файл собирается в браузере. На слайды попадает только то, что подтвердил или вписал автор.
-import { sheetIntro } from "./outputs.mjs";
+import { sheetIntro } from "./outputs.mjs?v=20261225l";
+import { sameTitle } from "./application.mjs?v=20261225l";
+import { zip, escapeXml, relations, XML_HEAD } from "./zip.mjs?v=20261225l";
+import { chartXml, chartWorkbook } from "./chart.mjs?v=20261225l";
 
-export const pitchSlides = [
-  { key: "name", title: "Название проекта", hint: "Как проект называется сейчас." },
-  { key: "about", title: "Краткое описание", hint: "Понятное описание проекта в 1–2 строчки. Стоит на титульном слайде под названием." },
-  { key: "problem", title: "ПРОБЛЕМА", hint: "Конкретный пользователь, его боль и последствия: деньги, время, риски. Подтвердите статистикой или исследованием." },
-  { key: "solution", title: "РЕШЕНИЕ", hint: "Что именно вы делаете, как это решает проблему и в чём выигрыш." },
-  { key: "product", title: "ОПИСАНИЕ ПРОДУКТА", hint: "Что за продукт, технология или услуга. Фото, скриншоты и QR-коды добавьте в PowerPoint." },
-  { key: "technology", title: "Технология", hint: "Как работает система, ключевые технологические элементы и что сложно повторить." },
-  { key: "market", title: "АНАЛИЗ РЫНКА", hint: "На какой рынок ориентируетесь, его объём и темпы роста. Укажите источник цифр." },
-  { key: "business", title: "БИЗНЕС-МОДЕЛЬ", hint: "Обязательно покажите, как планируете зарабатывать: кто платит, за что, через какие каналы." },
-  { key: "competitors", title: "АНАЛИЗ КОНКУРЕНТОВ", hint: "Прямые и косвенные конкуренты, по каким показателям вы лучше." },
-  { key: "finance", title: "ФИНАНСОВЫЕ ПОКАЗАТЕЛИ", hint: "Доходы и расходы, прибыль, точка безубыточности, юнит-экономика." },
-  { key: "roadmap", title: "Дорожная карта", hint: "Цели, ближайшие шаги и контрольные точки, что уже достигнуто." },
-  { key: "team", title: "Команда проекта", hint: "Кто сейчас в команде, роль и опыт каждого. Кого не хватает и как закроете потребность." },
-  { key: "progress", title: "Динамика за акселератор", hint: "Результаты проверки гипотез, разработки и тестов: только то, что уже получено." },
-  { key: "contacts", title: "СПАСИБО ЗА ВНИМАНИЕ", label: "Контакты", hint: "Контакты для связи: телеграм, почта или телефон. Попадут только в скачанный файл." }
-];
-
-const value = (facts, key) => (facts[key] ?? "").trim();
 const titled = (title, text) => title + ":" + (text.includes("\n") ? "\n" : " ") + text;
+
+/** Строка, в которой только название проекта, ничего не говорит о рынке, команде или стадии. */
+export function withoutName(facts) {
+  const name = (facts.name ?? "").trim();
+  return Object.fromEntries(Object.entries(facts).map(([key, text]) => [key,
+    key === "name" || !name ? (text ?? "").trim() : (text ?? "").split("\n").filter(line => !sameTitle(line, name)).join("\n").trim()]));
+}
 
 // Куда относится кусок ответа, решает подпись, под которой он стоял в документе.
 const places = {
   problem: [
-    ["solution", /^(?:решение|наше решение|наш продукт|что мы делаем|как мы решаем|ценностное)/u],
+    ["solution", /^(?:решение|наше решение|итоговое решение|наш продукт|что мы делаем|как мы решаем|ценностное)/u],
     ["product", /^(?:описание продукта|о продукте|продукт и решение|как это работает|как работает продукт)/u]
   ],
   audience: [
@@ -37,16 +29,19 @@ const places = {
 /**
  * facts: подтверждённые поля. parts: { problem, audience } — [{ title, value }] тех же ответов с подписями из документа.
  * economy: строки краткого итога, если автор добавил расчёт.
- * Возвращает { ключ слайда: { text, note } }. note объясняет, чего не хватает; пустой слайд остаётся пустым.
+ * Возвращает { ключ поля: { text, note } }. note объясняет, чего не хватает. Остальные поля шаблонов пустые.
  */
-export function draftPitch(facts, { parts = {}, economy = null } = {}) {
+export function draftPitch(source, { parts = {}, economy = null } = {}) {
+  const facts = withoutName(source);
+  const value = key => facts[key] ?? "";
   const found = { problem: [], solution: [], product: [], audience: [], market: [], business: [] };
   for (const key of ["problem", "audience"]) {
-    if (!value(facts, key)) continue;
-    const list = parts[key]?.length ? parts[key] : [{ title: "", value: value(facts, key) }];
+    if (!value(key)) continue;
+    const list = parts[key]?.length ? parts[key] : [{ title: "", value: value(key) }];
     for (const { title = "", value: text } of list) {
       const place = places[key].find(([, pattern]) => pattern.test(title ?? ""))?.[0] ?? key;
-      found[place].push(text);
+      const cleaned = withoutName({ name: facts.name, text }).text;
+      if (cleaned) found[place].push(cleaned);
     }
   }
   const join = key => found[key].join("\n");
@@ -54,85 +49,71 @@ export function draftPitch(facts, { parts = {}, economy = null } = {}) {
   const audience = join("audience");
   // Общее поле «Проблема и решение» не делим сами: угадать границу нельзя.
   const isShared = problem && !found.solution.length;
-  const about = sheetIntro(facts).intro;
+  const plain = text => ({ text, note: "" });
 
-  const slides = {
-    name: { text: value(facts, "name") },
-    about: { text: about },
+  return {
+    name: plain(value("name")),
+    about: plain(sheetIntro(facts).intro),
     problem: {
-      text: [audience && titled("Для кого", audience), problem].filter(Boolean).join("\n"),
-      note: problem ? "" : "Есть только аудитория. Допишите саму проблему."
+      // Подпись «Для кого» стоит последней: при повторной загрузке файла она не отрывает текст от заголовка.
+      text: [problem, audience && titled("Для кого", audience)].filter(Boolean).join("\n"),
+      note: !problem && audience ? "Есть только аудитория. Допишите саму проблему." : "",
+      thin: !problem
     },
-    solution: { text: join("solution"), note: isShared ? "В листе проблема и решение записаны вместе, текст стоит на слайде «Проблема». Перенесите сюда часть о решении." : "" },
-    product: { text: join("product") },
-    technology: { text: "" },
-    market: { text: join("market") },
-    business: { text: join("business") },
-    competitors: { text: "" },
-    finance: { text: (economy ?? []).join("\n"), note: economy ? "" : "Можно вписать вручную или добавить расчёт на листе: «Рассчитать экономику»." },
-    roadmap: { text: value(facts, "ask") },
-    team: { text: value(facts, "team") },
-    progress: { text: value(facts, "stage") },
-    contacts: { text: "" }
+    solution: { text: join("solution"), note: isShared ? "В листе проблема и решение записаны вместе и стоят в «Проблеме» шаблона «Физтех.Идея». Впишите сюда часть о решении." : "" },
+    product: plain(join("product")),
+    market: plain(join("market")),
+    business: plain(join("business")),
+    finance: { text: (economy ?? []).join("\n"), note: economy ? "" : "Можно вписать вручную или добавить расчёт на вкладке «Лист»: «Рассчитать экономику»." },
+    roadmap: plain(value("ask")),
+    team: plain(value("team")),
+    progress: plain(value("stage"))
   };
-  if (!problem && !audience) slides.problem.note = "";
-  for (const slide of Object.values(slides)) slide.note ??= "";
-  slides.problem.thin = !problem;
-  return slides;
 }
 
-/* Размер текста: считаем строки по средней ширине букв Arial, чтобы текст не вылез за поле слайда. */
+/* Размер текста: считаем строки по средней ширине букв Arial, чтобы текст не вылез за своё место. */
 
 const LETTER = 0.55;
-function linesOf(text, size, width) {
-  return text.split("\n").reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length * size * LETTER / width)), 0);
-}
+const linesOf = (text, size, width) => text.split("\n").reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length * size * LETTER / width)), 0);
 
-const boxes = {
-  about: { width: 600, height: 72, sizes: [18, 16, 14, 12], gap: 0 },
-  body: { width: 690, height: 296, sizes: [18, 16, 14, 12], gap: 0.55 }
-};
-
-const bodyBox = key => (key === "about" || key === "contacts" ? boxes.about : boxes.body);
-
-export function fitText(key, text) {
-  const { width, height, sizes, gap } = bodyBox(key);
+export function fitText({ sizes, gap = 0, heading }, [, , boxWidth, height], text) {
+  const width = boxWidth - 15;
   const paragraphs = text.split("\n").length;
-  const size = sizes.find(size => linesOf(text, size, width) * size * 1.12 + (paragraphs - 1) * size * gap <= height);
+  const longest = heading ? Math.max(...text.split(/\s+/u).map(word => word.length)) : 0;
+  const size = sizes.find(size => linesOf(text, size, width) * size * 1.15 + (paragraphs - 1) * size * gap <= height && longest * size * 0.63 <= width);
   return { size: size ?? sizes.at(-1), fits: size !== undefined };
 }
 
-function nameSize(name) {
-  const width = 640;
-  return [60, 54, 48, 40, 36, 32, 28, 24, 20].find(size => {
-    const longest = Math.max(...name.split(/\s+/u).map(word => word.length));
-    return linesOf(name, size * 1.03, width) * size <= 82 && longest * size * 0.63 <= width;
-  }) ?? 18;
+/** Слайд с текстами автора: одно описание для превью и для файла. chart: готовые данные графика или null. */
+export function layoutSlide(slide, texts, chart = null) {
+  const textOf = key => (texts[key] ?? "").replace(/\r\n?/gu, "\n").trim();
+  const hasChart = Boolean(chart && slide.chart);
+  const hasText = slide.fields.some(field => !field.heading && textOf(field.key));
+  const fields = slide.fields.map(field => {
+    const text = field.heading ? textOf(field.key).replace(/\s+/gu, " ") : textOf(field.key);
+    const box = hasChart ? slide.chart.fields[field.key] ?? field.box : field.box;
+    return { ...field, text, box, moved: box !== field.box, hidden: hasChart && !text, ...(text ? fitText(field, box, text) : { size: field.sizes[0], fits: true }) };
+  });
+  return { ...slide, fields, chartBox: hasChart ? (hasText ? slide.chart.box : slide.chart.wide) : null };
 }
 
-/* XML частей файла. Размеры в пунктах, как в шаблоне 960×540. */
+/* XML частей файла. Размеры в пунктах, слайд 960×540. */
 
 const EMU = 12700;
-const BLUE = "010F53";
 const NS = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
-const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 
-const escapeXml = text => text
-  .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/gu, "")
-  .toWellFormed()
-  .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+const emu = points => Math.round(points * EMU);
+const place = ([x, y, width, height]) => `<a:off x="${emu(x)}" y="${emu(y)}"/><a:ext cx="${emu(width)}" cy="${emu(height)}"/>`;
+const frame = (box, rotate = 0) => `<a:xfrm${rotate ? ` rot="${rotate * 60000}"` : ""}>${place(box)}</a:xfrm>`;
 
-const frame = ([x, y, width, height]) =>
-  `<a:xfrm><a:off x="${x * EMU}" y="${y * EMU}"/><a:ext cx="${width * EMU}" cy="${height * EMU}"/></a:xfrm>`;
-
-const font = (face, size, color, bold = false) =>
+const font = ({ font: face, color, bold = false }, size) =>
   `lang="ru-RU" sz="${size * 100}" b="${bold ? 1 : 0}" dirty="0"><a:solidFill><a:srgbClr val="${color}"/></a:solidFill><a:latin typeface="${face}"/><a:cs typeface="${face}"/>`;
 
-function paragraphs(text, style, gap = 0) {
+function paragraphs(text, style, size, gap = 0) {
+  const look = font(style, size);
   return text.split("\n").map((line, index) =>
-    `<a:p><a:pPr marL="0" indent="0"><a:lnSpc><a:spcPct val="100000"/></a:lnSpc><a:spcBef><a:spcPts val="${index ? Math.round(gap * 100) : 0}"/></a:spcBef><a:buNone/></a:pPr>` +
-    (line.trim() ? `<a:r><a:rPr ${style}</a:rPr><a:t>${escapeXml(line.trim())}</a:t></a:r>` : `<a:endParaRPr ${style}</a:endParaRPr>`) + "</a:p>").join("");
+    `<a:p><a:pPr marL="0" indent="0"><a:lnSpc><a:spcPct val="100000"/></a:lnSpc><a:spcBef><a:spcPts val="${index ? Math.round(gap * size * 100) : 0}"/></a:spcBef><a:buNone/></a:pPr>` +
+    (line.trim() ? `<a:r><a:rPr ${look}</a:rPr><a:t>${escapeXml(line.trim())}</a:t></a:r>` : `<a:endParaRPr ${look}</a:endParaRPr>`) + "</a:p>").join("");
 }
 
 // ph: разметка заполнителя. Пустой заполнитель показывает подсказку шаблона только в режиме правки.
@@ -142,156 +123,108 @@ function shape(id, name, ph, box, anchor, content) {
     `<p:txBody><a:bodyPr wrap="square" anchor="${anchor}"><a:normAutofit/></a:bodyPr><a:lstStyle/>${content || "<a:p><a:endParaRPr lang=\"ru-RU\"/></a:p>"}</p:txBody></p:sp>`;
 }
 
-const tree = shapes => `<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>${shapes}</p:spTree>`;
-const picture = '<p:bg><p:bgPr><a:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></a:blipFill><a:effectLst/></p:bgPr></p:bg>';
-const relations = list => HEAD + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
-  list.map(([type, target], index) => `<Relationship Id="rId${index + 1}" Type="${type.startsWith("http") ? type : REL + "/" + type}" Target="${target}"/>`).join("") + "</Relationships>";
+const solid = color => `<a:solidFill><a:srgbClr val="${color}"/></a:solidFill>`;
+const textBox = (id, { text, box, style, anchor = "t" }) => shape(id, text.replace(/\n/gu, " "), "", box, anchor, paragraphs(text, style, style.size));
+const decorShape = (id, item) => item.text ? textBox(id, item)
+  : `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Фон ${id}"/><p:cNvSpPr/><p:nvPr userDrawn="1"/></p:nvSpPr><p:spPr>${frame(item.box, item.rotate)}<a:prstGeom prst="${item.type}"><a:avLst/></a:prstGeom>${item.fill ? solid(item.fill) : "<a:noFill/>"}<a:ln${item.line ? ` w="12700">${solid(item.line)}` : "><a:noFill/>"}</a:ln></p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="ru-RU"/></a:p></p:txBody></p:sp>`;
 
-const TITLE = [65.5, 76, 800, 56];
-const BODY = [65.5, 138, 704, 304];
-const COVER_LABEL = [41, 318, 400, 40];
-const COVER_NAME = [41, 350, 660, 88];
-const COVER_ABOUT = [41, 438, 620, 80];
-const END_TITLE = [41, 290, 640, 150];
+const tree = shapes => `<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>${shapes}</p:spTree>`;
 
 const titlePh = '<p:ph type="title"/>';
-const bodyPh = '<p:ph type="body" idx="1"/>';
-const promptPh = '<p:ph type="body" idx="1" hasCustomPrompt="1"/>';
+const bodyPh = (index, isPrompt = false) => `<p:ph type="body" idx="${index + 1}"${isPrompt ? ' hasCustomPrompt="1"' : ""}/>`;
 
-// Титул и слайд с контактами синие, остальные светлые.
-function slideParts(texts) {
-  const cover = {
-    title: "Титул", blue: true, prompt: pitchSlides[1].hint, titleBox: COVER_NAME, bodyBox: COVER_ABOUT,
-    heading: texts.name, headingStyle: font("Times New Roman", nameSize(texts.name || " "), "FFFFFF", true),
-    bodyKey: "about", label: true
-  };
-  const end = {
-    title: "СПАСИБО ЗА ВНИМАНИЕ", blue: true, prompt: "Обязательно оставьте контакты для связи (тг/почта/телефон)", titleBox: END_TITLE, bodyBox: COVER_ABOUT,
-    heading: "СПАСИБО ЗА\nВНИМАНИЕ", headingStyle: font("Times New Roman", 60, "FFFFFF", true), bodyKey: "contacts"
-  };
-  const inner = pitchSlides.slice(2, -1).map(({ key, title, hint }) => ({
-    title, prompt: hint, titleBox: TITLE, bodyBox: BODY, heading: title, headingStyle: font("Arial", 44, BLUE, true), bodyKey: key
-  }));
-  return [cover, ...inner, end];
-}
+const background = slide => `<p:bg><p:bgPr>${slide.image
+  ? '<a:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></a:blipFill>' : solid(slide.fill)}<a:effectLst/></p:bgPr></p:bg>`;
 
-function layoutXml({ title, blue, prompt, titleBox, bodyBox, headingStyle }) {
-  const color = blue ? "FFFFFF" : BLUE;
-  return HEAD + `<p:sldLayout ${NS} preserve="1" userDrawn="1"><p:cSld name="${escapeXml(title)}">${picture}` + tree(
-    shape(2, "Заголовок", titlePh, titleBox, blue ? "ctr" : "b", paragraphs(blue ? "Название проекта" : title, headingStyle)) +
-    shape(3, "Текст", promptPh, bodyBox, "t", paragraphs(prompt, font("Arial", 18, color)))
+function layoutXml(slide) {
+  let id = 2;
+  const { heading } = slide;
+  return XML_HEAD + `<p:sldLayout ${NS} preserve="1" userDrawn="1"><p:cSld name="${escapeXml(slide.title)}">${background(slide)}` + tree(
+    (slide.decor ?? []).map(item => decorShape(id++, item)).join("") +
+    (heading ? shape(id++, "Заголовок", titlePh, heading.box, heading.anchor, paragraphs(heading.text, heading.style, heading.style.size)) : "") +
+    slide.fields.map((field, index) => shape(id++, field.label, field.heading ? titlePh : bodyPh(index, true), field.box, field.anchor ?? "t",
+      paragraphs(field.heading ? field.label : field.hint, field.style, field.sizes[0]))).join("")
   ) + "</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>";
 }
 
-function slideXml({ blue, heading, headingStyle, bodyKey, label }, text) {
-  const { size } = fitText(bodyKey, text);
-  const gap = bodyBox(bodyKey).gap * size;
-  return HEAD + `<p:sld ${NS}><p:cSld>` + tree(
-    shape(2, "Заголовок", titlePh, null, blue ? "ctr" : "b", heading ? paragraphs(heading, headingStyle) : "") +
-    shape(3, "Текст", bodyPh, null, "t", text ? paragraphs(text, font("Arial", size, blue ? "FFFFFF" : BLUE), gap) : "") +
-    (label ? shape(4, "Подпись", "", COVER_LABEL, "b", paragraphs("ПРОЕКТ", font("Arial", 28, "FFFFFF"))) : "")
-  ) + "</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>";
+function slideXml(slide, chart) {
+  let id = 2;
+  const { heading } = slide;
+  const labels = (slide.labels ?? []).map(label => ({ ...label, isLabel: true }));
+  // Надпись стоит в файле перед своим полем: так текст читается по порядку и вслух, и при повторной загрузке.
+  const before = field => {
+    const index = labels.findIndex(label => label.text === field.label || (field.heading && label.text === "ПРОЕКТ"));
+    return index < 0 ? "" : textBox(id++, labels.splice(index, 1)[0]);
+  };
+  const shapes = (heading ? shape(id++, "Заголовок", titlePh, null, heading.anchor, paragraphs(heading.text, heading.style, heading.style.size)) : "") +
+    slide.fields.map((field, index) => before(field) + (field.hidden && !field.heading ? "" : shape(id++, field.label, field.heading ? titlePh : bodyPh(index), field.moved ? field.box : null, field.anchor ?? "t",
+      field.text ? paragraphs(field.text, field.style, field.size, field.gap) : ""))).join("") +
+    labels.map(label => textBox(id++, label)).join("") +
+    (chart ? `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${id++}" name="График" descr="${escapeXml(chart.title)}"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr><p:xfrm>${place(slide.chartBox)}</p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rId2"/></a:graphicData></a:graphic></p:graphicFrame>` : "");
+  return XML_HEAD + `<p:sld ${NS}><p:cSld>${tree(shapes)}</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
 }
 
 const levels = (tag, size, bold) => `<p:${tag}><a:lvl1pPr marL="0" indent="0" algn="l"><a:buNone/><a:defRPr sz="${size}" b="${bold}"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/></a:defRPr></a:lvl1pPr></p:${tag}>`;
 
-function masterXml(count) {
-  return HEAD + `<p:sldMaster ${NS}><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>` + tree(
-    shape(2, "Заголовок", titlePh, TITLE, "b", paragraphs("Заголовок", font("Arial", 44, BLUE, true))) +
-    shape(3, "Текст", bodyPh, BODY, "t", paragraphs("Текст", font("Arial", 18, BLUE)))
+function masterXml(count, ink) {
+  const style = { font: "Arial", color: ink };
+  return XML_HEAD + `<p:sldMaster ${NS}><p:cSld><p:bg><p:bgPr>${solid("FFFFFF")}<a:effectLst/></p:bgPr></p:bg>` + tree(
+    shape(2, "Заголовок", titlePh, [65.5, 76, 800, 56], "b", paragraphs("Заголовок", { ...style, bold: true }, 40)) +
+    shape(3, "Текст", bodyPh(0), [65.5, 138, 704, 304], "t", paragraphs("Текст", style, 18))
   ) + '</p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst>' +
     Array.from({ length: count }, (_, i) => `<p:sldLayoutId id="${2147483649 + i}" r:id="rId${i + 1}"/>`).join("") +
-    `</p:sldLayoutIdLst><p:txStyles>${levels("titleStyle", 4400, 1)}${levels("bodyStyle", 1800, 0)}${levels("otherStyle", 1800, 0)}</p:txStyles></p:sldMaster>`;
+    `</p:sldLayoutIdLst><p:txStyles>${levels("titleStyle", 4000, 1)}${levels("bodyStyle", 1800, 0)}${levels("otherStyle", 1800, 0)}</p:txStyles></p:sldMaster>`;
 }
 
-const color = (tag, rgb) => `<a:${tag}><a:srgbClr val="${rgb}"/></a:${tag}>`;
 const plainFill = '<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>';
-const themeXml = HEAD + '<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Физтех.Идея"><a:themeElements><a:clrScheme name="Физтех.Идея">' +
-  [["dk1", BLUE], ["lt1", "FFFFFF"], ["dk2", BLUE], ["lt2", "EEF2FA"], ["accent1", "0A4BD6"], ["accent2", "2FA8F5"], ["accent3", "6F7BA8"], ["accent4", "8FD6FF"], ["accent5", "1D2F87"], ["accent6", "A9B4D6"], ["hlink", "0A4BD6"], ["folHlink", "6F7BA8"]].map(pair => color(...pair)).join("") +
-  '</a:clrScheme><a:fontScheme name="Физтех.Идея"><a:majorFont><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="Office">' +
-  `<a:fillStyleLst>${plainFill.repeat(3)}</a:fillStyleLst><a:lnStyleLst>${`<a:ln w="9525">${plainFill}</a:ln>`.repeat(3)}</a:lnStyleLst><a:effectStyleLst>${"<a:effectStyle><a:effectLst/></a:effectStyle>".repeat(3)}</a:effectStyleLst><a:bgFillStyleLst>${plainFill.repeat(3)}</a:bgFillStyleLst>` +
-  "</a:fmtScheme></a:themeElements></a:theme>";
-
-/* ZIP без сжатия: картинки уже сжаты, остальное весит мало. */
-
-const crcTable = Uint32Array.from({ length: 256 }, (_, n) => {
-  let c = n;
-  for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-  return c >>> 0;
-});
-const crc32 = bytes => {
-  let crc = 0xffffffff;
-  for (const byte of bytes) crc = crcTable[(crc ^ byte) & 255] ^ (crc >>> 8);
-  return (crc ^ 0xffffffff) >>> 0;
-};
-
-function zip(files) {
-  const encoder = new TextEncoder();
-  const local = [];
-  const central = [];
-  let offset = 0;
-  for (const [path, content] of files) {
-    const name = encoder.encode(path);
-    const data = typeof content === "string" ? encoder.encode(content) : content;
-    // Общая часть обоих заголовков: версия, флаг UTF-8, без сжатия, дата 1 января 1980, контрольная сумма, размеры.
-    const common = new DataView(new ArrayBuffer(26));
-    common.setUint16(0, 20, true);
-    common.setUint16(2, 0x800, true);
-    common.setUint16(8, 33, true);
-    common.setUint32(10, crc32(data), true);
-    common.setUint32(14, data.length, true);
-    common.setUint32(18, data.length, true);
-    common.setUint16(22, name.length, true);
-    const shared = new Uint8Array(common.buffer);
-    local.push(new Uint8Array([0x50, 0x4b, 3, 4]), shared, name, data);
-    const tail = new DataView(new ArrayBuffer(14));
-    tail.setUint32(10, offset, true);
-    central.push(new Uint8Array([0x50, 0x4b, 1, 2, 20, 0]), shared, new Uint8Array(tail.buffer), name);
-    offset += 30 + name.length + data.length;
-  }
-  const size = central.reduce((sum, part) => sum + part.length, 0);
-  const end = new DataView(new ArrayBuffer(22));
-  end.setUint32(0, 0x06054b50, true);
-  end.setUint16(8, files.length, true);
-  end.setUint16(10, files.length, true);
-  end.setUint32(12, size, true);
-  end.setUint32(16, offset, true);
-  const parts = [...local, ...central, new Uint8Array(end.buffer)];
-  const out = new Uint8Array(offset + size + 22);
-  let cursor = 0;
-  for (const part of parts) { out.set(part, cursor); cursor += part.length; }
-  return out;
+function themeXml({ title, chartStyle: { colors: [first, second, third], ink, grid } }) {
+  const scheme = { dk1: ink, lt1: "FFFFFF", dk2: ink, lt2: "F0F1F4", accent1: first, accent2: second, accent3: third, accent4: grid, accent5: ink, accent6: "A9B0BF", hlink: first, folHlink: third };
+  const name = escapeXml(title);
+  return XML_HEAD + `<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="${name}"><a:themeElements><a:clrScheme name="${name}">` +
+    Object.entries(scheme).map(([tag, rgb]) => `<a:${tag}><a:srgbClr val="${rgb}"/></a:${tag}>`).join("") +
+    `</a:clrScheme><a:fontScheme name="${name}"><a:majorFont><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="Office">` +
+    `<a:fillStyleLst>${plainFill.repeat(3)}</a:fillStyleLst><a:lnStyleLst>${`<a:ln w="9525">${plainFill}</a:ln>`.repeat(3)}</a:lnStyleLst><a:effectStyleLst>${"<a:effectStyle><a:effectLst/></a:effectStyle>".repeat(3)}</a:effectStyleLst><a:bgFillStyleLst>${plainFill.repeat(3)}</a:bgFillStyleLst>` +
+    "</a:fmtScheme></a:themeElements></a:theme>";
 }
 
-/** texts: { ключ: строка }, images: { cover, slide } — JPEG в Uint8Array. Возвращает готовый .pptx. */
-export function buildPitch(texts, images, savedAt = new Date()) {
-  const clean = Object.fromEntries(pitchSlides.map(({ key }) => [key, (texts[key] ?? "").replace(/\r\n?/gu, "\n").trim()]));
-  clean.name = clean.name.replace(/\s+/gu, " ");
-  const parts = slideParts(clean);
-  const numbers = parts.map((_, index) => index + 1);
-  const type = (path, kind) => `<Override PartName="/${path}" ContentType="application/vnd.openxmlformats-officedocument.presentationml.${kind}+xml"/>`;
+/**
+ * texts: { ключ поля: строка }, charts: { id слайда: данные из readChart }, images: { ключ картинки шаблона: JPEG в Uint8Array }.
+ * Возвращает готовый .pptx.
+ */
+export function buildPitch(template, texts, { images = {}, charts = {}, savedAt = new Date() } = {}) {
+  const slides = template.slides.map(slide => layoutSlide(slide, texts, charts[slide.id]));
+  const numbers = slides.map((_, index) => index + 1);
+  const withChart = slides.filter(slide => slide.chartBox);
+  const chartNumber = slide => withChart.indexOf(slide) + 1;
+  const type = (path, kind) => `<Override PartName="/${path}" ContentType="application/vnd.openxmlformats-officedocument.${kind}+xml"/>`;
   const stamp = savedAt.toISOString().replace(/\.\d+Z$/u, "Z");
+  const title = (texts.name ?? "").replace(/\s+/gu, " ").trim();
 
   return zip([
-    ["[Content_Types].xml", HEAD + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/>' +
-      type("ppt/presentation.xml", "presentation.main") + type("ppt/slideMasters/slideMaster1.xml", "slideMaster") +
-      numbers.map(n => type(`ppt/slideLayouts/slideLayout${n}.xml`, "slideLayout") + type(`ppt/slides/slide${n}.xml`, "slide")).join("") +
-      '<Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>'],
+    ["[Content_Types].xml", XML_HEAD + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="xlsx" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>' +
+      type("ppt/presentation.xml", "presentationml.presentation.main") + type("ppt/slideMasters/slideMaster1.xml", "presentationml.slideMaster") +
+      numbers.map(n => type(`ppt/slideLayouts/slideLayout${n}.xml`, "presentationml.slideLayout") + type(`ppt/slides/slide${n}.xml`, "presentationml.slide")).join("") +
+      withChart.map((_, index) => type(`ppt/charts/chart${index + 1}.xml`, "drawingml.chart")).join("") +
+      type("ppt/theme/theme1.xml", "theme") + '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>'],
     ["_rels/.rels", relations([["officeDocument", "ppt/presentation.xml"], ["http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties", "docProps/core.xml"]])],
-    ["docProps/core.xml", HEAD + `<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${escapeXml(clean.name)}</dc:title><dcterms:created xsi:type="dcterms:W3CDTF">${stamp}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${stamp}</dcterms:modified></cp:coreProperties>`],
-    ["ppt/presentation.xml", HEAD + `<p:presentation ${NS}><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>` +
+    ["docProps/core.xml", XML_HEAD + `<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${escapeXml(title)}</dc:title><dcterms:created xsi:type="dcterms:W3CDTF">${stamp}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${stamp}</dcterms:modified></cp:coreProperties>`],
+    ["ppt/presentation.xml", XML_HEAD + `<p:presentation ${NS}><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>` +
       numbers.map(n => `<p:sldId id="${255 + n}" r:id="rId${n + 1}"/>`).join("") + '</p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>'],
     ["ppt/_rels/presentation.xml.rels", relations([["slideMaster", "slideMasters/slideMaster1.xml"], ...numbers.map(n => ["slide", `slides/slide${n}.xml`]), ["theme", "theme/theme1.xml"]])],
-    ["ppt/theme/theme1.xml", themeXml],
-    ["ppt/slideMasters/slideMaster1.xml", masterXml(parts.length)],
+    ["ppt/theme/theme1.xml", themeXml(template)],
+    ["ppt/slideMasters/slideMaster1.xml", masterXml(slides.length, template.chartStyle.ink)],
     ["ppt/slideMasters/_rels/slideMaster1.xml.rels", relations([...numbers.map(n => ["slideLayout", `../slideLayouts/slideLayout${n}.xml`]), ["theme", "../theme/theme1.xml"]])],
-    ["ppt/media/cover.jpg", images.cover],
-    ["ppt/media/slide.jpg", images.slide],
-    ...parts.flatMap((part, index) => [
-      [`ppt/slideLayouts/slideLayout${index + 1}.xml`, layoutXml(part)],
-      [`ppt/slideLayouts/_rels/slideLayout${index + 1}.xml.rels`, relations([["slideMaster", "../slideMasters/slideMaster1.xml"], ["image", `../media/${part.blue ? "cover" : "slide"}.jpg`]])],
-      [`ppt/slides/slide${index + 1}.xml`, slideXml(part, clean[part.bodyKey])],
-      [`ppt/slides/_rels/slide${index + 1}.xml.rels`, relations([["slideLayout", `../slideLayouts/slideLayout${index + 1}.xml`]])]
+    ...Object.keys(template.images).map(key => [`ppt/media/${key}.jpg`, images[key]]),
+    ...withChart.flatMap((slide, index) => [
+      [`ppt/charts/chart${index + 1}.xml`, chartXml(charts[slide.id], template.chartStyle)],
+      [`ppt/charts/_rels/chart${index + 1}.xml.rels`, relations([["package", `../embeddings/chart${index + 1}.xlsx`]])],
+      [`ppt/embeddings/chart${index + 1}.xlsx`, chartWorkbook(charts[slide.id])]
+    ]),
+    ...slides.flatMap((slide, index) => [
+      [`ppt/slideLayouts/slideLayout${index + 1}.xml`, layoutXml(template.slides[index])],
+      [`ppt/slideLayouts/_rels/slideLayout${index + 1}.xml.rels`, relations([["slideMaster", "../slideMasters/slideMaster1.xml"], ...(slide.image ? [["image", `../media/${slide.image}.jpg`]] : [])])],
+      [`ppt/slides/slide${index + 1}.xml`, slideXml(slide, slide.chartBox ? charts[slide.id] : null)],
+      [`ppt/slides/_rels/slide${index + 1}.xml.rels`, relations([["slideLayout", `../slideLayouts/slideLayout${index + 1}.xml`], ...(slide.chartBox ? [["chart", `../charts/chart${chartNumber(slide)}.xml`]] : [])])]
     ])
   ]);
 }

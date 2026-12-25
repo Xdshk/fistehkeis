@@ -1,5 +1,5 @@
 // Форма калькулятора. Одна и та же на отдельной странице и внутри листа, формулы лежат в economy.mjs.
-import { calculate } from "./economy.mjs?v=20261225k";
+import { calculate } from "./economy.mjs?v=20261225l";
 
 const controls = [
   ["funnel", "visits", "Уникальные посетители", 2000],
@@ -82,7 +82,7 @@ const markup = own => `
 
 /**
  * own: форма внутри листа. Открывается пустой, пример подставляется только по кнопке.
- * onSummary(lines | null): автор добавил расчёт в лист или убрал его.
+ * onSummary(lines | null, { revenue, expenses }): автор добавил расчёт в лист или убрал его.
  */
 export function mountCalculator(root, { own = false, onSummary = () => {} } = {}) {
   root.innerHTML = markup(own);
@@ -230,7 +230,8 @@ export function mountCalculator(root, { own = false, onSummary = () => {} } = {}
       if (added) drop();
       else {
         added = true;
-        onSummary(economySummary(read()));
+        const { revenue, expenses } = calculate(read());
+        onSummary(economySummary(read()), { revenue, expenses });
       }
       update();
     });

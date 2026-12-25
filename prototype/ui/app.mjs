@@ -1,12 +1,13 @@
 // Одна версия на все файлы: GitHub Pages кэширует их по отдельности. Меняем вместе с index.html.
-import { reviewDocuments, buildDraft, joinLines, sameTitle } from "../core/application.mjs?v=20261225k";
-import { forms, demoDocuments as exampleDocuments } from "../core/forms.mjs?v=20261225k";
-import { buildSheet, sheetIntro, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261225k";
-import { recommendOpportunities, goalLabels } from "../core/opportunities.mjs?v=20261225k";
-import { pitchSlides, draftPitch, buildPitch, fitText } from "../core/pitch.mjs?v=20261225k";
-import { mountCalculator } from "./economy-form.mjs?v=20261225k";
-import { getProxyUrl, setProxyUrl, analyzeViaProxy } from "./ai.mjs?v=20261225k";
-import { readDocument, FileProblem } from "./extract.mjs?v=20261225k";
+import { reviewDocuments, buildDraft, joinLines, sameTitle } from "../core/application.mjs?v=20261225l";
+import { forms, demoDocuments as exampleDocuments } from "../core/forms.mjs?v=20261225l";
+import { buildSheet, sheetIntro, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261225l";
+import { recommendOpportunities, goalLabels } from "../core/opportunities.mjs?v=20261225l";
+import { withoutName } from "../core/pitch.mjs?v=20261225l";
+import { mountPitchEditor, forgetPitch } from "./pitch-editor.mjs?v=20261225l";
+import { mountCalculator } from "./economy-form.mjs?v=20261225l";
+import { getProxyUrl, setProxyUrl, analyzeViaProxy } from "./ai.mjs?v=20261225l";
+import { readDocument, FileProblem } from "./extract.mjs?v=20261225l";
 
 const $ = id => document.getElementById(id);
 const PROJECT_KEY = "odna-zayavka:project";
@@ -33,7 +34,8 @@ let picking = null;          // { key, label, lines: Map } пока автор �
 let messages = {};           // правки автора в сообщении, отдельно для каждого адресата
 let ai = null;               // { fields, questions, tips } после разбора через прокси
 let economy = null;          // строки краткого итога, только после «Добавить расчёт»
-let pitchTexts = {};         // тексты слайдов, которые автор поправил сам
+let economyNumbers = null;   // { revenue, expenses } того же расчёта, для графика
+let pitch = null;            // редактор презентации
 let calculator = null;
 let saved = readSaved();     // { facts, date } последнего настоящего проекта из этого браузера
 let view = "programs";       // открытая вкладка результата
@@ -88,7 +90,7 @@ function resetReview() {
   picked = {};
   picking = null;
   ai = null;
-  pitchTexts = {};
+  pitch?.reset();
   // Расчёт относится к прошлому проекту.
   calculator?.clear();
   openEconomy(false);
@@ -110,9 +112,12 @@ function factsChanged() {
 function readSaved() {
   try {
     const data = JSON.parse(localStorage.getItem(PROJECT_KEY));
-    const facts = Object.fromEntries(factFields.map(({ key }) => [key, typeof data.facts[key] === "string" ? data.facts[key].trim() : ""]));
+    const stored = Object.fromEntries(factFields.map(({ key }) => [key, typeof data.facts[key] === "string" ? data.facts[key].trim() : ""]));
+    // Прежние версии могли записать в поля название проекта вместо ответа.
+    const facts = withoutName(stored);
     if (!Object.values(facts).some(Boolean)) return null;
-    return { facts, date: /^\d{4}-\d{2}-\d{2}$/u.test(data.date) ? data.date : null };
+    const cleaned = factFields.filter(({ key }) => stored[key] && !facts[key]).map(({ key, label }) => fieldTitles[key] ?? label);
+    return { facts, cleaned, date: /^\d{4}-\d{2}-\d{2}$/u.test(data.date) ? data.date : null };
   } catch {
     return null; // ничего не сохранено или браузер запретил хранилище
   }
@@ -139,7 +144,8 @@ function renderSaved() {
   if (!saved) return;
   const filled = Object.values(saved.facts).filter(Boolean).length;
   $("saved-name").textContent = saved.facts.name.split("\n")[0] || "Проект без названия";
-  $("saved-about").textContent = "Проверен: " + readableDate(saved.date) + ". Заполнено " + filled + " из " + factFields.length + ".";
+  $("saved-about").textContent = "Проверен: " + readableDate(saved.date) + ". Заполнено " + filled + " из " + factFields.length + "." +
+    (saved.cleaned?.length ? " Убрали повтор названия, эти поля нужно заполнить: " + saved.cleaned.join(", ") + "." : "");
   $("clear-saved").textContent = "Очистить";
 }
 
@@ -179,6 +185,7 @@ function clearSaved() {
   }
   try { localStorage.removeItem(PROJECT_KEY); } catch { /* хранилище недоступно, значит, и удалять нечего */ }
   if (isRestored()) resetReview();
+  forgetPitch(saved.facts.name);
   saved = null;
   renderSaved();
   $("start-message").textContent = "Проект удалён из этого браузера.";
@@ -854,7 +861,7 @@ function goToEconomy() {
   $("economy-title").focus({ preventScroll: true });
 }
 
-/* Презентация по шаблону «Физтех.Идея» */
+/* Презентация */
 
 // Подписи из документа помогают разложить ответ по слайдам. У ручного текста подписей нет.
 function partsOf(key) {
@@ -862,80 +869,11 @@ function partsOf(key) {
   return option?.parts ?? (option ? [{ title: option.title, value: answerOf(option) }] : null);
 }
 
-const pitchDraft = () => draftPitch(currentFacts(), { parts: { problem: partsOf("problem"), audience: partsOf("audience") }, economy });
-
-function pitchState() {
-  const draft = pitchDraft();
-  return pitchSlides.map(slide => {
-    const { text, note, thin } = draft[slide.key];
-    const own = pitchTexts[slide.key];
-    const current = own ?? text;
-    return { ...slide, note, text: current, isGap: !current.trim() || (own === undefined && Boolean(thin)), fits: !current.trim() || slide.key === "name" || fitText(slide.key, current.trim()).fits };
-  });
-}
-
-function updatePitch() {
-  const state = pitchState();
-  const gaps = state.filter(slide => slide.isGap);
-  const long = state.filter(slide => !slide.fits);
-  for (const slide of state) {
-    $("pitch-status-" + slide.key).textContent = slide.isGap ? "Нужно дописать" : slide.fits ? "" : "Не поместится, сократите";
-    $("pitch-row-" + slide.key).classList.toggle("is-gap", slide.isGap || !slide.fits);
-  }
-  $("pitch-summary").textContent = "13 слайдов по шаблону. " + (gaps.length
-    ? "Не хватает данных: " + plural(gaps.length, "поле", "поля", "полей") + ". Допишите здесь или оставьте: на слайде будет заголовок, а подсказку шаблона увидите только вы в PowerPoint."
-    : "Все поля заполнены, проверьте тексты.");
-  $("pitch-gaps").replaceChildren(...[...gaps, ...long].map(({ key, title, label }) => {
-    const jump = el("button", { type: "button", className: "btn-compact" }, label ?? slideTitle(title));
-    jump.addEventListener("click", () => { $("pitch-" + key).scrollIntoView({ block: "center" }); $("pitch-" + key).focus({ preventScroll: true }); });
-    return jump;
-  }));
-  $("download-pitch").textContent = gaps.length ? "Скачать с пустыми местами" : "Скачать .pptx";
-}
-
-const slideTitle = title => title.charAt(0) + title.slice(1).toLowerCase();
-
-function openPitch() {
-  $("pitch-message").textContent = "";
-  $("pitch-fields").replaceChildren(...pitchState().map(({ key, title, label, hint, note, text }, index) => {
-    const area = el("textarea", { id: "pitch-" + key, rows: 1, value: text, autocomplete: "off" });
-    area.setAttribute("aria-describedby", "pitch-hint-" + key);
-    area.addEventListener("input", () => { pitchTexts[key] = area.value; grow(area); updatePitch(); });
-    return el("div", { className: "pitch-row", id: "pitch-row-" + key },
-      el("div", { className: "pitch-row-head" },
-        el("label", { htmlFor: area.id }, el("span", { className: "pitch-number" }, "Слайд " + Math.max(1, index)), label ?? slideTitle(title)),
-        el("span", { className: "pitch-status", id: "pitch-status-" + key })),
-      el("p", { className: "small", id: "pitch-hint-" + key }, note || hint), area);
-  }));
-  updatePitch();
-  $("pitch-dialog").showModal();
-  for (const area of $("pitch-fields").querySelectorAll("textarea")) grow(area);
-  $("pitch-dialog").scrollTop = 0;
-}
-
-async function downloadPitch() {
-  const button = $("download-pitch");
-  button.disabled = true;
-  try {
-    const [cover, slide] = await Promise.all(["cover", "slide"].map(async name => {
-      const response = await fetch(new URL("./pitch/" + name + ".jpg?v=20261225k", import.meta.url));
-      if (!response.ok) throw new Error(name);
-      return new Uint8Array(await response.arrayBuffer());
-    }));
-    const texts = Object.fromEntries(pitchState().map(({ key, text }) => [key, text]));
-    const file = new Blob([buildPitch(texts, { cover, slide })], { type: "application/vnd.openxmlformats-officedocument.presentationml.presentation" });
-    const link = el("a", { href: URL.createObjectURL(file), download: (texts.name.trim().replace(/[\\/:*?"<>|\s]+/gu, " ").trim() || "Проект") + ", Физтех.Идея.pptx" });
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-    $("pitch-message").textContent = "Файл собран. Если он не скачался, откройте страницу в Chrome или Safari.";
-  } catch {
-    $("pitch-message").textContent = "Не удалось загрузить фон шаблона. Проверьте интернет и нажмите ещё раз.";
-  } finally {
-    button.disabled = false;
-  }
-}
+pitch = mountPitchEditor($("view-pitch"), {
+  source: () => ({ facts: currentFacts(), parts: { problem: partsOf("problem"), audience: partsOf("audience") }, economy, calc: economyNumbers }),
+  canStore: () => !used.some(({ doc }) => doc.example),
+  openEconomy: () => { showView("sheet"); goToEconomy(); }
+});
 
 function renderMessage() {
   const to = recipient();
@@ -990,6 +928,7 @@ function renderCounts(facts) {
 const viewHeads = {
   programs: ["Куда податься", "Программы, которые подходят проекту по стадии и темам."],
   sheet: ["Лист проекта", ""],
+  pitch: ["Презентация", "Выберите шаблон, поправьте слайды и скачайте файл для PowerPoint. Тексты взяты из подтверждённых фактов."],
   message: ["Сообщение", "Выберите, кому пишете, и поправьте текст под себя."],
   form: ["Заявка", "Ответы для полей заявки. Пустые допишите на сайте программы."]
 };
@@ -1007,6 +946,7 @@ function showView(next) {
   // На листе заголовком служит название проекта.
   $("draft").classList.toggle("is-sheet", view === "sheet" && !$("result").hidden);
   if (view === "message") grow($("letter"));
+  if (view === "pitch" && !$("result").hidden) pitch.open();
   if (view === "programs") mountCatalog("view-programs");
 }
 
@@ -1090,10 +1030,9 @@ for (const input of document.querySelectorAll('input[name="sheet-theme"]')) inpu
 $("letter").addEventListener("input", () => { messages[recipient()] = $("letter").value; grow($("letter")); });
 $("save-sheet").addEventListener("click", () => $("pdf-dialog").showModal());
 $("print-sheet").addEventListener("click", saveSheet);
-$("save-pitch").addEventListener("click", openPitch);
-$("download-pitch").addEventListener("click", downloadPitch);
+$("save-pitch").addEventListener("click", () => { showView("pitch"); window.scrollTo(0, 0); document.querySelector('[data-view="pitch"]').focus({ preventScroll: true }); });
 for (const button of document.querySelectorAll("[data-close]")) button.addEventListener("click", () => button.closest("dialog").close());
-calculator = mountCalculator($("economy-calc"), { own: true, onSummary: lines => { economy = lines; if (review.length) renderSheet(); } });
+calculator = mountCalculator($("economy-calc"), { own: true, onSummary: (lines, numbers = null) => { economy = lines; economyNumbers = numbers; if (review.length) renderSheet(); } });
 $("economy-toggle").addEventListener("click", goToEconomy);
 $("economy-example").addEventListener("click", () => calculator.fillExample());
 $("economy-clear").addEventListener("click", () => calculator.clear());
