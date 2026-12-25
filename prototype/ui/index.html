@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#0a0a0b">
   <title>Одна заявка</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=20261225i">
-  <script type="module" src="wave.mjs?v=20261225i"></script>
-  <script type="module" src="app.mjs?v=20261225i"></script>
+  <link rel="stylesheet" href="style.css?v=20261225j">
+  <script type="module" src="wave.mjs?v=20261225j"></script>
+  <script type="module" src="app.mjs?v=20261225j"></script>
 </head>
 <body>
   <header class="top">
@@ -42,7 +42,7 @@
       <div class="section-head">
         <div>
           <h1 tabindex="-1">Программы и гранты</h1>
-          <p class="section-sub">Куда пойти с проектом: ОСП МФТИ, гранты, акселераторы и питчи. <a style="color:var(--ink-a);text-decoration:underline" href="economy.html" target="_blank" rel="noopener">Посчитать прибыль, CAC и LTV ↗</a></p>
+          <p class="section-sub">Куда пойти с проектом: ОСП МФТИ, гранты, акселераторы и питчи. <a class="inline-link" href="economy.html" target="_blank" rel="noopener">Посчитать прибыль, CAC и LTV ↗</a></p>
         </div>
       </div>
       <div id="catalog">
@@ -55,7 +55,7 @@
           <button type="button" data-mode="mine">Под мой проект</button>
           <button type="button" data-mode="all">Все программы</button>
         </div>
-        <div class="goals" id="goals" role="group" aria-label="Ваша задача"></div>
+        <div class="segments goals" id="goals" role="group" aria-label="Ваша задача"></div>
         <p class="small" id="catalog-count" role="status"></p>
         <ul class="programs" id="programs-list"></ul>
         <div class="advice" id="advice" hidden>
@@ -78,23 +78,25 @@
           <button type="button" class="text-btn" id="clear-saved">Очистить</button>
         </div>
       </section>
-      <div class="home-grid">
-        <div>
-          <h1 tabindex="-1">Соберите профиль проекта и найдите, куда податься</h1>
-          <p class="lead">Загрузите презентацию или заполните факты вручную. Сервис вытащит главное, подберёт программы ОСП МФТИ, гранты и питчи под вашу стадию и соберёт лист PDF и сообщения. <a style="color:var(--ink-a);text-decoration:underline" href="economy.html" target="_blank" rel="noopener">Посчитать прибыль, CAC и LTV ↗</a></p>
-          <p class="telegram-note" id="telegram-note" hidden>Вы открыли страницу внутри Telegram. Чтобы сохранить PDF, откройте её в Safari или Chrome.</p>
-          <div class="actions">
-            <button type="button" class="primary" id="start">Разобрать проект</button>
-            <button type="button" class="secondary" id="manual">Заполнить вручную без файла</button>
-          </div>
-          <p class="example-row"><button type="button" class="text-btn" id="example">Посмотреть на вымышленном примере</button></p>
-          <p class="hint" id="start-message" role="status"></p>
-          <p class="note"><span id="home-privacy">Файлы обрабатываются в вашем браузере и никуда не отправляются.</span> Факты проекта сохраняются только в этом браузере. Для теста берите документы без личных данных.</p>
+      <div class="board-hero home-hero">
+        <canvas class="board-wave" width="1500" height="560" aria-hidden="true"></canvas>
+        <h1 tabindex="-1">Соберите профиль проекта и найдите, куда податься</h1>
+        <p class="board-intro">Загрузите презентацию или заполните факты вручную. Сервис подберёт программы ОСП МФТИ, гранты и питчи под вашу стадию, соберёт лист PDF и сообщения.</p>
+        <p class="telegram-note" id="telegram-note" hidden>Вы открыли страницу внутри Telegram. Чтобы сохранить PDF, откройте её в Safari или Chrome.</p>
+        <div class="actions">
+          <button type="button" class="primary" id="start">Загрузить файл</button>
+          <button type="button" class="secondary" id="manual">Заполнить вручную</button>
         </div>
-        <div>
-          <div class="slots single" id="slots"></div>
+        <p class="hint" id="start-message" role="status"></p>
+      </div>
+      <div class="home-files">
+        <div class="slots single" id="slots"></div>
+        <div class="files-foot">
+          <button type="button" class="primary" id="start-files" hidden>Разобрать проект</button>
           <div class="compare-bar" id="compare-bar"></div>
+          <button type="button" class="text-btn" id="example">Посмотреть на вымышленном примере</button>
         </div>
+        <p class="note"><span id="home-privacy">Файлы обрабатываются в вашем браузере и никуда не отправляются.</span> Факты проекта сохраняются только в этом браузере. Для теста берите документы без личных данных.</p>
       </div>
     </section>
 
@@ -142,6 +144,12 @@
     <div class="backdrop" id="backdrop" hidden></div>
 
     <section id="draft" class="screen" hidden>
+      <div class="segments" id="result-tabs" role="group" aria-label="Вид результата">
+        <button type="button" data-view="programs">Программы</button>
+        <button type="button" data-view="sheet">Лист</button>
+        <button type="button" data-view="message">Сообщение</button>
+        <button type="button" data-view="form">Заявка</button>
+      </div>
       <div class="section-head">
         <div>
           <h1 tabindex="-1" id="result-title">Готово к отправке</h1>
@@ -150,18 +158,11 @@
         <button type="button" class="secondary" data-step="review">Исправить факты</button>
       </div>
       <div id="result">
-        <div class="segments" role="group" aria-label="Вид результата">
-          <button type="button" data-view="programs">Программы</button>
-          <button type="button" data-view="sheet">Лист</button>
-          <button type="button" data-view="message">Сообщение</button>
-          <button type="button" data-view="form">Заявка</button>
-        </div>
-
         <div class="view" id="view-programs"></div>
 
         <div class="view" id="view-sheet" hidden>
           <div class="board-hero">
-            <canvas class="board-wave" id="wave" width="1500" height="560" aria-hidden="true"></canvas>
+            <canvas class="board-wave" width="1500" height="560" aria-hidden="true"></canvas>
             <p class="board-kind">Лист проекта</p>
             <h2 id="board-name"></h2>
             <p class="board-intro" id="board-intro"></p>

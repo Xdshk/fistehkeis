@@ -1,10 +1,10 @@
 // Одна версия на все файлы: GitHub Pages кэширует их по отдельности. Меняем вместе с index.html.
-import { reviewDocuments, buildDraft, joinLines } from "../core/application.mjs?v=20261225i";
-import { forms, demoDocuments as exampleDocuments } from "../core/forms.mjs?v=20261225i";
-import { buildSheet, sheetIntro, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261225i";
-import { recommendOpportunities, goalLabels } from "../core/opportunities.mjs?v=20261225i";
-import { getProxyUrl, setProxyUrl, analyzeViaProxy } from "./ai.mjs?v=20261225i";
-import { readDocument, FileProblem } from "./extract.mjs?v=20261225i";
+import { reviewDocuments, buildDraft, joinLines } from "../core/application.mjs?v=20261225j";
+import { forms, demoDocuments as exampleDocuments } from "../core/forms.mjs?v=20261225j";
+import { buildSheet, sheetIntro, sheetText, buildMessage, buildApplication, buildOfficeRow, suggestPlace } from "../core/outputs.mjs?v=20261225j";
+import { recommendOpportunities, goalLabels } from "../core/opportunities.mjs?v=20261225j";
+import { getProxyUrl, setProxyUrl, analyzeViaProxy } from "./ai.mjs?v=20261225j";
+import { readDocument, FileProblem } from "./extract.mjs?v=20261225j";
 
 const $ = id => document.getElementById(id);
 const PROJECT_KEY = "odna-zayavka:project";
@@ -178,6 +178,12 @@ function clearSaved() {
 
 /* Документы */
 
+const letters = ["A", "B"];
+
+// Документ узнаётся по букве, цвет только помогает.
+const docMark = slot => el("span", { className: "doc-mark mark-" + slot }, letters[slot]);
+const marksOf = slot => used.length > 1 ? [docMark(slot)] : [];
+
 // Первые строки помогают узнать файл, не открывая его.
 function excerpt(pages) {
   const page = pages.find(text => text.trim()) ?? "";
@@ -203,7 +209,7 @@ function renderSlots(focusSlot = null) {
     const title = showSecond ? slotTitles[index] : singleSlotTitle;
     const hint = showSecond ? slotHints[index] : singleSlotHint;
     const box = el("div", { className: "slot mark-" + index },
-      el("h2", { className: "slot-role" }, title));
+      el("h2", { className: "slot-role" }, ...(showSecond ? [docMark(index)] : []), title));
 
     if (doc) {
       const date = el("input", { type: "date", value: doc.date ?? "", id: "date-" + index });
@@ -237,6 +243,10 @@ function renderSlots(focusSlot = null) {
     });
     return box;
   }));
+
+  const hasDocuments = slots.some(({ doc }) => doc);
+  $("start").textContent = hasDocuments ? "Разобрать проект" : "Загрузить файл";
+  $("start-files").hidden = !hasDocuments;
 
   const bar = $("compare-bar");
   if (!showSecond) {
@@ -321,11 +331,14 @@ function describe(field) {
   return "Нашлось в одном документе от " + (sources[0].date ? readableDate(sources[0].date) : "неизвестной даты") + ". Всё ещё верно?";
 }
 
+// Документы A и B говорят разное.
+const isDispute = field => new Set(field.options.flatMap(option => option.sources.map(slotOf))).size > 1;
+
 function statusOf(field) {
   if (!used.length) return "";
   if (field.state === "missing") return "Не нашлось";
   if (complements(field)) return "Несколько мест";
-  if (field.state === "conflict") return "Расходятся";
+  if (field.state === "conflict") return isDispute(field) ? "A и B расходятся" : "Расходятся";
   return new Set(field.options[0].sources.map(slotOf)).size > 1 ? "В обоих документах" : "Один документ";
 }
 
@@ -350,12 +363,13 @@ function pickButton(key, label) {
 
 function renderField(field) {
   const { key, label } = field;
+  const conflict = field.state === "conflict" && !complements(field);
   const draft = ai?.fields[key];
   const options = [...field.options, ...(draft ? [{ value: draft.value, sources: [draft.source], draft: true }] : [])];
   const own = el("textarea", { id: "own-" + key, className: "own-input", rows: 1, value: ownText[key] ?? "", autocomplete: "off" });
   own.placeholder = "Вписать свой ответ";
   own.addEventListener("input", () => grow(own));
-  const status = el("span", { className: "field-status" + (statusOf(field) === "Расходятся" ? " is-conflict" : "") }, statusOf(field));
+  const status = el("span", { className: "field-status" + (conflict ? " is-conflict" : "") }, statusOf(field));
 
   if (!options.length) {
     own.addEventListener("input", () => { ownText[key] = own.value; delete picked[key]; choose(key, "own", own.value); });
@@ -368,7 +382,7 @@ function renderField(field) {
       ...(byHand ? [] : [el("div", { className: "field-actions" }, pickButton(key, label))]));
   }
 
-  const group = el("fieldset", { className: "field" },
+  const group = el("fieldset", { className: "field" + (conflict ? " is-conflict" : "") },
     el("legend", {}, el("span", { className: "field-head" }, el("span", {}, label), status)),
     el("p", { className: "about" }, describe(field)));
 
@@ -377,7 +391,7 @@ function renderField(field) {
     const radio = el("input", { type: "radio", name: key, id: key + "-" + choice, checked: choices[key] === choice });
     radio.addEventListener("change", () => { choose(key, choice, answerOf(option)); picking = null; renderSource(option.sources[0]); });
     const places = el("ul", { className: "places" }, ...option.sources.map(source => {
-      const open = el("button", { type: "button", className: "source-link" },
+      const open = el("button", { type: "button", className: "source-link" }, ...marksOf(slotOf(source)),
         option.draft
           ? "Открыть слайд " + source.page + " в «" + source.name + "»"
           : source.name + ", " + readableDate(source.date) + ", стр. " + source.page);
@@ -389,7 +403,8 @@ function renderField(field) {
         el("label", { htmlFor: radio.id },
           ...(option.draft ? [el("span", { className: "draft-mark" }, "Черновик ИИ, слайд " + option.sources[0].page)] : []),
           ...(option.combined ? [el("span", { className: "combined" }, "Всё вместе из «" + option.sources[0].name + "»")] : []),
-          el("span", { className: "value" }, answerOf(option))),
+          el("span", { className: "value" }, answerOf(option)),
+          el("span", { className: "chosen", "aria-hidden": "true" }, "Выбрано")),
         ...(option.truncated ? [el("p", { className: "small" }, "Это начало. В документе текст длиннее, откройте источник.")] : []),
         places));
     // Нажимается вся строка, а не только кружок и текст.
@@ -494,7 +509,7 @@ function renderSource({ documentIndex, page, line, endLine = null }, opener = nu
   const close = el("button", { type: "button", className: "btn-compact close" }, pickingNow ? "Отменить" : "Закрыть");
   close.addEventListener("click", closeSource);
   const tabs = used.map((item, index) => {
-    const tab = el("button", { type: "button", className: "source-tab mark-" + item.slot, "aria-pressed": String(index === documentIndex) }, item.doc.name);
+    const tab = el("button", { type: "button", className: "source-tab mark-" + item.slot, "aria-pressed": String(index === documentIndex) }, ...marksOf(item.slot), item.doc.name);
     tab.addEventListener("click", () => { if (index !== documentIndex) renderSource({ documentIndex: index, page: 1, line: null }, opener); });
     return tab;
   });
@@ -681,7 +696,7 @@ function renderCatalog() {
     el("p", { className: "small" }, "Стадия: " + profile.stageLabel),
     adviceList(nextSteps));
   $("advice").hidden = $("checks").hidden && $("next-steps").hidden;
-  $("catalog-note").textContent = "Сроки наборов проверяйте на официальных сайтах: здесь их нет. Каталог из " +
+  $("catalog-note").textContent = "Если срок не указан, проверьте его на официальной странице. Каталог из " +
     plural(allItems.length, "программы", "программ", "программ") + " обновляет сотрудник ОСП в одном файле.";
 }
 
@@ -699,6 +714,7 @@ function renderProgram(item) {
     ? ["Открыть поля заявки", { view: "form", value: item.applyFormId }]
     : item.messageRecipient ? ["Собрать пост в чат", { view: "message", value: item.messageRecipient }] : null;
   const foot = el("div", { className: "program-foot" },
+    el("p", { className: "program-when" + (item.dates ? "" : " is-unknown") }, item.dates ?? "Срок не указан"),
     el("a", { href: item.url, target: "_blank", rel: "noopener", "aria-label": "Официальная страница: " + item.title }, "Официальная страница"));
   if (action) {
     const button = el("button", { type: "button", className: "btn-compact", "aria-label": action[0] + ": " + item.title }, action[0]);
@@ -707,9 +723,9 @@ function renderProgram(item) {
   }
   return el("li", { className: "program" + (item.category === "osp" ? " is-osp" : "") },
     el("h2", {}, item.title),
-    el("p", { className: "small" }, item.organizer + (item.organizer.includes(item.categoryLabel) ? "" : ", " + item.categoryLabel.toLowerCase())),
+    el("p", { className: "program-by" }, item.organizer + (item.organizer.includes(item.categoryLabel) ? "" : ", " + item.categoryLabel.toLowerCase())),
     el("p", { className: "program-summary" }, item.summary),
-    el("p", { className: "program-reason" }, ...(item.recommended ? [el("span", {}, "Почему подходит")] : []), item.reason),
+    el("p", { className: "program-reason" }, item.reason),
     foot);
 }
 
@@ -763,11 +779,7 @@ function renderResult() {
   const { name, sections } = buildSheet(facts);
   const checkedOn = checkedDate();
   const isEmpty = !name && sections.length === 0;
-  $("result-title").textContent = isEmpty ? "Пока нечего отправлять" : "Готово к отправке";
-  $("result-lead").textContent = isEmpty
-    ? "Выберите или впишите хотя бы один факт на шаге «Сверка»."
-    : "Выберите программу, сохраните лист в PDF или отправьте сообщение.";
-  $("result").hidden = isEmpty;
+  $("result").hidden = $("result-tabs").hidden = isEmpty;
   applySheetTheme();
   $("sheet").replaceChildren(
     el("header", { className: "paper-head" },
@@ -855,11 +867,23 @@ function renderCounts(facts) {
     ", пусто: " + (review.length - found - taken - written - drafted - restored) + ".";
 }
 
+const viewHeads = {
+  programs: ["Куда податься", "Программы, которые подходят проекту по стадии и темам."],
+  sheet: ["Лист проекта", ""],
+  message: ["Сообщение", "Выберите, кому пишете, и поправьте текст под себя."],
+  form: ["Заявка", "Ответы для полей заявки. Пустые допишите на сайте программы."]
+};
+
 function showView(next) {
   view = next;
   for (const button of document.querySelectorAll("[data-view]")) button.setAttribute("aria-pressed", String(button.dataset.view === view));
   for (const panel of document.querySelectorAll(".view")) panel.hidden = panel.id !== "view-" + view;
   $("copy-fallback").hidden = true;
+  const [title, lead] = $("result").hidden
+    ? ["Пока нечего отправлять", "Выберите или впишите хотя бы один факт на шаге «Сверка»."]
+    : viewHeads[view];
+  $("result-title").textContent = title;
+  $("result-lead").textContent = lead;
   // На листе заголовком служит название проекта.
   $("draft").classList.toggle("is-sheet", view === "sheet" && !$("result").hidden);
   if (view === "message") grow($("letter"));
@@ -915,11 +939,15 @@ function go(step) {
 for (const button of document.querySelectorAll("[data-step]")) {
   button.addEventListener("click", () => go(button.dataset.step));
 }
-$("start").addEventListener("click", () => {
+function startFromHome() {
   // Факты вписаны руками, но теперь есть документы: сверяем документы.
   if (review.length && !used.length && slots.some(({ doc }) => doc)) resetReview();
-  startReview();
-});
+  // Файлов ещё нет: главная кнопка открывает выбор файла.
+  if (!slots.some(({ doc, loading }) => doc || loading)) $("file-0").click();
+  else startReview();
+}
+$("start").addEventListener("click", startFromHome);
+$("start-files").addEventListener("click", startFromHome);
 $("manual").addEventListener("click", () => {
   if (!review.length || used.length) openManual();
   show("review");

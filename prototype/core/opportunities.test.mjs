@@ -103,3 +103,7 @@ test("Каталог скрывает истёкшие события по мо�
   assert.ok(!at("2026-12-25T13:00:00Z").some(item => item.id === "askona"));
   assert.ok(at("2027-03-01T00:00:00Z").every(item => !item.expiresAt));
 });
+
+test("Срок на карточке есть ровно у тех программ, которые скрываются по дате", () => {
+  for (const item of opportunities) assert.equal(Boolean(item.dates), Boolean(item.expiresAt), item.id);
+});
